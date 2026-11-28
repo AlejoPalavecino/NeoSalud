@@ -175,22 +175,72 @@ Genitales: _____
 - Las unidades pasan dentro del control o al final de la etiqueta para acortar etiquetas.
 - Se verifica con capturas automáticas de cada sección a 1440, 1024 y 390 px de ancho.
 
-## 11. Cortes de implementación
+## 11. Plan de implementación
 
-Un commit por corte, probado en el navegador. Los pacientes demo y el guardado local se migran en cada corte (valores viejos → nuevos) para que la maqueta no quede con datos huérfanos.
+### 11.1 Cómo se avanza sin las respuestas del médico
 
-| Corte | Contenido | Depende de respuestas |
+Se implementa todo ahora. Donde falta una respuesta se toma una **decisión provisoria** que se cambia en una línea (una constante o una opción del esquema) y se marca «A confirmar» en pantalla. La única excepción es la fórmula del Neocosur, que no se inventa.
+
+| Pregunta pendiente | Decisión provisoria | Dónde se cambia |
 | --- | --- | --- |
-| **1. Alineación + Identificación** | Subgrid y altura de controles en toda la app · financiador con catálogo · padre · pulsera del RN · procedencia intramuros | Lista de financiadores (no bloquea: hay lista de ejemplo) |
-| **2. Antropometría** | Fenton para peso, talla y PC · Intergrowth-21st · tabla comparativa · también en crecimiento seriado | Referencia por defecto para el texto (pregunta 8, no bloquea) |
-| **3. Embarazo y serologías** | Corticoides + refuerzo · patologías obstétricas con casillas y anidamientos · medicación materna · CMV, HCV, otras | — (anidamientos ya relevados) |
-| **4. Parto y Kaiser** | Corioamnionitis desde patologías · horas de bolsa rota siempre · antibióticos con las 4 opciones · modelo publicado · botón de verificación oficial | — |
-| **5. Recepción** | Sin asfixia · gases en sangre · reanimación anidada · umbral de scores · recuadro Neocosur | Fórmula Neocosur (pregunta 2), umbral (pregunta 4) |
-| **6. Diagnósticos** | SNOMED CT + CIE-10 · buscador doble · tabla de equivalencias de la maqueta | — |
-| **7. Texto e indicaciones** | Borrador sin cobertura ni procedencia · antecedentes maternos completos · examen físico por sistema · plantillas y su administración | Plantillas del médico (no bloquea: hay ejemplos) |
-| **8. Documentación** | Guía de uso de la maqueta, estado en docs/06 y este documento | — |
+| 1. Fórmula Neocosur | Recuadro con las variables y «fórmula pendiente de validación»; sin puntaje | `engine.js` (`calcNeocosur`) |
+| 2. Umbral de los scores | «EG < 32+0 **o** peso < 1.500 g» (literal del médico) | Una sola constante en `engine.js`, que hoy está repetida con dos criterios distintos (≤ 32/≤ 1.500 en CRIB y < 32/≤ 1.500 en otro lado) |
+| 3. Origen del gas | Campo «Muestra» (cordón arterial · cordón venoso · primer gas del RN), «A confirmar»; CRIB II usa el EB igual | `schema.js` |
+| 4. Hipotermia terapéutica | Pregunta propia en Recepción | `schema.js` |
+| 5. Surfactante en sala de partos | Anidado en «Reanimación: Sí» | `schema.js` |
+| 6. Detalle de SHIE | SHIE abre el tipo de HTA, «A confirmar» | `schema.js` |
+| 7. Financiadores | Lista de ejemplo editable en Configuración | `data.js` |
+| 8. Referencia para PEG/AEG/GEG | El texto informa las dos | `engine.js` |
+| 9. SNOMED CT obligatorio | Opcional (no bloquea validar) | Una bandera en `schema.js` |
+| 10. Plantillas | 4–5 plantillas de ejemplo rotuladas | `data.js` |
 
-Orden sugerido: 1 → 2 → 3 → 4 → 6 → 7 → 5 → 8 (el corte 5 espera la fórmula Neocosur, así que va al final).
+### 11.2 Piezas de base (se hacen primero porque las usan varios cortes)
+
+- **Esquema (`schema.js`):** 3 tipos de campo nuevos:
+  - `checkgroup`: grilla de casillas con una opción excluyente (Patologías obstétricas).
+  - `combo`: desplegable con buscador y «Otro (escribir)» (Financiador).
+  - `readonly`: muestra un dato cargado en otro apartado con «tomado de …» (corioamnionitis en Parto, EGB).
+- Dos condiciones nuevas en `showIf`: «la casilla X está marcada» y «cualquiera de varias» (RPO **o** Infección ovular). Así las ramas cerradas siguen descartando sus subcampos.
+- **Grupos en una fila** (pH · HCO₃ · EB; peso · talla · PC).
+- **Migración de datos:** se sube `STATE_VERSION` y se escribe una función que pasa los pacientes demo y lo guardado en el navegador al formato nuevo:
+  - `asphyxia` → diagnóstico P21.
+  - `baseExcess` → gases.
+  - `diabetes`, `multiple` e `hypertension` → casillas.
+  - antibióticos viejos → las 4 opciones del Kaiser.
+  - `chorio` → clínica/histológica.
+
+  Ningún dato se inventa: lo que no tiene equivalente queda «Sin responder».
+
+### 11.3 Cortes
+
+Un commit por corte, probado en el navegador con capturas. Al final de cada corte se revisa que los 30 pacientes demo abran sin errores y que el texto de ingreso se genere.
+
+| # | Corte | Contenido | Archivos | Pendiente que usa provisorio |
+| --- | --- | --- | --- | --- |
+| 0 | **Base** | Tipos de campo nuevos, condiciones, grupos en fila, migración | schema, app, data | — |
+| 1 | **Alineación + Identificación** | Subgrid y altura única de controles en toda la app · cobertura → financiador · padre (nombre y apellido) · pulsera del RN · procedencia intramuros → sector | styles, schema, data | 7 |
+| 2 | **Antropometría** | Fenton para peso, talla y PC · Intergrowth-21st · tabla comparativa con alerta de discordancia · crecimiento seriado de Hospitalización con ambas referencias | engine, app | 8 |
+| 3 | **Embarazo y serologías** | Corticoides + refuerzo · patologías obstétricas literal de Santa María · medicación materna · CMV, HCV, otras · seguimiento de CMV/HCV en Transmisión vertical | schema, engine, data | 6 |
+| 4 | **Parto y Kaiser** | Corioamnionitis leída · horas de bolsa rota siempre · 4 opciones de antibióticos · modelo publicado del Kaiser · botón «Verificar en la calculadora oficial» con resumen copiable · campo para registrar el resultado oficial | schema, engine, app | — |
+| 5 | **Recepción** | Sin asfixia · gases en sangre · reanimación anidada · hipotermia propia · CRIB II con EB de gases y umbral único · recuadro Neocosur sin fórmula | schema, engine, app | 1–5 |
+| 6 | **Diagnósticos** | CIE-10 + SNOMED CT · búsqueda por ambos códigos y texto · ~40 diagnósticos neonatales con equivalencia verificada | data, app | 9 |
+| 7 | **Texto e indicaciones** | Borrador sin cobertura ni procedencia · antecedentes maternos completos · examen físico por sistema · selector «Perfil de indicaciones» · administración de plantillas en Configuración con permiso y auditoría | engine, app, data | 10 |
+| 8 | **Cierre** | Guía de uso de la maqueta (guion para mostrarle al médico), estado en docs/06, este documento | docs | — |
+
+### 11.4 Verificación
+
+- **Calculadoras:** casos de prueba con resultado esperado:
+  - Kaiser contra la página oficial (5–6 combinaciones).
+  - Fenton e Intergrowth contra las calculadoras oficiales en los extremos (24, 32, 40 semanas).
+  - CRIB II contra la tabla publicada.
+
+  Se dejan en un archivo de casos para repetirlos.
+- **Visual:** capturas automáticas de cada sección del Ingreso a 1440, 1024 y 390 px, para comprobar la alineación.
+- **Datos:** abrir cada paciente demo, cerrar y abrir ramas (comprobar que se descarten los subcampos y quede en auditoría), generar el borrador y validar.
+
+### 11.5 Cuando lleguen las respuestas
+
+Cada respuesta cambia una constante o una opción del esquema, más el texto «A confirmar». Lo único que suma trabajo real es la fórmula del Neocosur, que es un corte chico: la función, los casos de prueba y quitar el «pendiente».
 
 ## 12. Preguntas para el médico
 
