@@ -61,7 +61,7 @@ Sin patología · SHIE · RCIU · Síntomas de parto prematuro · RPO · Infecci
 **Relevado en la demo de la referencia (28/11/2026), marcando cada casilla una por una:**
 
 - Las casillas se muestran en una grilla de 3 columnas. **«Sin patología» es excluyente:** al marcarla se desmarcan las demás, y al marcar cualquier otra se desmarca «Sin patología».
-- **Solo 5 casillas abren algo, en 4 bloques** (RPO e Infección ovular abren el mismo). Cada bloque aparece un bloque con título debajo de la grilla, en este orden:
+- **Solo 5 casillas abren algo, en 4 bloques** (RPO e Infección ovular abren el mismo). Cada bloque aparece con título debajo de la grilla, en este orden:
 
 | Casilla | Bloque que abre | Campos y opciones (literal) |
 | --- | --- | --- |
