@@ -3,9 +3,11 @@
 // Cada campo declara:
 //   key      · nombre del dato
 //   scope    · "p" (dato del paciente) o "a" (dato del ingreso, p.admission)
-//   type     · select | number | text | date | time
+//   type     · select | number | text | date | time | textarea | yesno
+//              checkgroup (casillas; valor = lista) · combo (texto con lista sugerida del catálogo «catalog»)
+//   group    · título del bloque que agrupa los subcampos de una casilla (patologías obstétricas)
 //   core     · true = variable núcleo; false = propuesta «A confirmar» con el servicio
-//   showIf   · { key, eq }, { key, in: [...] } o { key, notEq }: el campo solo existe si la respuesta del
+//   showIf   · { key, eq }, { key, in: [...] }, { key, notEq }, { key, has } (casilla marcada) o { anyOf: [...] }: el campo solo existe si la respuesta del
 //              campo padre coincide. Al cerrarse la rama, su valor se descarta (cero huérfanos).
 //   options  · lista de valores o pares [valor, etiqueta]
 //
@@ -14,12 +16,31 @@
   const YES_NO = ["Sí", "No"];
   const SEROLOGY = ["No reactiva", "Reactiva", "No realizada"];
 
+  // Patologías obstétricas: lista literal del sistema de referencia (Clínica Santa María),
+  // relevada en su demo el 28/11/2026 (docs/09 §4.2). «Sin patología» es excluyente.
+  const OB_PATHOLOGIES = [
+    "Sin patología", "SHIE", "RCIU", "Síntomas de parto prematuro", "RPO", "Infección ovular",
+    "Oligoamnios", "Polihidroamnios", "Metrorragia", "Placenta previa", "Anemia", "ITU",
+    "Rh (−) sensibilizada", "CIE", "Diabetes (gestacional o mellitus)", "Fertilización",
+    "Antibióticos maternos", "Portadora de estreptococo grupo B", "Malformación fetal por eco",
+    "Distress fetal por eco", "Embarazo múltiple", "Otros"
+  ];
+  const YESNO_FULL = ["No", "Sí", "Desconocido", "No aplica", "No consignado"];
+  const has = (item) => ({ key: "obPath", has: item });
+
+  // Antibióticos intraparto: las 4 categorías exactas de la calculadora Kaiser.
+  const KAISER_ABX = [
+    ["Amplio espectro > 4 h", "Amplio espectro > 4 h antes del nacimiento"],
+    ["Amplio espectro 2–3,9 h", "Amplio espectro 2 a 3,9 h antes del nacimiento"],
+    ["Específico EGB > 2 h", "Específico para EGB > 2 h antes del nacimiento"],
+    ["Sin ATB o < 2 h", "Sin antibióticos o cualquier antibiótico < 2 h antes"]
+  ];
+
   const ADMISSION_SECTIONS = [
     {
       id: "identificacion",
       title: "Identificación y nacimiento",
-      sub: "Datos filiatorios del recién nacido y de la madre, fecha y procedencia",
-      after: "fenton",
+      sub: "Datos filiatorios del recién nacido y de la madre, cobertura, fecha y procedencia",
       fields: [
         { key: "hc", scope: "p", label: "N° de historia clínica", type: "text", core: true, mono: true },
         { key: "dniStatus", scope: "a", label: "DNI del recién nacido", type: "select", core: true,
@@ -27,11 +48,12 @@
         { key: "rnDni", scope: "a", label: "N° de DNI del RN", type: "text", core: true, mono: true, showIf: { key: "dniStatus", eq: "Con DNI" } },
         { key: "motherName", scope: "p", label: "Nombre y apellido de la madre", type: "text", core: true },
         { key: "motherDni", scope: "p", label: "DNI de la madre", type: "text", core: true, mono: true },
-        { key: "fatherName", scope: "a", label: "Nombre del padre", type: "text", core: false },
+        { key: "fatherName", scope: "a", label: "Nombre y apellido del padre", type: "text", core: false },
         { key: "coverage", scope: "a", label: "Cobertura de salud", type: "select", core: true,
           options: ["Obra social", "Prepaga", "Sin cobertura (sistema público)"] },
-        { key: "coverageName", scope: "a", label: "Nombre de la obra social / prepaga", type: "text", core: true,
-          showIf: { key: "coverage", in: ["Obra social", "Prepaga"] } },
+        { key: "coverageName", scope: "a", label: "Financiador", type: "combo", core: true, catalog: "financiers",
+          showIf: { key: "coverage", in: ["Obra social", "Prepaga"] },
+          help: "Elegí de la lista o escribí otro. Lista de ejemplo: se edita en Configuración" },
         { key: "sumar", scope: "a", label: "Inscripto en Programa SUMAR", type: "select", core: false, options: YES_NO,
           showIf: { key: "coverage", eq: "Sin cobertura (sistema público)" } },
         { key: "birthDate", scope: "p", label: "Fecha de nacimiento", type: "date", core: true },
@@ -39,12 +61,22 @@
         { key: "admitDate", scope: "p", label: "Fecha de ingreso a la unidad", type: "date", core: true },
         { key: "origin", scope: "a", label: "Procedencia", type: "select", core: true,
           options: ["Intramuros", "Derivado de otra institución", "Nacido en domicilio / en tránsito"] },
+        { key: "originSector", scope: "a", label: "Sector de origen", type: "select", core: true,
+          options: ["Sala de partos", "Internación conjunta", "Consultorio", "Guardia"], showIf: { key: "origin", eq: "Intramuros" } },
         { key: "referralFrom", scope: "a", label: "Institución de origen", type: "text", core: true,
           showIf: { key: "origin", eq: "Derivado de otra institución" } },
         { key: "transport", scope: "a", label: "Traslado", type: "select", core: false,
           options: ["Traslado neonatal en incubadora", "Ambulancia sin incubadora", "Medios propios"],
           showIf: { key: "origin", eq: "Derivado de otra institución" } },
-        { key: "idBand", scope: "a", label: "Pulsera de identificación madre-hijo colocada", type: "select", core: false, options: YES_NO },
+        { key: "idBand", scope: "a", label: "Pulsera de identificación del RN colocada", type: "select", core: false, options: YES_NO }
+      ]
+    },
+    {
+      id: "antropometria",
+      title: "Edad gestacional y antropometría",
+      sub: "Sexo, edad gestacional, peso, talla y perímetro cefálico con Fenton e Intergrowth-21st",
+      after: "growth",
+      fields: [
         { key: "sex", scope: "p", label: "Sexo", type: "select", core: true,
           options: [["F", "Femenino"], ["M", "Masculino"], ["I", "Indeterminado"]] },
         { key: "gaWeeks", scope: "p", label: "EG semanas", type: "number", core: true, min: 22, max: 43 },
@@ -54,14 +86,13 @@
         { key: "birthWeight", scope: "p", label: "Peso al nacer (g)", type: "number", core: true, min: 300, max: 6000 },
         { key: "birthLength", scope: "p", label: "Talla (cm)", type: "number", core: true, step: 0.1 },
         { key: "birthHc", scope: "p", label: "Perímetro cefálico (cm)", type: "number", core: true, step: 0.1 },
-        { key: "tempC", scope: "a", label: "Temperatura al ingreso (°C)", type: "number", core: true, step: 0.1 },
-        { key: "baseExcess", scope: "a", label: "Exceso de base inicial", type: "number", core: true, step: 0.1 }
+        { key: "tempC", scope: "a", label: "Temperatura al ingreso (°C)", type: "number", core: true, step: 0.1 }
       ]
     },
     {
       id: "embarazo",
       title: "Embarazo y antecedentes maternos",
-      sub: "Controles, embarazo múltiple, maduración pulmonar y patología materna",
+      sub: "Controles, maduración pulmonar, patologías obstétricas (modelo Santa María) y medicación materna",
       fields: [
         { key: "maternalAge", scope: "a", label: "Edad materna (años)", type: "number", core: true, min: 10, max: 60 },
         { key: "parity", scope: "a", label: "Paridad", type: "select", core: true, options: [["Primípara", "Primípara"], ["Multipara", "Multípara"]] },
@@ -69,29 +100,43 @@
           placeholder: "Ej. G3 P1 C1 A0" },
         { key: "prenatalCare", scope: "a", label: "Controles prenatales", type: "select", core: true,
           options: ["Controlado (5 o más controles)", "Insuficiente (menos de 5)", "Sin controles"] },
-        { key: "multiple", scope: "a", label: "Embarazo múltiple", type: "select", core: true, options: ["No", "Gemelar", "Triple o más"] },
-        { key: "chorionicity", scope: "a", label: "Corionicidad", type: "select", core: false,
-          options: ["Bicorial biamniótico", "Monocorial biamniótico", "Monocorial monoamniótico"],
-          showIf: { key: "multiple", in: ["Gemelar", "Triple o más"] } },
-        { key: "birthOrder", scope: "a", label: "Orden de nacimiento", type: "number", core: true, min: 1, max: 6,
-          showIf: { key: "multiple", in: ["Gemelar", "Triple o más"] } },
-        { key: "weightDiscordance", scope: "a", label: "Discordancia de peso ≥ 20 %", type: "select", core: false, options: YES_NO,
-          showIf: { key: "multiple", in: ["Gemelar", "Triple o más"] } },
         { key: "antenatalSteroids", scope: "a", label: "Corticoides antenatales", type: "select", core: true,
-          options: [["Completo (2 dosis betametasona)", "Curso completo"], ["Incompleto (1 dosis)", "Curso incompleto"], ["No", "No recibió"], ["No aplica", "No aplica (término)"]] },
+          options: [["Completo (2 dosis betametasona)", "Curso completo"], ["Completo + refuerzo", "Curso completo + refuerzo"],
+            ["Incompleto (1 dosis)", "Curso incompleto"], ["No", "No recibió"], ["No aplica", "No aplica (término)"]] },
         { key: "mgso4", scope: "a", label: "Sulfato de magnesio (neuroprotección)", type: "select", core: true, options: YES_NO },
-        { key: "hypertension", scope: "a", label: "Hipertensión en el embarazo", type: "select", core: true,
-          options: ["No", "HTA crónica", "HTA gestacional", "Preeclampsia", "Eclampsia / HELLP"] },
-        { key: "diabetes", scope: "a", label: "Diabetes materna", type: "select", core: true, options: YES_NO },
-        { key: "diabetesType", scope: "a", label: "Tipo de diabetes", type: "select", core: true,
-          options: ["Gestacional", "Pre-gestacional tipo 1", "Pre-gestacional tipo 2"], showIf: { key: "diabetes", eq: "Sí" } },
-        { key: "diabetesTx", scope: "a", label: "Tratamiento de la diabetes", type: "select", core: true,
-          options: ["Dieta", "Insulina", "Metformina"], showIf: { key: "diabetes", eq: "Sí" } },
-        { key: "hba1c", scope: "a", label: "HbA1c (%)", type: "number", core: false, step: 0.1, showIf: { key: "diabetes", eq: "Sí" } },
         { key: "substanceUse", scope: "a", label: "Consumo de sustancias en el embarazo", type: "select", core: false,
           options: ["No", "Tabaco", "Alcohol", "Otras sustancias", "Más de una"] },
         { key: "veganDiet", scope: "a", label: "Dieta vegana / vegetariana estricta", type: "select", core: false, options: YES_NO },
-        { key: "otherMaternal", scope: "a", label: "Otra patología materna", type: "text", core: false }
+        { key: "obPath", scope: "a", label: "Patologías obstétricas", type: "checkgroup", core: true, options: OB_PATHOLOGIES,
+          exclusive: "Sin patología", help: "Marcá todas las que correspondan. «Sin patología» desmarca las demás" },
+        // SHIE: la referencia no abre detalle; se conserva el tipo de HTA como propuesta (pregunta 6 al médico).
+        { key: "hypertension", scope: "a", label: "Tipo de SHIE", type: "select", core: false,
+          options: ["HTA crónica", "HTA gestacional", "Preeclampsia", "Eclampsia / HELLP"], showIf: has("SHIE"), group: "SHIE" },
+        { key: "diabetesType", scope: "a", label: "Tipo de diabetes materna", type: "select", core: true, group: "Diabetes materna",
+          options: ["Gestacional", "Mellitus tipo 1", "Mellitus tipo 2", "Pregestacional no especificada", "Desconocido"],
+          showIf: has("Diabetes (gestacional o mellitus)") },
+        { key: "diabetesTx", scope: "a", label: "Tratamiento de diabetes materna", type: "select", core: true, group: "Diabetes materna",
+          options: ["Dieta", "Metformina", "Insulina", "Combinado", "Otro", "Desconocido"], showIf: has("Diabetes (gestacional o mellitus)") },
+        { key: "hba1c", scope: "a", label: "HbA1c materna (%)", type: "number", core: false, step: 0.1, group: "Diabetes materna",
+          showIf: has("Diabetes (gestacional o mellitus)") },
+        { key: "chorioClinical", scope: "a", label: "Corioamnionitis clínica", type: "select", core: true, options: YESNO_FULL,
+          group: "Rotura de membranas e infección ovular", showIf: { anyOf: [has("RPO"), has("Infección ovular")] } },
+        { key: "chorioHisto", scope: "a", label: "Corioamnionitis histológica", type: "select", core: true, options: YESNO_FULL,
+          group: "Rotura de membranas e infección ovular", showIf: { anyOf: [has("RPO"), has("Infección ovular")] } },
+        { key: "multiple", scope: "a", label: "Tipo de embarazo múltiple", type: "select", core: true, group: "Embarazo múltiple",
+          options: ["Gemelar", "Triple", "Cuádruple o más", "Desconocido"], showIf: has("Embarazo múltiple") },
+        { key: "chorionicity", scope: "a", label: "Corionicidad y amnionicidad", type: "select", core: true, group: "Embarazo múltiple",
+          options: ["Monocorial monoamniótico", "Monocorial biamniótico", "Bicorial biamniótico", "No determinada"], showIf: has("Embarazo múltiple") },
+        { key: "multipleCount", scope: "a", label: "Número total de recién nacidos", type: "number", core: true, min: 2, max: 8,
+          group: "Embarazo múltiple", showIf: has("Embarazo múltiple") },
+        { key: "birthOrder", scope: "a", label: "Orden de nacimiento", type: "number", core: true, min: 1, max: 8,
+          group: "Embarazo múltiple", showIf: has("Embarazo múltiple") },
+        { key: "weightDiscordance", scope: "a", label: "Discordancia de peso", type: "select", core: true, options: YESNO_FULL,
+          group: "Embarazo múltiple", showIf: has("Embarazo múltiple") },
+        { key: "otherObPath", scope: "a", label: "Especifique otra patología", type: "textarea", core: true,
+          group: "Otra patología obstétrica", showIf: has("Otros") },
+        { key: "maternalMeds", scope: "a", label: "Medicación materna", type: "textarea", core: true,
+          placeholder: "Ej. Levotiroxina 50 µg/día; sulfato ferroso; labetalol 200 mg c/12 h", help: "Se copia tal cual al texto de ingreso" }
       ]
     },
     {
@@ -108,25 +153,30 @@
         { key: "toxo", scope: "a", label: "Toxoplasmosis", type: "select", core: true,
           options: ["IgG no reactiva (susceptible)", "IgG reactiva (inmune)", "IgM reactiva (sospecha de infección aguda)", "No realizada"] },
         { key: "hbsag", scope: "a", label: "Hepatitis B (HBsAg)", type: "select", core: true, options: SEROLOGY },
-        { key: "gbs", scope: "a", label: "Estreptococo grupo B (EGB)", type: "select", core: true, options: ["Negativo", "Positivo", "Desconocido"] }
+        { key: "hcv", scope: "a", label: "Hepatitis C (HCV)", type: "select", core: true, options: SEROLOGY },
+        { key: "cmv", scope: "a", label: "Citomegalovirus (CMV)", type: "select", core: true,
+          options: ["IgG + / IgM −", "IgG −", "IgG + / IgM +", "No realizada"] },
+        { key: "gbs", scope: "a", label: "Estreptococo grupo B (EGB)", type: "select", core: true, options: ["Negativo", "Positivo", "Desconocido"],
+          help: "Si se marca «Portadora de estreptococo grupo B» en patologías obstétricas, queda en Positivo" },
+        { key: "otherSerology", scope: "a", label: "Otras serologías", type: "text", core: false, optional: true,
+          placeholder: "Ej. Rubéola IgG +; parvovirus B19 IgM −" }
       ]
     },
     {
       id: "parto",
       title: "Parto y rotura de membranas",
-      sub: "Vía de nacimiento, líquido amniótico y datos que usa la calculadora Kaiser",
+      sub: "Vía de nacimiento, líquido amniótico y los datos que usa la calculadora Kaiser",
+      after: "parto",
       fields: [
         { key: "deliveryType", scope: "a", label: "Tipo de parto", type: "select", core: true,
           options: ["Vaginal espontáneo", "Vaginal instrumental (fórceps / vacuum)", "Cesárea programada", "Cesárea de urgencia"] },
         { key: "presentation", scope: "a", label: "Presentación", type: "select", core: true, options: ["Cefálica", "Podálica / pelviana", "Transversa"] },
         { key: "amnioticFluid", scope: "a", label: "Líquido amniótico", type: "select", core: true, options: ["Claro", "Meconial", "Hemático", "Fétido / purulento"] },
-        { key: "rpo", scope: "a", label: "Rotura prematura de membranas (RPM)", type: "select", core: true, options: YES_NO },
-        { key: "rpoHours", scope: "a", label: "Horas de bolsa rota", type: "number", core: true, min: 0, showIf: { key: "rpo", eq: "Sí" } },
-        { key: "chorio", scope: "a", label: "Corioamnionitis", type: "select", core: true,
-          options: [["No", "No"], ["Sospecha clínica", "Sospecha clínica"], ["Sí", "Confirmada"]], showIf: { key: "rpo", eq: "Sí" } },
+        { key: "rpoHours", scope: "a", label: "Horas de bolsa rota", type: "number", core: true, min: 0, step: 0.5,
+          help: "Se pide en todos los partos (lo usa el Kaiser). Bolsa íntegra hasta la cesárea = 0" },
         { key: "maternalMaxTemp", scope: "a", label: "Temperatura materna máxima intraparto (°C)", type: "number", core: true, step: 0.1 },
-        { key: "maternalAbx", scope: "a", label: "Antibióticos intraparto", type: "select", core: true,
-          options: [["No requerido", "No requerido"], ["Sin antibióticos / < 2 h", "Sin antibióticos o < 2 h"], ["Ampicilina >= 4 h", "Ampicilina ≥ 4 h"], ["Penicilina >= 4 h", "Penicilina ≥ 4 h"]] },
+        { key: "maternalAbx", scope: "a", label: "Antibióticos intraparto (categoría Kaiser)", type: "select", core: true, options: KAISER_ABX,
+          help: "Broad spectrum > 4 h · Broad spectrum 2–3.9 h · GBS specific > 2 h · No antibiotics or any < 2 h" },
         { key: "cordClamping", scope: "a", label: "Pinzamiento del cordón", type: "select", core: false,
           options: ["Inmediato (< 30 s)", "Tardío (≥ 30–60 s)", "Ordeñe de cordón"] }
       ]
@@ -134,26 +184,32 @@
     {
       id: "recepcion",
       title: "Recepción y reanimación",
-      sub: "Apgar, maniobras en sala de partos y calculadoras automáticas",
+      sub: "Apgar, maniobras en sala de partos, gases y calculadoras automáticas",
       after: "calculators",
       fields: [
         { key: "apgar1", scope: "a", label: "Apgar 1 min", type: "number", core: true, min: 0, max: 10 },
         { key: "apgar5", scope: "a", label: "Apgar 5 min", type: "number", core: true, min: 0, max: 10 },
         { key: "apgar10", scope: "a", label: "Apgar 10 min", type: "number", core: false, min: 0, max: 10 },
-        { key: "resuscitation", scope: "a", label: "¿Requirió reanimación?", type: "select", core: true, options: YES_NO },
+        { key: "resuscitation", scope: "a", rowStart: true, label: "¿Requirió reanimación?", type: "select", core: true, options: YES_NO },
         { key: "vppi", scope: "a", label: "VPPI", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
-        { key: "intubation", scope: "a", label: "Intubación endotraqueal", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
+        { key: "drCpap", scope: "a", label: "CPAP", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
+        { key: "intubation", scope: "a", label: "TET (intubación endotraqueal)", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
         { key: "chestCompressions", scope: "a", label: "Masaje cardíaco", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
-        { key: "maxO2Delivery", scope: "a", label: "FiO₂ máxima en sala de partos (%)", type: "number", core: true, min: 21, max: 100, showIf: { key: "resuscitation", eq: "Sí" } },
         { key: "adrenaline", scope: "a", label: "Adrenalina", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
         { key: "adrenalineDoses", scope: "a", label: "Número de dosis de adrenalina", type: "number", core: true, min: 1, max: 10, showIf: { key: "adrenaline", eq: "Sí" } },
-        { key: "drCpap", scope: "a", label: "CPAP en sala de partos", type: "select", core: false, options: YES_NO },
-        { key: "drSurfactant", scope: "a", label: "Surfactante en sala de partos", type: "select", core: false, options: YES_NO },
-        { key: "asphyxia", scope: "a", label: "Asfixia perinatal", type: "select", core: true, options: YES_NO },
-        { key: "therapeuticHypothermia", scope: "a", label: "Hipotermia terapéutica", type: "select", core: false, options: YES_NO,
-          showIf: { key: "asphyxia", eq: "Sí" } },
-        { key: "examStatus", scope: "a", label: "Estado clínico del RN (Kaiser 2024)", type: "select", core: true,
-          options: ["Buen aspecto", "Equívoco", "Enfermedad clínica"], onlyWhen: "kaiser" }
+        { key: "maxO2Delivery", scope: "a", label: "FiO₂ máxima (%)", type: "number", core: true, min: 21, max: 100, showIf: { key: "resuscitation", eq: "Sí" } },
+        { key: "drSurfactant", scope: "a", label: "Surfactante en sala de partos", type: "select", core: false, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
+        { key: "bloodGas", scope: "a", rowStart: true, label: "Gases en sangre", type: "select", core: true, options: YES_NO },
+        { key: "gasSample", scope: "a", label: "Muestra", type: "select", core: false,
+          options: ["Arterial de cordón", "Venosa de cordón", "Primer gas del RN"], showIf: { key: "bloodGas", eq: "Sí" } },
+        { key: "gasPh", scope: "a", label: "pH", type: "number", core: true, step: 0.01, min: 6.5, max: 7.8, showIf: { key: "bloodGas", eq: "Sí" } },
+        { key: "gasHco3", scope: "a", label: "HCO₃ (mmol/L)", type: "number", core: true, step: 0.1, showIf: { key: "bloodGas", eq: "Sí" } },
+        { key: "gasBe", scope: "a", label: "EB (mmol/L)", type: "number", core: true, step: 0.1, showIf: { key: "bloodGas", eq: "Sí" },
+          help: "El exceso de base alimenta el score CRIB II" },
+        { key: "therapeuticHypothermia", scope: "a", rowStart: true, label: "Hipotermia terapéutica", type: "select", core: false, options: YES_NO },
+        { key: "examStatus", scope: "a", label: "Estado clínico del RN (Kaiser)", type: "select", core: true,
+          options: ["Buen aspecto", "Equívoco", "Enfermedad clínica"], onlyWhen: "kaiser",
+          help: "Clinical illness · Equivocal · Well appearing (definiciones de la calculadora)" }
       ]
     }
   ];
@@ -234,7 +290,7 @@
     },
     {
       id: "h-vertical", tab: "infeccioso", title: "Infecciones de transmisión vertical",
-      sub: "Aparecen solo si la serología materna del ingreso fue reactiva",
+      sub: "Aparecen solo si la serología materna del ingreso fue reactiva (CMV y HCV: a confirmar)",
       fields: [
         { key: "chagasRn", scope: "h", label: "Chagas congénito: estudio del RN", type: "select", core: true,
           options: ["Micrométodo negativo · serología a los 10 meses", "Micrométodo positivo · en tratamiento", "Pendiente"],
@@ -245,7 +301,13 @@
         { key: "hivProphylaxis", scope: "h", label: "HIV: profilaxis antirretroviral del RN", type: "yesno", core: true,
           showIf: { key: "hivSerology", eq: "Reactiva" } },
         { key: "hbvProphylaxis", scope: "h", label: "Hepatitis B: gammaglobulina + vacuna en 12 h", type: "yesno", core: true,
-          showIf: { key: "hbsag", eq: "Reactiva" } }
+          showIf: { key: "hbsag", eq: "Reactiva" } },
+        { key: "cmvRn", scope: "h", label: "CMV congénito: estudio del RN", type: "select", core: false,
+          options: ["PCR en orina / saliva negativa", "PCR positiva · en evaluación", "PCR positiva · en tratamiento", "Pendiente"],
+          showIf: { key: "cmv", eq: "IgG + / IgM +" } },
+        { key: "hcvRn", scope: "h", label: "Hepatitis C: seguimiento del RN", type: "select", core: false,
+          options: ["ARN-VHC a los 2–6 meses", "Anti-VHC a los 18 meses", "Seguimiento completo negativo", "Pendiente"],
+          showIf: { key: "hcv", eq: "Reactiva" } }
       ]
     },
 
@@ -469,6 +531,7 @@
       if (obj === undefined || obj === null) return "";
       obj = obj[k];
     }
+    if (Array.isArray(obj) && !obj.length) return "";
     return obj === undefined || obj === null ? "" : obj;
   }
 
@@ -490,6 +553,7 @@
     if (parent && !conditionMet(p, parent)) return false;
     const v = parent ? readField(p, parent) : "";
     if (f.showIf.notEq !== undefined) return v !== f.showIf.notEq;
+    if (f.showIf.has !== undefined) return Array.isArray(v) && v.includes(f.showIf.has);
     return f.showIf.in ? f.showIf.in.includes(v) : v === f.showIf.eq;
   }
 
@@ -508,11 +572,55 @@
     return discarded;
   }
 
+  // Ingreso v4 (observaciones del médico, docs/09): lleva el vocabulario anterior al nuevo.
+  // Idempotente; no inventa datos: lo que no tiene equivalente queda «Sin responder».
+  function migrateAdmissionV4(p) {
+    const a = p.admission || (p.admission = {});
+    if (!Array.isArray(a.obPath)) {
+      const path = [];
+      const answeredNo = ["hypertension", "diabetes", "rpo", "multiple"].some((k) => a[k] === "No");
+      if (a.hypertension && a.hypertension !== "No") path.push("SHIE"); else a.hypertension = "";
+      if (a.diabetes === "Sí") path.push("Diabetes (gestacional o mellitus)");
+      if (a.diabetesType === "Pre-gestacional tipo 1") a.diabetesType = "Mellitus tipo 1";
+      if (a.diabetesType === "Pre-gestacional tipo 2") a.diabetesType = "Mellitus tipo 2";
+      if (a.rpo === "Sí") path.push("RPO");
+      if (a.chorio === "Sí" || a.chorio === "Sospecha clínica") { path.push("Infección ovular"); a.chorioClinical = "Sí"; }
+      else if (a.chorio === "No") a.chorioClinical = "No";
+      if (a.multiple === "Gemelar" || a.multiple === "Triple o más") {
+        path.push("Embarazo múltiple");
+        a.multipleCount = a.multiple === "Gemelar" ? 2 : 3;
+        a.multiple = a.multiple === "Gemelar" ? "Gemelar" : "Triple";
+      } else a.multiple = "";
+      if (a.gbs === "Positivo") path.push("Portadora de estreptococo grupo B");
+      if (a.maternalAbx === "Ampicilina >= 4 h" || a.maternalAbx === "Penicilina >= 4 h") path.push("Antibióticos maternos");
+      if (a.otherMaternal) { path.push("Otros"); a.otherObPath = a.otherMaternal; }
+      const order = OB_PATHOLOGIES;
+      a.obPath = path.length ? path.sort((x, y) => order.indexOf(x) - order.indexOf(y)) : answeredNo ? ["Sin patología"] : [];
+    }
+    ["diabetes", "rpo", "chorio", "otherMaternal"].forEach((k) => delete a[k]);
+    if (a.maternalAbx === "Ampicilina >= 4 h" || a.maternalAbx === "Penicilina >= 4 h") a.maternalAbx = "Específico EGB > 2 h";
+    else if (a.maternalAbx === "Sin antibióticos / < 2 h" || a.maternalAbx === "No requerido") a.maternalAbx = "Sin ATB o < 2 h";
+    // Exceso de base suelto → recuadro «Gases en sangre».
+    if (a.baseExcess !== undefined) {
+      if (a.baseExcess !== "" && a.baseExcess !== null) { a.bloodGas = "Sí"; a.gasBe = a.baseExcess; }
+      delete a.baseExcess;
+    }
+    // Asfixia perinatal deja de ser variable de recepción: pasa a diagnóstico (CIE-10 P21).
+    if (a.asphyxia !== undefined) {
+      if (a.asphyxia === "Sí" && !(a.diagnoses || []).some((c) => /^P21/.test(c))) (a.diagnoses = a.diagnoses || []).push("P21.0");
+      delete a.asphyxia;
+    }
+    if (a.dxSnomed === undefined) a.dxSnomed = {};
+    if (a.indicationProfile === undefined) a.indicationProfile = "";
+  }
+
   // Respuestas que no son ni Sí ni No (se ofrecen aparte para no ensuciar el botón principal).
   const YESNO_OTHER = ["Desconocido", "No aplica", "No consignado"];
 
   global.NEOSALUD_SCHEMA = {
     YESNO_OTHER,
+    OB_PATHOLOGIES,
+    KAISER_ABX,
     ADMISSION_SECTIONS,
     HOSP_SECTIONS,
     DISCHARGE_SECTIONS,
@@ -520,6 +628,7 @@
     FIELD_BY_KEY,
     readField,
     conditionMet,
-    discardClosedBranches
+    discardClosedBranches,
+    migrateAdmissionV4
   };
 })(window);

@@ -260,6 +260,7 @@
       if (pr.diabetes) { a.diabetesType = "Gestacional"; a.diabetesTx = rnd() < 0.5 ? "Insulina" : "Dieta"; }
       if (pr.syphilis) a.syphilisTx = "Sin tratamiento";
       if (a.rpo === "Sí") { a.rpoHours = pr.earlySepsis ? 30 : between(19, 40); a.chorio = pr.earlySepsis ? "Sí" : "No"; }
+      else a.rpoHours = (i * 5) % 13; // sin usar el generador aleatorio: no altera el resto de la cohorte
       a.maternalAbx = a.gbs === "Positivo" ? "Ampicilina >= 4 h" : a.rpo === "Sí" ? "Sin antibióticos / < 2 h" : "No requerido";
       if (gw >= 35) a.examStatus = pr.earlySepsis || pr.asphyxia ? "Enfermedad clínica" : "Buen aspecto";
       if (pr.resus) {
@@ -350,5 +351,31 @@
     return out;
   }
 
-  global.NEOSALUD_COHORT = { patchSeed, generate };
+  // Variables nuevas del ingreso v4 (docs/09) para la demo. Datos 100 % ficticios y fijos (sin el
+  // generador aleatorio, para no alterar el resto de la cohorte). Solo completa lo que está vacío.
+  const MEDS = ["Ninguna", "Sulfato ferroso + ácido fólico", "Levotiroxina 50 µg/día", "Ninguna", "Labetalol 200 mg c/12 h",
+    "Ninguna", "Ninguna", "Amoxicilina (ITU, 3.er trimestre)"];
+  const SECTORS_IN = ["Sala de partos", "Sala de partos", "Sala de partos", "Internación conjunta", "Guardia", "Sala de partos", "Consultorio"];
+  function fillV4Demo(p, i) {
+    const a = p.admission;
+    const set = (k, v) => { if (a[k] === undefined || a[k] === "") a[k] = v; };
+    set("hcv", "No reactiva");
+    set("cmv", i % 9 === 4 ? "IgG −" : "IgG + / IgM −");
+    let meds = MEDS[i % MEDS.length];
+    if ((a.obPath || []).includes("Diabetes (gestacional o mellitus)") && a.diabetesTx === "Insulina") meds = "Insulina NPH";
+    set("maternalMeds", meds);
+    if (a.origin === "Intramuros") set("originSector", SECTORS_IN[i % SECTORS_IN.length]);
+    if (a.bloodGas === undefined || a.bloodGas === "") a.bloodGas = "No";
+    if (a.resuscitation === "Sí") set("drCpap", Number(p.gaWeeks) < 32 ? "Sí" : "No");
+    if (a.bloodGas === "Sí" && a.gasBe !== "" && a.gasPh === undefined) {
+      // pH y bicarbonato coherentes con el exceso de base de la demo.
+      const be = Number(a.gasBe);
+      a.gasPh = Number((7.36 + be * 0.012).toFixed(2));
+      a.gasHco3 = Number((24 + be * 0.9).toFixed(1));
+      a.gasSample = "Primer gas del RN";
+    }
+    if ((a.obPath || []).includes("Embarazo múltiple") && (a.chorionicity === "Bicorial biamniótico")) set("weightDiscordance", "No");
+  }
+
+  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo };
 })(window);

@@ -88,7 +88,11 @@
     }
     st.roles.forEach((r) => { if (DATA.ROLE_LABELS[r.id]) r.label = DATA.ROLE_LABELS[r.id]; });
     st.roles.sort((a, b) => DATA.ROLE_ORDER.indexOf(a.id) - DATA.ROLE_ORDER.indexOf(b.id));
+    if (!st.financiers) st.financiers = JSON.parse(JSON.stringify(DATA.FINANCIERS));
+    if (!st.indicationTemplates) st.indicationTemplates = DATA.INDICATION_TEMPLATES.map((t) => Object.assign({}, t));
+    if (!st.kaiserVersion) st.kaiserVersion = "2024";
     st.patients.forEach((p) => {
+      SCHEMA.migrateAdmissionV4(p);
       p.hosp = p.hosp || {};
       TL.upgradeRecords(p);
       TL.seedSeries(p);
@@ -450,6 +454,7 @@
   }
 
   function fieldDisplayValue(f, v) {
+    if (Array.isArray(v)) return v.join(", ");
     const pair = optionPairs(f).find(([val]) => String(val) === String(v));
     return pair ? pair[1] : String(v);
   }
@@ -471,6 +476,18 @@
           ${SCHEMA.YESNO_OTHER.map((o) => `<option value="${o}" ${o === v ? "selected" : ""}>${o}</option>`).join("")}
         </select>
       </div>`;
+    } else if (f.type === "checkgroup") {
+      const list = Array.isArray(v) ? v : [];
+      control = `<div class="check-grid" role="group" aria-labelledby="${id}-lab">
+        ${f.options.map((o, i) => `<label class="check-item${list.includes(o) ? " is-on" : ""}${o === f.exclusive ? " is-exclusive" : ""}">
+          <input type="checkbox" data-check="${f.key}" data-check-val="${esc(o)}" id="${id}-${i}" ${list.includes(o) ? "checked" : ""} ${dis} />
+          <span>${esc(o)}</span></label>`).join("")}
+      </div>`;
+    } else if (f.type === "combo") {
+      const coverage = SCHEMA.readField(p, SCHEMA.FIELD_BY_KEY.coverage);
+      const list = ((state.financiers || {})[coverage] || []);
+      control = `<input class="input" id="${id}" type="text" list="${id}-list" ${dataAttr} value="${esc(v)}" placeholder="Buscar o escribir" autocomplete="off" ${dis} />
+        <datalist id="${id}-list">${list.map((o) => `<option value="${esc(o)}"></option>`).join("")}</datalist>`;
     } else if (f.type === "select") {
       const opts = optionPairs(f);
       // Un valor cargado que no está en la lista (dato importado o de otra versión) se muestra igual.
@@ -490,14 +507,15 @@
         ? `<textarea class="textarea" id="${id}" ${dataAttr} rows="3" placeholder="${esc(f.placeholder || "Sin responder")}" ${dis}>${esc(v)}</textarea>`
         : `<input class="input${f.type === "number" ? " num" : ""}${f.mono ? " mono" : ""}" id="${id}" type="${type}" ${dataAttr} value="${esc(v)}" placeholder="${esc(f.placeholder || "Sin responder")}" ${attrs} ${dis} />`;
     }
-    const badge = f.core ? "" : ` <span class="badge-confirm" title="Variable propuesta: confirmar con el servicio si se registra">A confirmar</span>`;
+    const badge = f.core || f.optional ? "" : ` <span class="badge-confirm" title="Variable propuesta: confirmar con el servicio si se registra">A confirmar</span>`;
     const branch = parent
       ? ` is-branch" title="Se muestra porque «${esc(parent.label)}» es «${esc(fieldDisplayValue(parent, SCHEMA.readField(p, parent)))}»`
       : "";
     const mark = parent ? `<span class="branch-mark" aria-hidden="true">↳</span>` : "";
-    const wide = f.type === "textarea" ? " field-wide" : "";
+    const wide = f.type === "textarea" || f.type === "checkgroup" ? " field-wide" : "";
     const help = f.help ? `<span class="field-hint">${esc(f.help)}</span>` : "";
-    return `<div class="field${v === "" ? " is-empty" : ""}${wide}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
+    const rowStart = f.rowStart ? " row-start" : "";
+    return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
 
   function schemaSectionHtml(sec, p, canEdit, ctx) {
@@ -512,9 +530,23 @@
       return fieldControlHtml(f, p, canEdit, parent) + (kids.length ? renderGroup(kids, f) : "");
     }).join("");
     if (!visible.length) return "";
-    const roots = visible.filter((f) => !opensBranch(f) || !inSection.has(f.showIf.key));
+    // Campos con «group» (bloques de una casilla de patologías obstétricas): se dibujan juntos,
+    // con su título, debajo de la grilla de casillas, como en el sistema de referencia.
+    const grouped = visible.filter((f) => f.group);
+    const groupNames = [...new Set(grouped.map((f) => f.group))];
+    const groupHtml = groupNames.map((g) => `
+      <div class="sub-block field-wide">
+        <h3 class="sub-block-title"><span class="branch-mark" aria-hidden="true">↳</span>${esc(g)}</h3>
+        <div class="form-grid">${grouped.filter((f) => f.group === g).map((f) => fieldControlHtml(f, p, canEdit)).join("")}</div>
+      </div>`).join("");
+    const renderGroupWithBlocks = (list) => list.map((f) => {
+      if (f.group) return "";
+      const kids = childrenOf(f.key).filter((k) => !k.group);
+      return fieldControlHtml(f, p, canEdit) + (kids.length ? renderGroup(kids, f) : "") + (f.type === "checkgroup" ? groupHtml : "");
+    }).join("");
+    const roots = visible.filter((f) => !f.group && (!opensBranch(f) || !inSection.has(f.showIf.key)));
     const filled = visible.filter((f) => SCHEMA.readField(p, f) !== "").length;
-    const toConfirm = visible.filter((f) => !f.core).length;
+    const toConfirm = visible.filter((f) => !f.core && !f.optional).length;
     const open = ctx.forceOpen || !ui.collapsedSections[sec.id];
     return `
       <details class="panel form-section" data-section="${sec.id}" ${open ? "open" : ""}>
@@ -530,27 +562,108 @@
           </div>
         </summary>
         <div class="panel-body">
-          <div class="form-grid">${renderGroup(roots)}</div>
+          <div class="form-grid">${renderGroupWithBlocks(roots)}</div>
           ${ctx.after || ""}
         </div>
       </details>`;
   }
 
-  function fentonStripHtml(fenton) {
+  // Antropometría al nacer: Fenton 2025 e Intergrowth-21st lado a lado.
+  function growthTableHtml(p) {
+    const size = ENG.calcBirthSize(p);
+    const cell = (g) => g.ready
+      ? `<span class="num">Z ${String(g.zScore).replace(".", ",")}</span> <span class="field-hint">P${String(g.percentile).replace(".", ",")}</span>`
+      : `<span class="field-hint">${esc(g.reason === "sin dato" ? "—" : g.reason)}</span>`;
+    const rows = [["Peso", p.birthWeight, "g", "weight"], ["Talla", p.birthLength, "cm", "length"], ["Perímetro cefálico", p.birthHc, "cm", "hc"]];
+    const f = size.refs.fenton;
+    const ig = size.refs.intergrowth;
     return `
-      <div class="derived-strip" style="margin-top:16px" aria-live="polite">
-        <div class="derived-item">
-          <span class="derived-label">Fenton 2025 · Clasificación</span>
-          <span class="derived-val">${esc(fenton.classification)}</span>
+      <div class="growth-box" aria-live="polite">
+        <div class="table-wrap">
+          <table class="clinical-table growth-table">
+            <thead><tr><th>Medida</th><th>Fenton 2025</th><th>Intergrowth-21st</th></tr></thead>
+            <tbody>
+              ${rows.map(([label, v, unit, key]) => `<tr><td><strong>${label}</strong> <span class="num">${v === "" || v === undefined ? "—" : esc(String(v).replace(".", ",")) + " " + unit}</span></td><td>${cell(f[key])}</td><td>${cell(ig[key])}</td></tr>`).join("")}
+              <tr class="growth-class"><td><strong>Clasificación por peso</strong></td><td>${esc(f.classification || "—")}</td><td>${esc(ig.classification || "—")}</td></tr>
+            </tbody>
+          </table>
         </div>
-        <div class="derived-item">
-          <span class="derived-label">Peso · Z-score</span>
-          <span class="derived-val">${fenton.ready ? fenton.zScore : "—"}</span>
-        </div>
-        <div class="derived-item">
-          <span class="derived-label">Peso · Percentil</span>
-          <span class="derived-val">${fenton.ready ? `P ${fenton.percentile}` : "—"}</span>
-        </div>
+        ${size.discordant ? `<div class="banner banner-warn" style="margin-top:10px"><div>Las referencias no coinciden en la clasificación por peso: revisá cuál se informa.</div></div>` : ""}
+        <p class="field-hint" style="margin:8px 0 0">Z-score y percentil por sexo y EG. Intergrowth-21st cubre 24+0 a 42+6 semanas. <span class="badge-confirm" title="Producción: coeficientes oficiales de cada referencia">Tablas aproximadas de la maqueta</span></p>
+      </div>`;
+  }
+
+  // Parto: lo que se cargó en otro apartado se muestra leído, sin volver a pedirlo.
+  function partoReadoutHtml(p) {
+    const a = p.admission;
+    const path = Array.isArray(a.obPath) ? a.obPath : [];
+    const chorioOpen = path.includes("RPO") || path.includes("Infección ovular");
+    const item = (label, val, from) => `<div class="derived-item"><span class="derived-label">${esc(label)}</span><span class="derived-val">${esc(val)}</span><span class="field-hint">tomado de ${esc(from)}</span></div>`;
+    return `
+      <div class="derived-strip" style="margin-top:16px">
+        ${item("Corioamnionitis clínica", chorioOpen ? ENG.fieldText(p, "chorioClinical") : "No aplica (sin RPO ni infección ovular)", "Patologías obstétricas")}
+        ${item("Corioamnionitis histológica", chorioOpen ? ENG.fieldText(p, "chorioHisto") : "No aplica", "Patologías obstétricas")}
+        ${item("Estreptococo grupo B", ENG.fieldText(p, "gbs"), "Serologías y tamizajes")}
+      </div>`;
+  }
+
+  function calcBox(title, tone, pill, body) {
+    return `<div class="calc-box ${tone}" aria-live="polite"><div class="calc-header"><strong>${title}</strong>${pill}</div>${body}</div>`;
+  }
+
+  function calculatorsHtml(p) {
+    const a = p.admission;
+    const crib = ENG.calcCrib2(p.gaWeeks, p.birthWeight, p.sex, a.tempC, a.gasBe);
+    const neo = ENG.calcNeocosur(p);
+    const kaiser = ENG.calcKaiserFor(p);
+    const rule = ENG.PRETERM_SCORE_RULE.text;
+    const pending = `<span class="badge-confirm" title="Criterio provisorio: pregunta enviada al médico">umbral a confirmar</span>`;
+    const out = [];
+    if (crib.applicable) {
+      out.push(crib.ready
+        ? calcBox(`Score CRIB II (se activa con ${rule}) ${pending}`, crib.score >= 12 ? "is-danger" : crib.score >= 8 ? "is-warn" : "",
+          `<span class="status-pill ${crib.score >= 12 ? "status-danger" : "status-hosp"} num">Puntaje: ${crib.score} · ${esc(crib.level)}</span>`,
+          `<div class="field-hint">Con sexo, EG (${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} sem), peso (${esc(ENG.fmtWeight(p.birthWeight))}), temperatura de ingreso (${esc(a.tempC)} °C) y EB de gases en sangre (${esc(a.gasBe)} mmol/L). <span class="badge-confirm">Puntaje aproximado de la maqueta</span></div>`)
+        : calcBox(`Score CRIB II (se activa con ${rule}) ${pending}`, "", `<span class="status-pill status-warn">No calculable</span>`,
+          `<div class="field-hint">Falta: ${crib.missing.map(esc).join(", ")}. El puntaje no se estima con datos incompletos.</div>`));
+    }
+    if (neo.applicable) {
+      out.push(calcBox(`Score Neocosur (se activa con ${rule}) ${pending}`, "is-pending", `<span class="status-pill status-na">Pendiente</span>`,
+        `<div class="field-hint">Falta la fórmula: esperamos del médico la publicación o planilla con las variables y los coeficientes (mortalidad / riesgo de HIC). No se estima mientras tanto.</div>`));
+    }
+    if (kaiser.applicable) {
+      if (kaiser.ready) {
+        const rows = Object.entries(kaiser.byExam).map(([exam, r]) => `
+          <tr class="${exam === kaiser.examStatus ? "is-selected" : ""}"><td>${esc(exam)}</td><td class="num">${String(r.posterior).replace(".", ",")}</td><td>${esc(r.action)}</td><td>${esc(r.vitals)}</td></tr>`).join("");
+        out.push(calcBox(`Calculadora Kaiser de sepsis precoz (≥ 35 sem) · ${esc(kaiser.versionLabel)}`,
+          kaiser.severity === "danger" ? "is-danger" : kaiser.severity === "warn" ? "is-warn" : "",
+          `<span class="status-pill ${kaiser.severity === "danger" ? "status-danger" : kaiser.severity === "warn" ? "status-warn" : "status-ok"} num">Al nacer ${String(kaiser.riskBirth).replace(".", ",")}/1000${kaiser.posterior !== null ? ` · Posterior ${String(kaiser.posterior).replace(".", ",")}/1000` : ""}</span>`,
+          `<div style="font-size:14px;color:var(--navy);font-weight:500">Recomendación: ${esc(kaiser.recommendation)}</div>
+           <div class="table-wrap" style="margin-top:8px"><table class="clinical-table kaiser-table"><thead><tr><th>Examen clínico</th><th>Riesgo /1000</th><th>Conducta</th><th>Controles</th></tr></thead><tbody>${rows}</tbody></table></div>
+           <div class="field-hint" style="margin-top:6px">Datos tomados de la ficha: EG ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} · T° materna ${esc(a.maternalMaxTemp)} °C · bolsa rota ${esc(a.rpoHours)} h · EGB ${esc(a.gbs)} · ${esc(a.maternalAbx)}. Incidencia ${String(kaiser.incidence).replace(".", ",")}/1.000 (Configuración). Fórmula verificada contra la calculadora oficial con 40 casos.</div>
+           <div class="kaiser-official">
+             <button class="btn btn-secondary btn-sm" type="button" data-kaiser-verify>Verificar en la calculadora oficial</button>
+             <div class="field"><label for="k-off">Resultado oficial registrado (/1000)</label><input class="input num" id="k-off" type="number" step="0.01" data-afield="kaiserOfficial" value="${esc(a.kaiserOfficial || "")}" placeholder="Opcional" /></div>
+           </div>`));
+      } else {
+        out.push(calcBox("Calculadora Kaiser de sepsis precoz (≥ 35 sem)", "", `<span class="status-pill status-warn">No calculable</span>`,
+          `<div class="field-hint">Falta: ${kaiser.missing.map(esc).join(", ")}. No se asume ningún valor por defecto.</div>`));
+      }
+    }
+    return out.length ? `<div style="display:grid;gap:12px;margin-top:16px">${out.join("")}</div>` : "";
+  }
+
+  function indicationProfileHtml(p, canEdit) {
+    const tpls = (state.indicationTemplates || []).filter((t) => t.active !== false);
+    const cur = p.admission.indicationProfile || "";
+    return `
+      <div class="field profile-field">
+        <label for="ind-profile">Perfil de indicaciones</label>
+        <select class="select" id="ind-profile" ${canEdit && !p.admissionDraft.validated ? "" : "disabled"}>
+          <option value="">Sin plantilla (indicaciones generales)</option>
+          ${tpls.map((t) => `<option value="${esc(t.id)}" ${t.id === cur ? "selected" : ""}>${esc(t.name)}${t.example ? " · ejemplo" : ""}</option>`).join("")}
+        </select>
+        <span class="field-hint">Carga la sección 6 del borrador con la plantilla (editable). Las plantillas se administran en Configuración.</span>
       </div>`;
   }
 
@@ -562,21 +675,19 @@
     const canEdit = r.permissions.editClinical;
     const dis = canEdit ? "" : "disabled";
     const a = p.admission;
-    const fenton = ENG.calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
-    const crib = ENG.calcCrib2(p.gaWeeks, p.birthWeight, p.sex, a.tempC, a.baseExcess);
     const kaiser = ENG.calcKaiserFor(p);
     const diffs = ENG.computeDraftDiff(p, "admission");
     const hasPlaceholders = (p.admissionDraft.text || "").includes("_____");
     const admSigned = !!p.admissionDraft.validated;
 
     // Búsqueda sin distinguir mayúsculas ni tildes («reanimacion» encuentra «Reanimación»).
-    const fold = (t) => String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
     const vf = fold(ui.ingresoVarFilter.trim());
     const showBlock = (keywords) => !vf || fold(keywords).includes(vf);
 
-    const dxMatches = ui.dxSearch.trim().length > 0
+    const dxq = fold(ui.dxSearch.trim());
+    const dxMatches = dxq.length > 0
       ? DATA.CIE10_CATALOG.filter((d) =>
-          `${d.code} ${d.label}`.toLowerCase().includes(ui.dxSearch.trim().toLowerCase()) &&
+          fold(`${d.code} ${d.label} ${d.snomed || ""} ${d.snomedTerm || ""}`).includes(dxq) &&
           !(a.diagnoses || []).includes(d.code)
         ).slice(0, 8)
       : [];
@@ -602,79 +713,49 @@
       ${SCHEMA.ADMISSION_SECTIONS.filter((sec) => showBlock(sectionKeywords(sec))).map((sec) => schemaSectionHtml(sec, p, canEdit, {
         kaiserApplicable: kaiser.applicable,
         forceOpen: !!vf,
-        after: sec.after === "fenton" ? fentonStripHtml(fenton) : sec.after === "calculators" ? `
-          <div style="display:grid;gap:12px;margin-top:16px">
-            ${crib.applicable ? (crib.ready ? `
-              <div class="calc-box ${crib.score >= 12 ? "is-danger" : crib.score >= 8 ? "is-warn" : ""}" aria-live="polite">
-                <div class="calc-header">
-                  <strong>Score CRIB II (activado automáticamente por ≤ 32 sem o ≤ 1.500 g)</strong>
-                  <span class="status-pill ${crib.score >= 12 ? "status-danger" : "status-hosp"} num">Puntaje: ${crib.score} · ${esc(crib.level)}</span>
-                </div>
-                <div class="field-hint">Calculado con sexo, edad gestacional (${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} sem), peso (${esc(ENG.fmtWeight(p.birthWeight))}), temperatura de ingreso (${esc(a.tempC)} °C) y exceso de base (${esc(a.baseExcess)}).</div>
-              </div>
-            ` : `
-              <div class="calc-box" aria-live="polite">
-                <div class="calc-header">
-                  <strong>Score CRIB II (activado automáticamente por ≤ 32 sem o ≤ 1.500 g)</strong>
-                  <span class="status-pill status-warn">No calculable</span>
-                </div>
-                <div class="field-hint">Falta: ${crib.missing.map(esc).join(", ")}. El puntaje no se estima con datos incompletos.</div>
-              </div>
-            `) : ""}
-
-            ${kaiser.applicable ? (kaiser.ready ? `
-              <div class="calc-box ${kaiser.severity === "danger" ? "is-danger" : kaiser.severity === "warn" ? "is-warn" : ""}" aria-live="polite">
-                <div class="calc-header">
-                  <strong>Calculadora Kaiser 2024 · Sepsis precoz (activada automáticamente en ≥ 35 sem)</strong>
-                  <span class="status-pill ${kaiser.severity === "danger" ? "status-danger" : kaiser.severity === "warn" ? "status-warn" : "status-ok"} num">Riesgo basal ${kaiser.riskBirth}/1000 · Posterior ${kaiser.posterior}/1000</span>
-                </div>
-                <div style="font-size:14px;color:var(--navy);font-weight:500">Recomendación: ${esc(kaiser.recommendation)}</div>
-                <div class="field-hint" style="margin-top:4px">Incidencia local usada: ${String(kaiser.incidence).replace(".", ",")} / 1.000 nacidos vivos (parámetro institucional) <span class="badge-confirm">A confirmar</span></div>
-              </div>
-            ` : `
-              <div class="calc-box" aria-live="polite">
-                <div class="calc-header">
-                  <strong>Calculadora Kaiser 2024 · Sepsis precoz (activada automáticamente en ≥ 35 sem)</strong>
-                  <span class="status-pill status-warn">No calculable</span>
-                </div>
-                <div class="field-hint">Falta: ${kaiser.missing.map(esc).join(", ")}. No se asume ningún valor por defecto.</div>
-              </div>
-            `) : ""}
-          </div>` : ""
+        after: sec.after === "growth" ? growthTableHtml(p) : sec.after === "parto" ? partoReadoutHtml(p) : sec.after === "calculators" ? calculatorsHtml(p) : ""
       })).join("")}
 
-      ${showBlock("diagnosticos cie10 catalogo ingreso") ? `
+      ${showBlock("diagnosticos cie10 snomed catalogo ingreso") ? `
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">Diagnósticos de ingreso (catálogo CIE-10 normalizado)</h2>
-            <p class="panel-sub">Selección desde catálogo cerrado sin texto libre descontrolado</p>
+            <h2 class="panel-title">Diagnósticos de ingreso (CIE-10 · SNOMED CT)</h2>
+            <p class="panel-sub">Cada diagnóstico lleva su código estadístico (CIE-10) y su concepto clínico (SNOMED CT)</p>
           </div>
         </div>
         <div class="panel-body">
           <div class="combo-wrap">
-            <label for="dx-search-input" class="field-hint" style="display:block;margin-bottom:5px">Buscar por código CIE-10 o descripción (ej. P22, sepsis, ductus, hipoglucemia)</label>
-            <input class="input" id="dx-search-input" type="search" placeholder="Escribí para buscar en catálogo CIE-10..." value="${esc(ui.dxSearch)}" ${dis} />
+            <label for="dx-search-input" class="field-hint" style="display:block;margin-bottom:5px">Buscar por código CIE-10, código SNOMED CT o descripción (ej. P22, 46775006, sepsis, ductus)</label>
+            <input class="input" id="dx-search-input" type="search" placeholder="Escribí para buscar en el catálogo..." value="${esc(ui.dxSearch)}" ${dis} />
             ${dxMatches.length ? `
-              <div class="combo-menu" role="listbox" aria-label="Resultados CIE-10">
+              <div class="combo-menu" role="listbox" aria-label="Resultados del catálogo">
                 ${dxMatches.map((d) => `
                   <button class="combo-option" type="button" data-add-dx="${esc(d.code)}">
                     <span class="mono" style="font-weight:600;color:var(--teal-dark)">${esc(d.code)}</span>
-                    <span>${esc(d.label)}</span>
+                    <span>${esc(d.label)}<span class="field-hint" style="display:block">SNOMED CT ${d.snomed ? `${esc(d.snomed)} · ${esc(d.snomedTerm)}` : "sin equivalente 1:1: se elige a mano"}</span></span>
                   </button>
                 `).join("")}
               </div>
             ` : ""}
           </div>
-          <div class="tag-list">
-            ${(a.diagnoses || []).length ? a.diagnoses.map((code) => `
-              <span class="dx-tag">
-                <span class="mono" style="font-weight:600">${esc(code)}</span>
-                <span>${esc(ENG.lookupDx(code).replace(code + " - ", ""))}</span>
-                ${canEdit ? `<button type="button" data-rem-dx="${esc(code)}" aria-label="Quitar ${esc(code)}">×</button>` : ""}
-              </span>
-            `).join("") : `<span class="field-hint">Sin diagnósticos seleccionados.</span>`}
+          <div class="dx-list">
+            ${(a.diagnoses || []).length ? a.diagnoses.map((code, i) => {
+              const d = DATA.CIE10_CATALOG.find((x) => x.code === code) || { code, label: code };
+              const manual = (a.dxSnomed || {})[code] || "";
+              return `
+              <div class="dx-row">
+                <span class="dx-rank">${i === 0 ? "Principal" : i + 1}</span>
+                <span class="dx-name">${esc(d.label)}</span>
+                <span class="dx-code"><span class="field-hint">CIE-10</span> <span class="mono">${esc(d.code)}</span></span>
+                <span class="dx-code"><span class="field-hint">SNOMED CT</span> ${d.snomed
+                  ? `<span class="mono" title="${esc(d.snomedTerm)}">${esc(d.snomed)}</span>`
+                  : `<input class="input mono dx-sct-input" type="text" inputmode="numeric" placeholder="Elegir concepto" aria-label="Código SNOMED CT para ${esc(d.code)}" data-dx-snomed="${esc(code)}" value="${esc(manual)}" ${dis} />`}</span>
+                ${canEdit ? `<button class="icon-btn" type="button" data-rem-dx="${esc(code)}" aria-label="Quitar ${esc(code)}">×</button>` : ""}
+              </div>`;
+            }).join("") : `<span class="field-hint">Sin diagnósticos seleccionados.</span>`}
           </div>
+          <p class="field-hint" style="margin:10px 0 0">SNOMED CT: edición internacional 2026-07-01 (códigos verificados). Opcional por ahora <span class="badge-confirm">a confirmar</span>. Producción: edición en español y mapa oficial CIE-10 ↔ SNOMED CT.</p>
         </div>
       </section>
       ` : ""}
@@ -713,6 +794,8 @@
             <div class="banner banner-ok"><div>Ingreso validado por <strong>${esc(p.admissionDraft.validatedBy)}</strong> el <span class="mono">${esc(ENG.fmtDate(p.admissionDraft.validatedAt))}</span>. Documento de solo lectura.</div></div>
           ` : ""}
 
+          ${indicationProfileHtml(p, canEdit)}
+
           ${draftVersionsHtml("admission", p.admissionDraft)}
 
           ${hasPlaceholders && !admSigned ? `
@@ -728,7 +811,7 @@
               <div class="skeleton-wrap" aria-live="polite">
                 <div style="display:flex;align-items:center;gap:10px;color:var(--teal-dark);font-size:14px;font-weight:600;margin-bottom:6px">
                   <span class="spinner" aria-hidden="true"></span>
-                  Consolidando antecedentes perinatales, Fenton 2025, calculadoras y diagnósticos CIE-10...
+                  Consolidando antecedentes maternos, Fenton e Intergrowth, calculadoras y diagnósticos CIE-10 · SNOMED CT...
                 </div>
                 <div class="skeleton-line" style="width:55%"></div>
                 <div class="skeleton-line" style="width:92%"></div>
@@ -1676,11 +1759,11 @@
         { key: "maternalAge", value: 22, match: "Paciente de 22 años", rule: "«Paciente de N años»" },
         { key: "parity", value: "Primípara", match: "primigesta", rule: "«primigesta» → Primípara" },
         { key: "gaMethod", value: "FUM confiable", match: "Edad gestacional por FUM", rule: "«por FUM»" },
-        { key: "rpo", value: "Sí", match: "Rotura prematura de membranas", rule: "Mención de RPM" },
+        { key: "obPath", value: ["RPO"], match: "Rotura prematura de membranas", rule: "Mención de RPM → casilla RPO" },
         { key: "rpoHours", value: 20, match: "20 horas de evolución", rule: "«N horas» junto a RPM" },
         { key: "maternalMaxTemp", value: 37.4, match: "Temperatura materna máxima 37,4 °C", rule: "«Temperatura materna máxima N °C»" },
         { key: "gbs", value: "Positivo", match: "estreptococo grupo B: positivo", rule: "«estreptococo grupo B: …»" },
-        { key: "maternalAbx", value: "Ampicilina >= 4 h", match: "ampicilina 6 horas antes del parto", rule: "Antibiótico + horas ≥ 4" },
+        { key: "maternalAbx", value: "Específico EGB > 2 h", match: "ampicilina 6 horas antes del parto", rule: "Ampicilina (específico EGB) + horas > 2" },
         { key: "deliveryType", value: "Vaginal espontáneo", match: "Parto vaginal espontáneo", rule: "Tipo de parto del catálogo" },
         { key: "presentation", value: "Cefálica", match: "presentación cefálica", rule: "«presentación …»" },
         { key: "amnioticFluid", value: "Meconial", match: "líquido amniótico meconial", rule: "«líquido amniótico …»" },
@@ -1774,8 +1857,11 @@
     const rows = sample.proposals.map((pr) => {
       const f = SCHEMA.FIELD_BY_KEY[pr.key];
       const current = SCHEMA.readField(p, f);
-      const same = String(current) === String(pr.value);
-      const conflict = current !== "" && !same;
+      const same = Array.isArray(pr.value)
+        ? pr.value.every((x) => Array.isArray(current) && current.includes(x))
+        : String(current) === String(pr.value);
+      // Las casillas se suman a las ya marcadas: no hay conflicto que resolver.
+      const conflict = current !== "" && !same && !Array.isArray(pr.value);
       return { pr, f, current, same, conflict, decision: same ? "same" : (di.decisions[pr.key] || "pending") };
     });
     const accepted = rows.filter((r) => r.decision === "accepted").length;
@@ -1822,7 +1908,7 @@
                     <tr class="${r.conflict ? "row-conflict" : ""}" data-doc-focus="${esc(r.pr.key)}">
                       <td><strong>${esc(r.f.label)}</strong>${r.f.core ? "" : ' <span class="badge-confirm">A confirmar</span>'}</td>
                       <td>${r.current === "" ? '<span class="field-hint">Sin responder</span>' : esc(fieldDisplayValue(r.f, r.current))}</td>
-                      <td><strong>${esc(fieldDisplayValue(r.f, r.pr.value))}</strong>${r.conflict ? '<div class="field-hint" style="color:var(--warn-ink)">Distinto del valor cargado</div>' : ""}</td>
+                      <td><strong>${Array.isArray(r.pr.value) ? "Agregar: " : ""}${esc(fieldDisplayValue(r.f, r.pr.value))}</strong>${r.conflict ? '<div class="field-hint" style="color:var(--warn-ink)">Distinto del valor cargado</div>' : ""}</td>
                       <td class="field-hint">${esc(r.pr.rule)}</td>
                       <td style="white-space:nowrap">
                         ${r.decision === "same" ? '<span class="status-pill status-na">Ya coincide</span>' : `
@@ -1847,8 +1933,12 @@
       if (di.decisions[pr.key] !== "accepted") continue;
       const f = SCHEMA.FIELD_BY_KEY[pr.key];
       const before = SCHEMA.readField(p, f);
-      SCHEMA.writeField(p, f, pr.value);
-      applied.push(`${f.label}: ${before === "" ? "Sin responder" : before} → ${pr.value}`);
+      // Casillas: se suman a las ya marcadas (y se quita «Sin patología» si estaba).
+      const next = Array.isArray(pr.value)
+        ? [...new Set([...(Array.isArray(before) ? before : []).filter((x) => x !== f.exclusive), ...pr.value])]
+        : pr.value;
+      SCHEMA.writeField(p, f, next);
+      applied.push(`${f.label}: ${before === "" ? "Sin responder" : fieldDisplayValue(f, before)} → ${fieldDisplayValue(f, next)}`);
     }
     const rejected = sample.proposals.filter((pr) => di.decisions[pr.key] === "rejected").length;
     // Un subcampo aceptado cuya pregunta padre quedó cerrada (p. ej. horas de bolsa rota con RPM = No)
@@ -2541,6 +2631,8 @@
             <p class="field-hint" style="margin-top:0">En el sistema real el respaldo es automático y cifrado en el servidor; acá se descarga un archivo para guardar o mostrar.</p>
             <button class="btn btn-secondary" type="button" id="btn-backup">Descargar copia de seguridad</button>
           </div>
+        </section>
+      </div>
 
       <div class="grid-equal">
         <section class="panel">
@@ -2562,7 +2654,18 @@
               </div>
               <div class="field">
                 <label for="inst-eos">Incidencia local de sepsis precoz (/ 1.000 NV) <span class="badge-confirm">A confirmar</span></label>
-                <input class="input num" id="inst-eos" type="number" step="0.1" min="0.1" max="4" data-inst="eosIncidence" value="${esc(state.eosIncidence)}" ${canAdmin ? "" : "disabled"} />
+                <select class="select num" id="inst-eos" data-inst="eosIncidence" ${canAdmin ? "" : "disabled"}>
+                  ${Object.keys(ENG.KAISER_MODELS[state.kaiserVersion || "2024"].intercepts).map(Number).sort((x, y) => x - y)
+                    .map((v) => `<option value="${v}" ${Number(state.eosIncidence) === v ? "selected" : ""}>${String(v).replace(".", ",")}</option>`).join("")}
+                </select>
+                <span class="field-hint">Solo los valores que acepta la calculadora oficial</span>
+              </div>
+              <div class="field">
+                <label for="inst-kaiser-version">Versión de la calculadora Kaiser</label>
+                <select class="select" id="inst-kaiser-version" ${canAdmin ? "" : "disabled"}>
+                  ${Object.entries(ENG.KAISER_MODELS).map(([k, m]) => `<option value="${k}" ${state.kaiserVersion === k ? "selected" : ""}>${esc(m.label)}</option>`).join("")}
+                </select>
+                <span class="field-hint">2024 si hay tamizaje universal de EGB (Argentina, Ley 26.369)</span>
               </div>
               <div class="field field-wide">
                 <label>Logo para el membrete de los PDF</label>
@@ -2605,23 +2708,53 @@
         </div>
         <div class="panel-body">
           <div class="derived-strip">
-            <div class="derived-item"><span class="derived-label">Diagnósticos CIE-10</span><span class="derived-val">${DATA.CIE10_CATALOG.length} en la maqueta</span><span class="field-hint">Producción: catálogo completo de la OPS</span></div>
+            <div class="derived-item"><span class="derived-label">Diagnósticos CIE-10 · SNOMED CT</span><span class="derived-val">${DATA.CIE10_CATALOG.length} en la maqueta</span><span class="field-hint">${DATA.CIE10_CATALOG.filter((d) => d.snomed).length} con SNOMED CT verificado. Producción: catálogo completo</span></div>
             <div class="derived-item"><span class="derived-label">Microorganismos</span><span class="derived-val">${DATA.MICROORGANISMS.length}</span></div>
             <div class="derived-item"><span class="derived-label">Antibióticos</span><span class="derived-val">${DATA.ANTIBIOTICS.length}</span></div>
             <div class="derived-item"><span class="derived-label">Modalidades respiratorias</span><span class="derived-val">${DATA.RESP_MODALITIES.length}</span></div>
             <div class="derived-item"><span class="derived-label">Variables de la ficha</span><span class="derived-val">${Object.keys(SCHEMA.FIELD_BY_KEY).length}</span><span class="field-hint">Ver diccionario en Exportación</span></div>
           </div>
+          <div class="grid-equal" style="margin-top:16px">
+            ${["Obra social", "Prepaga"].map((kind) => `
+              <div class="field">
+                <label for="fin-${kind === "Prepaga" ? "pre" : "os"}">Financiadores · ${kind} <span class="badge-confirm">lista de ejemplo</span></label>
+                <textarea class="textarea" id="fin-${kind === "Prepaga" ? "pre" : "os"}" rows="6" data-fin="${kind}" ${canAdmin ? "" : "disabled"}>${esc(((state.financiers || {})[kind] || []).join("\n"))}</textarea>
+                <span class="field-hint">Uno por línea. Aparecen como sugerencias en Ingreso → Financiador</span>
+              </div>`).join("")}
+          </div>
         </div>
       </section>
 
-        </section>
-      </div>
+      <section class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">Plantillas de indicaciones</h2>
+            <p class="panel-sub">Se eligen en Ingreso con «Perfil de indicaciones» y llenan la sección 6 del borrador (editable). Una indicación por línea</p>
+          </div>
+          ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar plantilla</button>` : ""}
+        </div>
+        <div class="panel-body">
+          <div class="banner banner-info"><div>Las plantillas marcadas «ejemplo» son provisorias: el médico del servicio va a mandar las suyas.</div></div>
+          <div class="tpl-list">
+            ${(state.indicationTemplates || []).map((t) => `
+              <div class="tpl-card${t.active === false ? " is-off" : ""}">
+                <div class="tpl-head">
+                  <input class="input" aria-label="Nombre de la plantilla" data-tpl="${esc(t.id)}:name" value="${esc(t.name)}" ${canAdmin ? "" : "disabled"} />
+                  ${t.example ? `<span class="badge-confirm">ejemplo</span>` : ""}
+                  <label class="tpl-active"><input type="checkbox" data-tpl="${esc(t.id)}:active" ${t.active === false ? "" : "checked"} ${canAdmin ? "" : "disabled"} /> Activa</label>
+                </div>
+                <textarea class="textarea" rows="5" aria-label="Indicaciones de ${esc(t.name)}" data-tpl="${esc(t.id)}:text" ${canAdmin ? "" : "disabled"}>${esc(t.text)}</textarea>
+              </div>`).join("")}
+          </div>
+          ${canAdmin ? "" : `<p class="field-hint" style="margin:12px 0 0">Solo Jefatura puede editar las plantillas.</p>`}
+        </div>
+      </section>
     `;
   }
 
   // ===================== MAIN RENDER =====================
   function render() {
-    ENG.setInstitution({ eosIncidence: state.eosIncidence });
+    ENG.setInstitution({ eosIncidence: state.eosIncidence, kaiserVersion: state.kaiserVersion || "2024" });
     // Sin sesión se muestra solo la pantalla de perfiles (sin barra lateral ni superior).
     const login = !hasSession();
     document.body.classList.toggle("is-login", login);
@@ -3030,6 +3163,70 @@
       };
     }
 
+    // SNOMED CT elegido a mano para diagnósticos sin equivalente 1:1.
+    main.querySelectorAll("[data-dx-snomed]").forEach((el) => {
+      el.onchange = () => {
+        const p = activePatient();
+        const code = el.getAttribute("data-dx-snomed");
+        p.admission.dxSnomed = p.admission.dxSnomed || {};
+        const v = el.value.trim();
+        if (v && !/^\d{6,18}$/.test(v)) { toast("El código SNOMED CT es numérico (6 a 18 dígitos)."); el.value = p.admission.dxSnomed[code] || ""; return; }
+        p.admission.dxSnomed[code] = v;
+        saveState();
+        logAudit("SNOMED CT asignado a diagnóstico", `${p.id} (${p.fullName})`, `${code} → ${v || "sin asignar"}`);
+        render();
+      };
+    });
+
+    // Perfil de indicaciones: cambia la sección 6 del borrador al regenerarlo.
+    const indProfile = document.getElementById("ind-profile");
+    if (indProfile) {
+      indProfile.onchange = () => {
+        const p = activePatient();
+        const prev = p.admission.indicationProfile || "";
+        p.admission.indicationProfile = indProfile.value;
+        saveState();
+        const name = (id) => (state.indicationTemplates.find((t) => t.id === id) || { name: "Sin plantilla" }).name;
+        logAudit("Perfil de indicaciones", `${p.id} (${p.fullName})`, `${name(prev)} → ${name(indProfile.value)}`);
+        toast(p.admissionDraft.text ? "Perfil cambiado: regenerá el borrador para aplicar la plantilla." : "Perfil elegido: se aplica al generar el borrador.");
+        render();
+      };
+    }
+
+    // Configuración: financiadores y plantillas de indicaciones (jefatura).
+    main.querySelectorAll("[data-fin]").forEach((el) => {
+      el.onchange = () => {
+        const kind = el.getAttribute("data-fin");
+        state.financiers[kind] = el.value.split("\n").map((x) => x.trim()).filter(Boolean);
+        saveState();
+        logAudit("Catálogo de financiadores", kind, `${state.financiers[kind].length} ítems`);
+        toast(`Lista de ${kind.toLowerCase()} actualizada.`);
+      };
+    });
+    main.querySelectorAll("[data-tpl]").forEach((el) => {
+      el.onchange = () => {
+        const [id, prop] = el.getAttribute("data-tpl").split(":");
+        const tpl = state.indicationTemplates.find((t) => t.id === id);
+        if (!tpl) return;
+        tpl[prop] = prop === "active" ? el.checked : el.value;
+        if (prop !== "active") tpl.example = false;
+        saveState();
+        logAudit("Edición de plantilla de indicaciones", tpl.name, prop === "active" ? (el.checked ? "Activada" : "Desactivada") : `Cambio de ${prop === "name" ? "nombre" : "texto"}`);
+        if (prop !== "text") render();
+      };
+    });
+    const kv = document.getElementById("inst-kaiser-version");
+    if (kv) {
+      kv.onchange = () => {
+        const before = state.kaiserVersion;
+        state.kaiserVersion = kv.value;
+        saveState();
+        logAudit("Cambio de parámetro institucional", "kaiserVersion", `${before} → ${kv.value}`);
+        toast("Versión de la calculadora Kaiser actualizada.");
+        render();
+      };
+    }
+
     // Draft text edits
     const admTa = document.getElementById("adm-draft-text");
     if (admTa) {
@@ -3058,7 +3255,7 @@
       ui.draftLoading = "admission";
       render();
       setTimeout(() => {
-        const merged = ENG.carryOverCompletedFields(p.admissionDraft.text, ENG.generateAdmissionDraft(p));
+        const merged = ENG.carryOverCompletedFields(p.admissionDraft.text, ENG.generateAdmissionDraft(p, state.indicationTemplates));
         p.admissionDraft.text = merged;
         p.admissionDraft.generatedText = merged;
         p.admissionDraft.snapshot = ENG.admissionSnapshot(p);
@@ -3469,6 +3666,63 @@
     const heFilter = t.closest("[data-he-filter]");
     if (heFilter) { ui.heFilter = heFilter.getAttribute("data-he-filter"); render(); return; }
 
+    // Patologías obstétricas (casillas). «Sin patología» es excluyente; marcar «Portadora de EGB»
+    // deja EGB = Positivo en serologías (el dato se carga una sola vez).
+    const chk = t.closest("[data-check]");
+    if (chk && !chk.disabled) {
+      const p = activePatient();
+      const key = chk.getAttribute("data-check");
+      const item = chk.getAttribute("data-check-val");
+      const field = SCHEMA.FIELD_BY_KEY[key];
+      const cur = SCHEMA.readField(p, field);
+      let list = Array.isArray(cur) ? [...cur] : [];
+      if (chk.checked) {
+        list = item === field.exclusive ? [item] : list.filter((x) => x !== field.exclusive).concat(item);
+      } else {
+        list = list.filter((x) => x !== item);
+      }
+      list.sort((x, y) => field.options.indexOf(x) - field.options.indexOf(y));
+      SCHEMA.writeField(p, field, list);
+      if (item === "Portadora de estreptococo grupo B" && chk.checked && p.admission.gbs !== "Positivo") {
+        const prev = p.admission.gbs || "Sin responder";
+        p.admission.gbs = "Positivo";
+        logAudit("EGB desde patologías obstétricas", `${p.id} (${p.fullName})`, `EGB: ${prev} → Positivo`);
+        toast("EGB quedó en «Positivo» en Serologías y tamizajes.");
+      }
+      closeOrphanBranches(p, key, list.join(", "));
+      saveState();
+      render();
+      const again = document.querySelector(`[data-check="${key}"][data-check-val="${CSS.escape(item)}"]`);
+      if (again) again.focus({ preventScroll: true });
+      return;
+    }
+
+    if (t.closest("[data-kaiser-verify]")) {
+      const p = activePatient();
+      const summary = ENG.kaiserOfficialSummary(p);
+      openModal("Verificar en la calculadora oficial de Kaiser",
+        `<p style="margin-top:0">La calculadora oficial no recibe datos precargados. Copiá estos valores, cargalos en la página y, si querés, registrá el resultado oficial al lado del calculado.</p>
+         <pre class="doc-text" id="kaiser-summary">${esc(summary)}</pre>
+         <p class="field-hint">Las etiquetas están en inglés, igual que en la página oficial.</p>`,
+        `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
+         <button class="btn btn-secondary" type="button" id="btn-copy-kaiser">Copiar valores</button>
+         <a class="btn btn-primary" href="https://neonatalsepsiscalculator.kaiserpermanente.org/" target="_blank" rel="noopener noreferrer">Abrir calculadora oficial</a>`);
+      return;
+    }
+    if (t.closest("#btn-copy-kaiser")) {
+      const txt = document.getElementById("kaiser-summary")?.textContent || "";
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast("Valores copiados."), () => toast("No se pudo copiar: seleccioná el texto."));
+      return;
+    }
+
+    if (t.closest("#btn-add-tpl")) {
+      state.indicationTemplates.push({ id: `tpl-${Date.now()}`, name: "Nueva plantilla", text: "", active: true });
+      saveState();
+      logAudit("Alta de plantilla de indicaciones", "Configuración", "Nueva plantilla");
+      render();
+      return;
+    }
+
     // Sí / No: un clic responde; volver a tocar la misma respuesta la borra.
     const ynBtn = t.closest("[data-yn]");
     if (ynBtn && !ynBtn.disabled) {
@@ -3774,7 +4028,7 @@
     let changed = false;
     for (const p of state.patients) {
       if (p.admissionDraft.validated && !p.admissionDraft.text) {
-        p.admissionDraft.text = ENG.generateAdmissionDraft(p);
+        p.admissionDraft.text = ENG.generateAdmissionDraft(p, state.indicationTemplates);
         p.admissionDraft.generatedText = p.admissionDraft.text;
         p.admissionDraft.snapshot = ENG.admissionSnapshot(p);
         changed = true;

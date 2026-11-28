@@ -121,41 +121,98 @@
     { id: "Aislamiento", name: "Aislamiento Neonatal", capacity: 3 }
   ];
 
+  // Diagnósticos con su equivalente SNOMED CT (International Edition 2026-07-01). Cada código se
+  // verificó el 28/11/2026 con un servidor de terminología FHIR (activo y con el significado esperado).
+  // snomed: null → la edición internacional no tiene un concepto equivalente 1:1; se elige a mano.
+  // Producción: edición en español / extensión argentina y el mapa oficial CIE-10 ↔ SNOMED CT.
   const CIE10_CATALOG = [
-    { code: "P07.0", label: "Peso extremadamente bajo al nacer (< 1000 g)" },
-    { code: "P07.1", label: "Otro peso bajo al nacer (1000–2499 g)" },
-    { code: "P07.2", label: "Inmaturidad extrema (< 28 semanas)" },
-    { code: "P07.3", label: "Otros recién nacidos pretérmino (28–36+6 semanas)" },
-    { code: "P05.1", label: "Pequeño para la edad gestacional (PEG)" },
-    { code: "P08.1", label: "Grande para la edad gestacional (GEG)" },
-    { code: "P22.0", label: "Síndrome de dificultad respiratoria del recién nacido (SDR)" },
-    { code: "P22.1", label: "Taquipnea transitoria del recién nacido" },
-    { code: "P24.0", label: "Aspiración neonatal de meconio" },
-    { code: "P25.1", label: "Neumotórax originado en el período perinatal" },
-    { code: "P27.1", label: "Displasia broncopulmonar (DBP) originada en el período perinatal" },
-    { code: "P28.4", label: "Otras apneas del recién nacido" },
-    { code: "P29.3", label: "Persistencia de la circulación fetal / hipertensión pulmonar" },
-    { code: "Q25.0", label: "Conducto arterioso permeable (DAP)" },
-    { code: "Q21.1", label: "Defecto del tabique auricular (CIA)" },
-    { code: "P36.0", label: "Sepsis del recién nacido debida a estreptococo del grupo B" },
-    { code: "P36.2", label: "Sepsis del recién nacido debida a Staphylococcus aureus" },
-    { code: "P36.4", label: "Sepsis del recién nacido debida a Escherichia coli" },
-    { code: "P36.8", label: "Otras sepsis bacterianas del recién nacido (IAAS / tardía)" },
-    { code: "P36.9", label: "Sepsis bacteriana del recién nacido, sospecha / no especificada" },
-    { code: "P39.9", label: "Infección propia del período perinatal (sospecha de sepsis precoz)" },
-    { code: "P52.1", label: "Hemorragia intraventricular (no traumática) grado II" },
-    { code: "P52.2", label: "Hemorragia intraventricular (no traumática) grado III–IV" },
-    { code: "P91.2", label: "Leucomalacia cerebral neonatal (LMPV)" },
-    { code: "G91.1", label: "Hidrocefalia post-hemorrágica del prematuro" },
-    { code: "P77", label: "Enterocolitis necrotizante (NEC) del recién nacido" },
-    { code: "H35.1", label: "Retinopatía del prematuro (ROP)" },
-    { code: "P59.9", label: "Ictericia neonatal / hiperbilirrubinemia" },
-    { code: "P70.4", label: "Otras hipoglucemias neonatales" },
-    { code: "P61.0", label: "Trombocitopenia neonatal transitoria" },
-    { code: "P21.0", label: "Asfixia del nacimiento, severa" },
-    { code: "P91.6", label: "Encefalopatía hipóxico-isquémica del recién nacido" }
+    { code: "P07.0", label: "Peso extremadamente bajo al nacer (< 1000 g)", snomed: "276612004", snomedTerm: "Extremely low birth weight infant" },
+    { code: "P07.1", label: "Otro peso bajo al nacer (1000–2499 g)", snomed: "276610007", snomedTerm: "Low birth weight infant" },
+    { code: "P07.2", label: "Inmaturidad extrema (< 28 semanas)", snomed: "1371410005", snomedTerm: "Extremely preterm infant less than 28 completed weeks gestation" },
+    { code: "P07.3", label: "Otros recién nacidos pretérmino (28–36+6 semanas)", snomed: "1371409000", snomedTerm: "Preterm infant less than 37 completed weeks gestation" },
+    { code: "P05.1", label: "Pequeño para la edad gestacional (PEG)", snomed: "199612005", snomedTerm: "Small-for-dates baby" },
+    { code: "P08.1", label: "Grande para la edad gestacional (GEG)", snomed: "7293009", snomedTerm: "Heavy-for-dates at birth regardless of gestation period" },
+    { code: "P22.0", label: "Síndrome de dificultad respiratoria del recién nacido (SDR)", snomed: "46775006", snomedTerm: "Neonatal respiratory distress syndrome" },
+    { code: "P22.1", label: "Taquipnea transitoria del recién nacido", snomed: "7550008", snomedTerm: "Neonatal transitory tachypnea" },
+    { code: "P24.0", label: "Aspiración neonatal de meconio", snomed: "206292002", snomedTerm: "Meconium aspiration syndrome" },
+    { code: "P25.1", label: "Neumotórax originado en el período perinatal", snomed: "49756002", snomedTerm: "Perinatal pneumothorax" },
+    { code: "P27.1", label: "Displasia broncopulmonar (DBP) originada en el período perinatal", snomed: "67569000", snomedTerm: "Bronchopulmonary dysplasia of newborn" },
+    { code: "P28.4", label: "Otras apneas del recién nacido", snomed: "13094009", snomedTerm: "Neonatal apnea" },
+    { code: "P29.3", label: "Persistencia de la circulación fetal / hipertensión pulmonar", snomed: "233815004", snomedTerm: "Persistent neonatal pulmonary hypertension" },
+    { code: "Q25.0", label: "Conducto arterioso permeable (DAP)", snomed: "83330001", snomedTerm: "Patent ductus arteriosus" },
+    { code: "Q21.1", label: "Defecto del tabique auricular (CIA)", snomed: "70142008", snomedTerm: "Atrial septal defect" },
+    { code: "P36.0", label: "Sepsis del recién nacido debida a estreptococo del grupo B", snomed: null, snomedTerm: "" },
+    { code: "P36.2", label: "Sepsis del recién nacido debida a Staphylococcus aureus", snomed: "206378006", snomedTerm: "Neonatal sepsis caused by Staphylococcus aureus" },
+    { code: "P36.4", label: "Sepsis del recién nacido debida a Escherichia coli", snomed: "206379003", snomedTerm: "Neonatal sepsis caused by Escherichia coli" },
+    { code: "P36.8", label: "Otras sepsis bacterianas del recién nacido (IAAS / tardía)", snomed: "276669000", snomedTerm: "Bacterial sepsis of newborn" },
+    { code: "P36.9", label: "Sepsis bacteriana del recién nacido, sospecha / no especificada", snomed: "206376005", snomedTerm: "Neonatal sepsis" },
+    { code: "P39.9", label: "Infección propia del período perinatal (sospecha de sepsis precoz)", snomed: null, snomedTerm: "" },
+    { code: "P52.1", label: "Hemorragia intraventricular (no traumática) grado II", snomed: "1287063005", snomedTerm: "Non-traumatic intraventricular hemorrhage grade 2 during neonatal period" },
+    { code: "P52.2", label: "Hemorragia intraventricular (no traumática) grado III–IV", snomed: null, snomedTerm: "" },
+    { code: "P91.2", label: "Leucomalacia cerebral neonatal (LMPV)", snomed: "230769007", snomedTerm: "Periventricular leukomalacia" },
+    { code: "G91.1", label: "Hidrocefalia post-hemorrágica del prematuro", snomed: "359634001", snomedTerm: "Infantile posthemorrhagic hydrocephalus" },
+    { code: "P77", label: "Enterocolitis necrotizante (NEC) del recién nacido", snomed: "2707005", snomedTerm: "Fetal and/or neonatal necrotizing enterocolitis" },
+    { code: "H35.1", label: "Retinopatía del prematuro (ROP)", snomed: "415297005", snomedTerm: "Retinopathy of prematurity" },
+    { code: "P59.9", label: "Ictericia neonatal / hiperbilirrubinemia", snomed: "387712008", snomedTerm: "Neonatal jaundice" },
+    { code: "P70.4", label: "Otras hipoglucemias neonatales", snomed: "52767006", snomedTerm: "Neonatal hypoglycemia" },
+    { code: "P70.0", label: "Síndrome del hijo de madre con diabetes gestacional", snomed: "762291006", snomedTerm: "Syndrome of infant of mother with gestational diabetes" },
+    { code: "P70.1", label: "Síndrome del hijo de madre diabética", snomed: "21584002", snomedTerm: "Syndrome of infant of diabetic mother" },
+    { code: "P61.0", label: "Trombocitopenia neonatal transitoria", snomed: "23205009", snomedTerm: "Transient neonatal thrombocytopenia" },
+    { code: "P61.1", label: "Policitemia neonatal", snomed: "32984002", snomedTerm: "Neonatal polycythemia" },
+    { code: "P80.9", label: "Hipotermia del recién nacido, no especificada", snomed: "13629008", snomedTerm: "Hypothermia of newborn" },
+    { code: "P21.0", label: "Asfixia del nacimiento, severa", snomed: "57284007", snomedTerm: "Severe birth asphyxia" },
+    { code: "P21.1", label: "Asfixia del nacimiento, leve y moderada", snomed: "77362009", snomedTerm: "Mild to moderate birth asphyxia" },
+    { code: "P21.9", label: "Asfixia del nacimiento, no especificada", snomed: "413654009", snomedTerm: "Birth asphyxia" },
+    { code: "P91.6", label: "Encefalopatía hipóxico-isquémica del recién nacido", snomed: "1144223007", snomedTerm: "Neonatal hypoxic ischemic encephalopathy" },
+    { code: "A50.9", label: "Sífilis congénita, sin otra especificación", snomed: "35742006", snomedTerm: "Congenital syphilis" }
   ];
 
+  // Financiadores (lista de EJEMPLO hasta que el servicio mande la suya; se edita en Configuración).
+  const FINANCIERS = {
+    "Obra social": ["IOMA", "PAMI", "OSECAC", "OSPRERA", "Unión Personal", "OSPE", "OSPACA", "OSPJN", "IOSFA"],
+    "Prepaga": ["OSDE", "Swiss Medical", "Galeno", "Medifé", "Omint", "Sancor Salud", "Hospital Italiano (Plan de Salud)", "Accord Salud"]
+  };
+
+  // Plantillas de indicaciones de EJEMPLO («perfil de indicaciones»). El médico las reemplaza por las
+  // suyas en Configuración → Plantillas de indicaciones. Una indicación por línea.
+  const INDICATION_TEMPLATES = [
+    { id: "tpl-prem32", name: "Prematuro < 32 semanas", example: true, active: true, text: [
+      "Incubadora de doble pared con humedad según protocolo; normotermia 36,5–37,5 °C.",
+      "Monitorización continua: FC, FR, SatO2 (objetivo 90–95 %), TA no invasiva.",
+      "Soporte respiratorio según evaluación: CPAP / ventilación; surfactante según protocolo.",
+      "Plan hídrico inicial 80 mL/kg/día con glucosa; NPT precoz con aminoácidos.",
+      "Calostroterapia y estímulo enteral trófico con leche materna cuando esté estable.",
+      "Catéteres umbilicales según necesidad; control radiológico de posición.",
+      "Ecografía cerebral a las 72 h y a los 7 días."
+    ].join("\n") },
+    { id: "tpl-sepsis", name: "RN de término con riesgo de sepsis", example: true, active: true, text: [
+      "Control de signos vitales según la recomendación de la calculadora Kaiser.",
+      "Hemocultivo antes de iniciar antibióticos, si corresponde.",
+      "Antibióticos empíricos según protocolo si el riesgo posterior es ≥ 3/1000 o hay enfermedad clínica.",
+      "Alimentación a demanda con lactancia materna si está clínicamente estable.",
+      "Reevaluación clínica a las 24 y 48 h."
+    ].join("\n") },
+    { id: "tpl-hmd", name: "Hijo de madre diabética", example: true, active: true, text: [
+      "Alimentación precoz dentro de la primera hora (pecho o fórmula).",
+      "Glucemias capilares preprandiales a la 1, 3, 6, 12 y 24 h de vida.",
+      "Si glucemia < 45 mg/dL: gel de dextrosa / plan de hidratación según protocolo.",
+      "Control de calcemia, hematocrito y bilirrubina según clínica.",
+      "Ecocardiograma si hay soplo o signos de miocardiopatía."
+    ].join("\n") },
+    { id: "tpl-dr", name: "Dificultad respiratoria del RN", example: true, active: true, text: [
+      "Monitorización continua con oximetría pre y posductal.",
+      "Oxígeno / CPAP para SatO2 objetivo 91–95 %.",
+      "Radiografía de tórax y gases en sangre.",
+      "Ayuno inicial y plan de hidratación parenteral; progresar alimentación según evolución.",
+      "Score de Silverman cada 4 h."
+    ].join("\n") },
+    { id: "tpl-icter", name: "Ictericia neonatal", example: true, active: true, text: [
+      "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
+      "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
+      "Lactancia materna frecuente (8–12 veces por día).",
+      "Control de peso diario y de diuresis."
+    ].join("\n") }
+  ];
   const MICROORGANISMS = [
     "Staphylococcus epidermidis (SCN)",
     "Staphylococcus coagulasa negativo (otro)",
@@ -188,7 +245,7 @@
   ];
 
   // Versión del estado guardado en el navegador: si cambia la estructura, se recarga la demo.
-  const STATE_VERSION = 3;
+  const STATE_VERSION = 4;
 
   // Paciente en blanco: todo lo clínico arranca vacío («Sin responder»). Nunca se completa
   // un dato por defecto, porque se leería como un hallazgo registrado.
@@ -213,9 +270,10 @@
       birthLength: "",
       birthHc: "",
       admission: {
-        origin: "", obstetrician: "", tempC: "", baseExcess: "", maternalAge: "", parity: "", parityDetail: "",
-        antenatalSteroids: "", mgso4: "", diabetes: "", diabetesType: "", diabetesTx: "", hba1c: "",
-        rpo: "", rpoHours: "", chorio: "", gbs: "", maternalAbx: "", maternalMaxTemp: "", examStatus: "",
+        origin: "", obstetrician: "", tempC: "", maternalAge: "", parity: "", parityDetail: "",
+        antenatalSteroids: "", mgso4: "", obPath: [], diabetesType: "", diabetesTx: "", hba1c: "", maternalMeds: "",
+        rpoHours: "", chorioClinical: "", chorioHisto: "", gbs: "", maternalAbx: "", maternalMaxTemp: "", examStatus: "",
+        bloodGas: "", gasPh: "", gasHco3: "", gasBe: "", indicationProfile: "", dxSnomed: {},
         apgar1: "", apgar5: "", resuscitation: "", vppi: "", intubation: "", chestCompressions: "",
         maxO2Delivery: "", adrenaline: "", adrenalineDoses: "", diagnoses: [], validatedBy: "", validatedAt: ""
       },
@@ -586,7 +644,7 @@
           diabetesTx: "Dieta",
           hba1c: "5.8%",
           rpo: "No",
-          rpoHours: "",
+          rpoHours: 6,
           chorio: "",
           gbs: "Desconocido",
           maternalAbx: "Sin antibióticos / < 2 h",
@@ -845,7 +903,7 @@
           diabetesTx: "",
           hba1c: "",
           rpo: "No",
-          rpoHours: "",
+          rpoHours: 3,
           chorio: "",
           gbs: "Negativo",
           maternalAbx: "No requerido",
@@ -988,6 +1046,8 @@
     }
     // Datos de demo coherentes: ningún subcampo con valor si su pregunta padre lo deja cerrado.
     const SCH = global.NEOSALUD_SCHEMA;
+    if (SCH) patients.forEach((p) => SCH.migrateAdmissionV4(p));
+    if (COHORT && COHORT.fillV4Demo) patients.forEach((p, i) => COHORT.fillV4Demo(p, i));
     if (SCH) patients.forEach((p) => SCH.discardClosedBranches(p));
 
     const sampleImportBatches = {
@@ -1064,6 +1124,9 @@
       institutionName: "Clínica Materno-Infantil · Servicio de Neonatología",
       sessionTimeoutMin: 25,
       eosIncidence: 0.5,
+      kaiserVersion: "2024",
+      financiers: JSON.parse(JSON.stringify(FINANCIERS)),
+      indicationTemplates: INDICATION_TEMPLATES.map((t) => Object.assign({}, t)),
       patients,
       sampleImportBatches,
       auditLog
@@ -1080,6 +1143,8 @@
     EXTRA_ROLES,
     SECTORS,
     CIE10_CATALOG,
+    FINANCIERS,
+    INDICATION_TEMPLATES,
     MICROORGANISMS,
     ANTIBIOTICS,
     RESP_MODALITIES,

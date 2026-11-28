@@ -1,6 +1,6 @@
 # Plan de diseño v3: observaciones del médico sobre el Ingreso
 
-- **Fecha:** 2026-11-28 · **Estado:** diseño para revisar · **Implementación:** pendiente de OK
+- **Fecha:** 2026-11-28 · **Estado:** implementado en la maqueta, con pendientes marcados (ver §13)
 - **Origen:** devolución del médico del servicio sobre la ficha de Ingreso de la maqueta.
 - **Archivos afectados:** `maqueta/schema.js` (campos y anidamientos), `maqueta/engine.js` (calculadoras y texto de ingreso), `maqueta/app.js` (pantallas), `maqueta/data.js` (catálogos y pacientes demo), `maqueta/styles.css` (alineación), `docs/guia-uso-maqueta.md`.
 
@@ -254,3 +254,41 @@ Cada respuesta cambia una constante o una opción del esquema, más el texto «A
 8. **Texto de ingreso:** ¿la clasificación PEG/AEG/GEG se informa por Fenton, por Intergrowth o por las dos?
 9. **SNOMED CT:** ¿obligatorio para validar el ingreso u opcional por ahora?
 10. **Plantillas de indicaciones:** cuando las tengas, ¿nos las mandás en un Word con un título por cuadro clínico? Las cargamos tal cual.
+
+## 13. Estado de implementación (28/11/2026)
+
+### 13.1 Hecho
+
+| Pedido | Dónde se ve |
+| --- | --- |
+| Alineación de recuadros (subgrid, altura única de 40 px) en toda la app | Todas las fichas |
+| Cobertura → financiador con lista (editable en Configuración) · padre nombre y apellido · pulsera del RN · procedencia intramuros → sector | Ingreso → Identificación |
+| Fenton 2025 e Intergrowth-21st para peso, talla y PC, con aviso de discordancia | Ingreso → Edad gestacional y antropometría |
+| Corticoides + refuerzo · patologías obstétricas literales de Santa María con sus 4 bloques · medicación materna | Ingreso → Embarazo |
+| HCV, CMV y otras serologías (+ seguimiento de CMV/HCV en Transmisión vertical) | Ingreso → Serologías; Hospitalización → Infeccioso |
+| Corioamnionitis desde patologías (también sin RPO), leída en Parto · horas de bolsa rota siempre · 4 categorías de antibióticos | Ingreso → Parto |
+| **Kaiser con la fórmula real** (2017 y 2024), conducta por examen, resumen para la calculadora oficial y registro del resultado oficial. Verificado con 40 casos de la página oficial (`maqueta/tests/kaiser-casos.json`) | Ingreso → Recepción; Configuración (versión e incidencia) |
+| Sin asfixia perinatal (migrada a diagnóstico P21) · gases en sangre (pH, HCO₃, EB → CRIB II) · reanimación anidada · hipotermia propia | Ingreso → Recepción |
+| CIE-10 + SNOMED CT (39 diagnósticos; 36 con SNOMED verificado en la edición internacional 2026-07-01; 3 sin equivalente 1:1 se asignan a mano) | Ingreso → Diagnósticos |
+| Texto de ingreso sin cobertura ni procedencia, antecedentes maternos completos, examen físico por sistema | Borrador de ingreso |
+| Perfil de indicaciones (5 plantillas de ejemplo) + administración de plantillas | Ingreso → Borrador; Configuración |
+
+### 13.2 Pendiente de las respuestas del médico (marcado en pantalla)
+
+| Pendiente | Cómo quedó mientras tanto | Dónde se completa |
+| --- | --- | --- |
+| Fórmula del score Neocosur | Recuadro «Pendiente», sin puntaje | `calcNeocosur` en `engine.js` |
+| Umbral de CRIB II y Neocosur | «< 32 semanas o < 1.500 g», con la etiqueta «umbral a confirmar» | `PRETERM_SCORE_RULE` en `engine.js` |
+| Origen del gas | Campo «Muestra», «A confirmar» | `gasSample` en `schema.js` |
+| Hipotermia terapéutica | Pregunta propia en Recepción, «A confirmar» | `schema.js` |
+| Surfactante en sala de partos | Dentro de «Reanimación: Sí», «A confirmar» | `schema.js` |
+| Detalle de SHIE | Abre el tipo de HTA, «A confirmar» | `hypertension` en `schema.js` |
+| Lista de financiadores | Lista de ejemplo | Configuración → Catálogos |
+| PEG/AEG/GEG en el texto | Se informan las dos referencias | `generateAdmissionDraft` |
+| SNOMED CT obligatorio | Opcional | `schema.js` / validación |
+| Plantillas de indicaciones | 5 ejemplos rotulados | Configuración → Plantillas |
+
+### 13.3 Sigue siendo aproximado en la maqueta
+
+- Tablas de Fenton e Intergrowth (media y DE por semana): en producción, coeficientes oficiales.
+- CRIB II (puntaje aditivo): en producción, la tabla publicada (Parry 2003).

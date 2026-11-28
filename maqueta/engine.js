@@ -3,7 +3,7 @@
 
   // Parámetros institucionales que usan las calculadoras. La incidencia local de sepsis
   // precoz (por 1.000 nacidos vivos) es un dato del hospital: se configura en Administración.
-  const institution = { eosIncidence: 0.5 };
+  const institution = { eosIncidence: 0.5, kaiserVersion: "2024" };
   function setInstitution(params) {
     Object.assign(institution, params || {});
   }
@@ -36,13 +36,42 @@
     return `${w.toLocaleString("es-AR")} g`;
   }
 
-  // Referencia aproximada Fenton 2025 por edad gestacional (23..42 sem) para la maqueta
-  // Media de peso (g) y DE aproximada por semana (femenino ajusta -3.5%)
-  const FENTON_WEIGHT_REF = {
-    23: [560, 82], 24: [650, 95], 25: [750, 110], 26: [865, 130], 27: [1000, 150],
-    28: [1145, 175], 29: [1310, 195], 30: [1490, 220], 31: [1685, 245], 32: [1890, 270],
-    33: [2110, 295], 34: [2340, 320], 35: [2580, 345], 36: [2820, 365], 37: [3050, 385],
-    38: [3260, 405], 39: [3440, 420], 40: [3580, 435], 41: [3680, 445], 42: [3740, 450]
+  // ---------------------------------------------------------------------------
+  // Tamaño al nacer: Fenton 2025 e Intergrowth-21st (peso, talla y perímetro cefálico).
+  // ⚠️ MAQUETA: medias y DE aproximadas por semana (varón); la mujer se ajusta con un factor.
+  // Producción: coeficientes oficiales (LMS / tablas de centilos) de cada referencia y casos de
+  // prueba contra sus calculadoras.
+  // [media, DE] por semana cumplida; se interpola por días.
+  const GROWTH_REF = {
+    fenton: {
+      label: "Fenton 2025", range: [22, 42],
+      weight: { 22: [480, 70], 23: [560, 82], 24: [650, 95], 25: [750, 110], 26: [865, 130], 27: [1000, 150],
+        28: [1145, 175], 29: [1310, 195], 30: [1490, 220], 31: [1685, 245], 32: [1890, 270], 33: [2110, 295],
+        34: [2340, 320], 35: [2580, 345], 36: [2820, 365], 37: [3050, 385], 38: [3260, 405], 39: [3440, 420],
+        40: [3580, 435], 41: [3680, 445], 42: [3740, 450] },
+      length: { 22: [28.0, 1.6], 23: [29.5, 1.7], 24: [31.0, 1.8], 25: [32.5, 1.8], 26: [34.0, 1.9], 27: [35.5, 1.9],
+        28: [37.0, 2.0], 29: [38.5, 2.0], 30: [40.0, 2.0], 31: [41.3, 2.0], 32: [42.6, 2.0], 33: [43.9, 2.0],
+        34: [45.1, 2.0], 35: [46.3, 2.0], 36: [47.4, 1.9], 37: [48.4, 1.9], 38: [49.3, 1.9], 39: [50.1, 1.9],
+        40: [50.8, 1.9], 41: [51.4, 1.9], 42: [51.9, 1.9] },
+      hc: { 22: [20.0, 1.1], 23: [21.0, 1.1], 24: [22.0, 1.2], 25: [23.0, 1.2], 26: [24.0, 1.3], 27: [25.0, 1.3],
+        28: [26.0, 1.4], 29: [27.0, 1.4], 30: [28.0, 1.4], 31: [29.0, 1.4], 32: [29.9, 1.4], 33: [30.8, 1.4],
+        34: [31.6, 1.3], 35: [32.3, 1.3], 36: [33.0, 1.3], 37: [33.6, 1.3], 38: [34.1, 1.3], 39: [34.5, 1.3],
+        40: [34.9, 1.3], 41: [35.2, 1.3], 42: [35.5, 1.3] },
+      female: { weight: [0.965, 0.97], length: [-0.6, 1], hc: [-0.5, 1] }
+    },
+    intergrowth: {
+      label: "Intergrowth-21st", range: [24, 42],
+      weight: { 24: [690, 100], 25: [790, 115], 26: [900, 130], 27: [1020, 150], 28: [1150, 170], 29: [1300, 190],
+        30: [1460, 215], 31: [1640, 240], 32: [1830, 265], 33: [2030, 290], 34: [2260, 315], 35: [2490, 340],
+        36: [2720, 360], 37: [2940, 380], 38: [3140, 400], 39: [3290, 410], 40: [3410, 420], 41: [3500, 430], 42: [3570, 440] },
+      length: { 24: [31.2, 1.8], 25: [32.7, 1.8], 26: [34.2, 1.9], 27: [35.6, 1.9], 28: [37.0, 2.0], 29: [38.4, 2.0],
+        30: [39.8, 2.0], 31: [41.0, 2.0], 32: [42.3, 2.0], 33: [43.5, 2.0], 34: [44.6, 2.0], 35: [45.7, 2.0],
+        36: [46.7, 1.9], 37: [47.6, 1.9], 38: [48.5, 1.9], 39: [49.3, 1.9], 40: [49.9, 1.9], 41: [50.4, 1.9], 42: [50.9, 1.9] },
+      hc: { 24: [22.0, 1.2], 25: [23.0, 1.2], 26: [24.0, 1.3], 27: [25.0, 1.3], 28: [26.0, 1.4], 29: [27.0, 1.4],
+        30: [27.9, 1.4], 31: [28.9, 1.4], 32: [29.7, 1.4], 33: [30.5, 1.4], 34: [31.3, 1.3], 35: [32.0, 1.3],
+        36: [32.7, 1.3], 37: [33.3, 1.3], 38: [33.8, 1.3], 39: [34.2, 1.2], 40: [34.5, 1.2], 41: [34.8, 1.2], 42: [35.0, 1.2] },
+      female: { weight: [0.965, 0.97], length: [-0.7, 1], hc: [-0.6, 1] }
+    }
   };
 
   function erf(x) {
@@ -59,46 +88,79 @@
     return Math.max(0.1, Math.min(99.9, p));
   }
 
-  function calcFenton2025(gaWeeks, gaDays, sex, weightG) {
+  // Z-score y percentil de una medida (weight | length | hc) contra una referencia (fenton | intergrowth).
+  function calcGrowth(refKey, metric, gaWeeks, gaDays, sex, value) {
+    const ref = GROWTH_REF[refKey];
     const w = num(gaWeeks);
     const d = num(gaDays) || 0;
-    const wt = num(weightG);
-    if (w === null || wt === null || w < 22 || w > 43) {
-      return { ready: false, zScore: null, percentile: null, classification: "Sin datos suficientes (EG y peso)" };
-    }
-    if (sex !== "F" && sex !== "M") {
-      return { ready: false, zScore: null, percentile: null, classification: "Requiere sexo femenino o masculino" };
-    }
-    const baseW = Math.max(23, Math.min(41, Math.floor(w)));
-    const nextW = Math.min(42, baseW + 1);
-    const frac = Math.max(0, Math.min(1, d / 7));
-    const [m1, s1] = FENTON_WEIGHT_REF[baseW] || [3300, 400];
-    const [m2, s2] = FENTON_WEIGHT_REF[nextW] || [3400, 410];
-    let mean = m1 + (m2 - m1) * frac;
-    let sd = s1 + (s2 - s1) * frac;
+    const v = num(value);
+    if (w === null || v === null) return { ready: false, reason: "sin dato" };
+    if (sex !== "F" && sex !== "M") return { ready: false, reason: "requiere sexo F o M" };
+    const ga = w + d / 7;
+    if (ga < ref.range[0] || ga >= ref.range[1] + 1) return { ready: false, reason: "fuera de rango de la referencia" };
+    const table = ref[metric];
+    const baseW = Math.max(ref.range[0], Math.min(ref.range[1], Math.floor(ga)));
+    const nextW = Math.min(ref.range[1], baseW + 1);
+    const frac = nextW === baseW ? 0 : Math.max(0, Math.min(1, ga - baseW));
+    let mean = table[baseW][0] + (table[nextW][0] - table[baseW][0]) * frac;
+    let sd = table[baseW][1] + (table[nextW][1] - table[baseW][1]) * frac;
     if (sex === "F") {
-      mean *= 0.965;
-      sd *= 0.97;
+      const [adj, sdAdj] = ref.female[metric];
+      if (metric === "weight") { mean *= adj; sd *= sdAdj; } else { mean += adj; sd *= sdAdj; }
     }
-    const z = (wt - mean) / sd;
-    const pct = zToPercentile(z);
-    let cls = "AEG (Adecuado para EG)";
-    if (pct < 10) cls = "PEG (Pequeño para EG)";
-    else if (pct > 90) cls = "GEG (Grande para EG)";
-    return {
-      ready: true,
-      zScore: Number(z.toFixed(2)),
-      percentile: Number(pct.toFixed(1)),
-      classification: cls
-    };
+    const z = (v - mean) / sd;
+    return { ready: true, zScore: Number(z.toFixed(2)), percentile: Number(zToPercentile(z).toFixed(1)) };
   }
 
+  function sizeClass(pct) {
+    if (pct < 10) return "PEG (Pequeño para EG)";
+    if (pct > 90) return "GEG (Grande para EG)";
+    return "AEG (Adecuado para EG)";
+  }
+
+  // Peso, talla y PC en las dos referencias + clasificación por peso en cada una.
+  function calcBirthSize(p) {
+    const out = { refs: {} };
+    for (const refKey of ["fenton", "intergrowth"]) {
+      const r = { label: GROWTH_REF[refKey].label };
+      r.weight = calcGrowth(refKey, "weight", p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
+      r.length = calcGrowth(refKey, "length", p.gaWeeks, p.gaDays, p.sex, p.birthLength);
+      r.hc = calcGrowth(refKey, "hc", p.gaWeeks, p.gaDays, p.sex, p.birthHc);
+      r.classification = r.weight.ready ? sizeClass(r.weight.percentile) : null;
+      out.refs[refKey] = r;
+    }
+    const cf = out.refs.fenton.classification;
+    const ci = out.refs.intergrowth.classification;
+    out.discordant = !!(cf && ci && cf !== ci);
+    return out;
+  }
+
+  // Compatibilidad: Fenton por peso (lo usan Estadísticas y Exportar).
+  function calcFenton2025(gaWeeks, gaDays, sex, weightG) {
+    const g = calcGrowth("fenton", "weight", gaWeeks, gaDays, sex, weightG);
+    if (!g.ready) {
+      return { ready: false, zScore: null, percentile: null,
+        classification: g.reason === "requiere sexo F o M" ? "Requiere sexo femenino o masculino" : "Sin datos suficientes (EG y peso)" };
+    }
+    return { ready: true, zScore: g.zScore, percentile: g.percentile, classification: sizeClass(g.percentile) };
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scores del prematuro (CRIB II y Neocosur): un solo criterio de aplicación.
+  // Provisorio hasta la respuesta del médico (docs/09 §12, pregunta 2): «< 32 semanas o < 1.500 g».
+  const PRETERM_SCORE_RULE = { gaWeeksLt: 32, weightLt: 1500, text: "< 32 semanas o < 1.500 g" };
+  function pretermScoresApply(gaWeeks, weightG) {
+    const ga = num(gaWeeks);
+    const wt = num(weightG);
+    return (ga !== null && ga < PRETERM_SCORE_RULE.gaWeeksLt) || (wt !== null && wt < PRETERM_SCORE_RULE.weightLt);
+  }
+
+  // CRIB II. ⚠️ MAQUETA: puntaje aditivo aproximado; en producción se usa la tabla publicada
+  // (Parry 2003: matriz peso × EG por sexo, temperatura y exceso de base) con casos de prueba.
   function calcCrib2(gaWeeks, weightG, sex, tempC, baseExcess) {
     const ga = num(gaWeeks);
     const wt = num(weightG);
-    if (!((ga !== null && ga <= 32) || (wt !== null && wt <= 1500))) {
-      return { applicable: false };
-    }
+    if (!pretermScoresApply(gaWeeks, weightG)) return { applicable: false };
     const t = num(tempC);
     const be = num(baseExcess);
     const missing = [];
@@ -106,7 +168,7 @@
     if (wt === null) missing.push("peso al nacer");
     if (sex !== "F" && sex !== "M") missing.push("sexo");
     if (t === null) missing.push("temperatura de ingreso");
-    if (be === null) missing.push("exceso de base");
+    if (be === null) missing.push("exceso de base (Gases en sangre)");
     if (missing.length) return { applicable: true, ready: false, missing };
 
     let score = 0;
@@ -136,52 +198,100 @@
     return { applicable: true, ready: true, score, level };
   }
 
-  // romHours: horas de bolsa rota. Si no hubo rotura prematura, quien llama pasa 0 explícito.
-  function calcKaiser2024(gaWeeks, gaDays, maxTempC, romHours, gbs, maternalAbx, examStatus) {
-    const ga = num(gaWeeks);
-    if (ga === null || ga < 35) return { applicable: false };
+  // Score Neocosur: PENDIENTE. No se inventan coeficientes; se espera la publicación o la planilla
+  // del médico (docs/09 §12, pregunta 1). Mientras tanto solo se informa si aplica.
+  function calcNeocosur(p) {
+    if (!pretermScoresApply(p.gaWeeks, p.birthWeight)) return { applicable: false };
+    return { applicable: true, ready: false, pending: true };
+  }
 
-    const temp = num(maxTempC);
-    const rom = num(romHours);
+  // ---------------------------------------------------------------------------
+  // Calculadora Kaiser de sepsis precoz (≥ 35 semanas).
+  // Modelo logístico publicado (Puopolo 2011 / Kuzniewicz 2017) y su actualización 2024. Los
+  // coeficientes se verificaron el 28/11/2026 contra neonatalsepsiscalculator.kaiserpermanente.org
+  // con 40 casos (diferencia máxima 0,02 por 1.000). Casos en maqueta/tests/kaiser-casos.json;
+  // se corren con «node maqueta/tests/verificar-calculadoras.js».
+  //   logit = intercepto(incidencia) + c + temperatura + EG + EG² + (horas RPM + 0,05)^0,2 + EGB + ATB
+  //   riesgo posterior = odds × razón de verosimilitud del examen clínico.
+  const KAISER_MODELS = {
+    "2024": {
+      label: "Actualización 2024 (tamizaje universal de EGB)",
+      intercepts: { 0.05: 55.6, 0.1: 56.3, 0.2: 57.0, 0.27: 57.3, 0.3: 57.4, 0.4: 57.7, 0.5: 57.9, 0.6: 58.1, 0.7: 58.2,
+        0.8: 58.4, 0.9: 58.5, 1: 58.6, 2: 59.3, 4: 60.0, 5: 60.2 },
+      constant: 27.25767, tempC: 1.53308, ga: -7.72135, ga2: 0.09841, rom: 0.86773,
+      gbs: { Negativo: 0, Positivo: 1.0225, Desconocido: 1.13695 },
+      abx: { "Amplio espectro > 4 h": -2.34023, "Amplio espectro 2–3,9 h": -2.13143, "Específico EGB > 2 h": -2.13143, "Sin ATB o < 2 h": 0 },
+      lr: { "Buen aspecto": 0.36, "Equívoco": 3.65, "Enfermedad clínica": 14.5 }
+    },
+    "2017": {
+      label: "Original 2017 (sin tamizaje universal de EGB)",
+      intercepts: { 0.1: 38.952265, 0.2: 39.646367, 0.3: 40.0528, 0.4: 40.3415, 0.5: 40.5656, 0.6: 40.7489, 0.7: 40.903919,
+        0.8: 41.0384, 0.9: 41.1571, 1: 41.263432, 2: 41.965852, 4: 42.676976 },
+      constant: 0, tempF: 0.868, ga: -6.9325, ga2: 0.0877, rom: 1.2256,
+      gbs: { Negativo: 0, Positivo: 0.5771, Desconocido: 0.0427 },
+      abx: { "Amplio espectro > 4 h": -1.1861, "Amplio espectro 2–3,9 h": -1.0488, "Específico EGB > 2 h": -1.0488, "Sin ATB o < 2 h": 0 },
+      lr: { "Buen aspecto": 0.41, "Equívoco": 5.0, "Enfermedad clínica": 21.2 }
+    }
+  };
+
+  // La calculadora oficial solo acepta incidencias de su lista: se usa la más cercana.
+  function kaiserIncidence(model, wanted) {
+    const keys = Object.keys(model.intercepts).map(Number);
+    const w = num(wanted) || 0.5;
+    return keys.reduce((best, k) => (Math.abs(k - w) < Math.abs(best - w) ? k : best), keys[0]);
+  }
+
+  // Recomendación oficial según el riesgo posterior (por 1.000) y el examen.
+  function kaiserRecommendation(posterior, riskBirth, exam) {
+    if (exam === "Enfermedad clínica") {
+      return { action: posterior < 1 ? "Considerar antibióticos empíricos" : "Antibióticos empíricos", vitals: "Controles en UCIN", severity: "danger" };
+    }
+    if (posterior >= 3) return { action: "Antibióticos empíricos", vitals: "Controles en UCIN", severity: "danger" };
+    if (posterior >= 1) return { action: "Hemocultivo", vitals: "Signos vitales cada 4 h por 24 h", severity: "warn" };
+    return { action: "Sin cultivo ni antibióticos", vitals: riskBirth >= 1 ? "Signos vitales cada 4 h por 24 h" : "Controles de rutina", severity: "ok" };
+  }
+
+  function calcKaiser(opts) {
+    const ga = num(opts.gaWeeks);
+    if (ga === null || ga < 35) return { applicable: false };
+    const model = KAISER_MODELS[opts.version] || KAISER_MODELS["2024"];
+    const temp = num(opts.maxTempC);
+    const rom = num(opts.romHours);
     const missing = [];
     if (temp === null) missing.push("temperatura materna máxima");
     if (rom === null) missing.push("horas de bolsa rota");
-    if (!gbs) missing.push("estado de estreptococo grupo B");
-    if (!maternalAbx) missing.push("antibióticos intraparto");
-    if (!examStatus) missing.push("estado clínico del recién nacido");
+    if (!(opts.gbs in model.gbs)) missing.push("estado de estreptococo grupo B");
+    if (!(opts.maternalAbx in model.abx)) missing.push("antibióticos intraparto (categoría Kaiser)");
     if (missing.length) return { applicable: true, ready: false, missing };
 
-    // Riesgo de base ajustado por la incidencia local (referencia 0,5 / 1.000).
-    let baseRisk = 0.42 * ((num(institution.eosIncidence) || 0.5) / 0.5);
-    if (temp >= 38.5) baseRisk *= 3.8;
-    else if (temp >= 38.0) baseRisk *= 2.4;
-    else if (temp >= 37.5) baseRisk *= 1.4;
-
-    if (rom >= 24) baseRisk *= 2.0;
-    else if (rom >= 18) baseRisk *= 1.5;
-
-    if (gbs === "Positivo") baseRisk *= 1.7;
-    else if (gbs === "Desconocido") baseRisk *= 1.15;
-
-    if (maternalAbx === "Ampicilina >= 4 h" || maternalAbx === "Penicilina >= 4 h") baseRisk *= 0.45;
-    else if (maternalAbx === "Sin antibióticos / < 2 h" && gbs === "Positivo") baseRisk *= 1.35;
-
-    const riskBirth = Number(Math.min(18, baseRisk).toFixed(2));
-    let mult = 0.41;
-    if (examStatus === "Equívoco") mult = 3.6;
-    else if (examStatus === "Enfermedad clínica") mult = 14.0;
-    const posterior = Number(Math.min(45, riskBirth * mult).toFixed(2));
-
-    let recommendation = "Cuidados habituales del recién nacido; control de signos vitales de rutina.";
-    let severity = "ok";
-    if (posterior >= 3.0) {
-      recommendation = "Hemocultivo y antibióticos empíricos; monitorización continua y correlación clínica.";
-      severity = "danger";
-    } else if (posterior >= 1.0) {
-      recommendation = "Hemocultivo y observación clínica estrecha (control de signos vitales cada 4 h por 24 h).";
-      severity = "warn";
+    const incidence = kaiserIncidence(model, opts.incidence);
+    const gaDec = ga + (num(opts.gaDays) || 0) / 7;
+    const tempTerm = model.tempC ? model.tempC * temp : model.tempF * (temp * 9 / 5 + 32);
+    const logit = model.intercepts[incidence] + model.constant + tempTerm + model.ga * gaDec + model.ga2 * gaDec * gaDec
+      + model.rom * Math.pow(rom + 0.05, 0.2) + model.gbs[opts.gbs] + model.abx[opts.maternalAbx];
+    const odds = Math.exp(logit);
+    const per1000 = (o) => Number((1000 * o / (1 + o)).toFixed(2));
+    const riskBirth = per1000(odds);
+    const byExam = {};
+    for (const exam of Object.keys(model.lr)) {
+      const posterior = per1000(odds * model.lr[exam]);
+      byExam[exam] = Object.assign({ posterior }, kaiserRecommendation(posterior, riskBirth, exam));
     }
-    return { applicable: true, ready: true, riskBirth, posterior, recommendation, severity, incidence: num(institution.eosIncidence) || 0.5 };
+    const exam = opts.examStatus || "";
+    const sel = byExam[exam] || null;
+    return {
+      applicable: true, ready: true, version: opts.version in KAISER_MODELS ? opts.version : "2024", versionLabel: model.label,
+      incidence, riskBirth, byExam, examStatus: exam,
+      posterior: sel ? sel.posterior : null,
+      recommendation: sel ? `${sel.action}. ${sel.vitals}.` : "Elegí el estado clínico del RN para ver la recomendación.",
+      severity: sel ? sel.severity : "ok",
+      inputs: { gaWeeks: ga, gaDays: num(opts.gaDays) || 0, maxTempC: temp, romHours: rom, gbs: opts.gbs, maternalAbx: opts.maternalAbx }
+    };
+  }
+
+  // Compatibilidad con la firma anterior.
+  function calcKaiser2024(gaWeeks, gaDays, maxTempC, romHours, gbs, maternalAbx, examStatus) {
+    return calcKaiser({ version: "2024", incidence: institution.eosIncidence, gaWeeks, gaDays, maxTempC, romHours, gbs, maternalAbx, examStatus });
   }
 
   function diffDays(startIso, endIso) {
@@ -473,6 +583,7 @@
       }
     }
     snap.diagnoses = (p.admission.diagnoses || []).join(",");
+    snap.indicationProfile = p.admission.indicationProfile || "";
     return snap;
   }
 
@@ -506,6 +617,7 @@
     resuscitation: "Reanimación",
     maternalAge: "Edad materna",
     diagnoses: "Diagnósticos de ingreso",
+    indicationProfile: "Perfil de indicaciones",
     respEvents: "Eventos respiratorios",
     respCoverage: "Cobertura respiratoria",
     nutrEvents: "Eventos nutricionales",
@@ -558,11 +670,33 @@
     return s === "F" ? "Femenino" : s === "M" ? "Masculino" : s === "I" ? "Indeterminado" : "Sin responder";
   }
 
-  // Si no hubo rotura prematura de membranas, las horas de bolsa rota son 0 por definición.
+  // Las horas de bolsa rota se piden en todos los partos (bolsa íntegra hasta la cesárea = 0).
   function calcKaiserFor(p) {
     const a = p.admission;
-    const rom = a.rpo === "No" ? 0 : a.rpoHours;
-    return calcKaiser2024(p.gaWeeks, p.gaDays, a.maternalMaxTemp, rom, a.gbs, a.maternalAbx, a.examStatus);
+    return calcKaiser({ version: institution.kaiserVersion, incidence: institution.eosIncidence, gaWeeks: p.gaWeeks, gaDays: p.gaDays,
+      maxTempC: a.maternalMaxTemp, romHours: a.rpoHours, gbs: a.gbs, maternalAbx: a.maternalAbx, examStatus: a.examStatus });
+  }
+
+  // Resumen con las etiquetas de la calculadora oficial, para copiarlo y verificar el resultado.
+  const KAISER_EN = {
+    gbs: { Negativo: "Negative", Positivo: "Positive", Desconocido: "Unknown" },
+    abx: { "Amplio espectro > 4 h": "Broad spectrum antibiotics > 4 hrs prior to birth",
+      "Amplio espectro 2–3,9 h": "Broad spectrum antibiotics 2-3.9 hrs prior to birth",
+      "Específico EGB > 2 h": "GBS specific antibiotics > 2 hrs prior to birth",
+      "Sin ATB o < 2 h": "No antibiotics or any antibiotics < 2 hrs prior to birth" }
+  };
+  function kaiserOfficialSummary(p) {
+    const a = p.admission;
+    const model = KAISER_MODELS[institution.kaiserVersion] || KAISER_MODELS["2024"];
+    return [
+      `Calculator version: ${institution.kaiserVersion === "2017" ? "Original (2017)" : "Updated (2024) - Universal GBS Screening"}`,
+      `Incidence: ${kaiserIncidence(model, institution.eosIncidence)}/1000 live births`,
+      `Gestational age: ${valOrMissing(p.gaWeeks)} weeks ${valOrMissing(p.gaDays === "" ? 0 : p.gaDays)} days`,
+      `Highest maternal antepartum temperature: ${a.maternalMaxTemp === "" || a.maternalMaxTemp === undefined ? "Sin responder" : String(a.maternalMaxTemp)} Celsius`,
+      `ROM (hours): ${a.rpoHours === "" || a.rpoHours === undefined ? "Sin responder" : String(a.rpoHours)}`,
+      `Maternal GBS status: ${KAISER_EN.gbs[a.gbs] || "Sin responder"}`,
+      `Type of intrapartum antibiotics: ${KAISER_EN.abx[a.maternalAbx] || "Sin responder"}`
+    ].join("\n");
   }
 
   function valOrMissing(v, suffix) {
@@ -571,16 +705,77 @@
     return suffix ? `${shown} ${suffix}` : String(shown);
   }
 
+  function dxEntry(code) {
+    return global.NEOSALUD_DATA.CIE10_CATALOG.find((x) => x.code === code) || null;
+  }
+
   function lookupDx(code) {
-    const found = global.NEOSALUD_DATA.CIE10_CATALOG.find((x) => x.code === code);
+    const found = dxEntry(code);
     return found ? `${found.code} - ${found.label}` : code;
   }
 
-  function generateAdmissionDraft(p) {
+  // «CIE-10 P22.0 · SNOMED CT 46775006 · Síndrome de dificultad respiratoria…»
+  function dxLine(code, snomedOverride) {
+    const d = dxEntry(code);
+    if (!d) return code;
+    const sct = snomedOverride || d.snomed;
+    return `${d.label} · CIE-10 ${d.code} · SNOMED CT ${sct ? sct : "sin equivalente asignado"}`;
+  }
+
+  // Patologías obstétricas marcadas, con el detalle de cada bloque abierto.
+  function obstetricText(p) {
+    const list = Array.isArray(p.admission.obPath) ? p.admission.obPath : [];
+    if (!list.length) return "Sin responder";
+    const val = (k) => fieldText(p, k, "");
+    const parts = list.map((item) => {
+      const det = [];
+      if (item === "SHIE" && val("hypertension")) det.push(val("hypertension"));
+      if (item.startsWith("Diabetes")) {
+        if (val("diabetesType")) det.push(val("diabetesType"));
+        if (val("diabetesTx")) det.push(`tratamiento: ${val("diabetesTx").toLowerCase()}`);
+        if (val("hba1c")) det.push(`HbA1c ${val("hba1c")} %`);
+      }
+      if (item === "Embarazo múltiple") {
+        if (val("multiple")) det.push(val("multiple").toLowerCase());
+        if (val("chorionicity")) det.push(val("chorionicity").toLowerCase());
+        if (val("multipleCount")) det.push(`${val("multipleCount")} RN`);
+        if (val("birthOrder")) det.push(`orden de nacimiento ${val("birthOrder")}`);
+        if (val("weightDiscordance")) det.push(`discordancia de peso: ${val("weightDiscordance").toLowerCase()}`);
+      }
+      if (item === "Otros" && val("otherObPath")) det.push(val("otherObPath"));
+      return det.length ? `${item} (${det.join(", ")})` : item;
+    });
+    const chorio = list.includes("RPO") || list.includes("Infección ovular")
+      ? ` Corioamnionitis clínica: ${fieldText(p, "chorioClinical").toLowerCase()}; histológica: ${fieldText(p, "chorioHisto").toLowerCase()}.`
+      : "";
+    return parts.join("; ") + "." + chorio;
+  }
+
+  function serologyText(p) {
+    const items = [
+      ["VDRL", "vdrl"], ["HIV", "hivSerology"], ["Chagas", "chagas"], ["Toxoplasmosis", "toxo"],
+      ["HBsAg", "hbsag"], ["HCV", "hcv"], ["CMV", "cmv"], ["EGB", "gbs"]
+    ].map(([label, key]) => {
+      let t = `${label}: ${fieldText(p, key)}`;
+      if (key === "vdrl" && fieldIs(p, "vdrl", "Reactiva")) t += ` (tratamiento: ${fieldText(p, "syphilisTx")})`;
+      return t;
+    });
+    const other = fieldText(p, "otherSerology", "");
+    return items.join(" · ") + (other ? ` · Otras: ${other}` : "");
+  }
+
+  const dec = (v) => String(v).replace(".", ",");
+
+  function growthLine(label, g) {
+    return g.ready ? `${label} Z ${String(g.zScore).replace(".", ",")} (P${String(g.percentile).replace(".", ",")})` : `${label} ${g.reason}`;
+  }
+
+  // Texto de ingreso. Sin cobertura ni procedencia (dato estadístico, no clínico).
+  function generateAdmissionDraft(p, templates) {
     const a = p.admission;
-    const S = schemaRef();
-    const fenton = calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
-    const crib = calcCrib2(p.gaWeeks, p.birthWeight, p.sex, a.tempC, a.baseExcess);
+    const size = calcBirthSize(p);
+    const crib = calcCrib2(p.gaWeeks, p.birthWeight, p.sex, a.tempC, a.gasBe);
+    const neo = calcNeocosur(p);
     const kaiser = calcKaiserFor(p);
     const ga = num(p.gaWeeks);
 
@@ -588,50 +783,83 @@
     if (!a.apgar1 && !a.apgar5 && !a.resuscitation) {
       transitionText = "No se consignaron las condiciones de la transición ni las maniobras de reanimación.";
     } else {
-      const apgarTxt = `Apgar ${valOrMissing(a.apgar1)} / ${valOrMissing(a.apgar5)}.`;
+      const apgarTxt = `Apgar ${valOrMissing(a.apgar1)} / ${valOrMissing(a.apgar5)}${a.apgar10 !== "" && a.apgar10 !== undefined ? ` / ${a.apgar10}` : ""}.`;
       if (a.resuscitation === "Sí") {
         const steps = [];
         if (a.vppi === "Sí") steps.push("VPPI");
-        if (a.intubation === "Sí") steps.push("intubación endotraqueal");
+        if (a.drCpap === "Sí") steps.push("CPAP");
+        if (a.intubation === "Sí") steps.push("TET");
         if (a.chestCompressions === "Sí") steps.push("masaje cardíaco");
         if (a.adrenaline === "Sí") steps.push(`adrenalina (${valOrMissing(a.adrenalineDoses, "dosis")})`);
-        transitionText = `${apgarTxt} Requirió reanimación neonatal (${steps.length ? steps.join(", ") : "detalle no consignado"}; FiO2 máx en sala de partos: ${valOrMissing(a.maxO2Delivery, "%")}).`;
+        if (a.drSurfactant === "Sí") steps.push("surfactante");
+        transitionText = `${apgarTxt} Requirió reanimación neonatal (${steps.length ? steps.join(", ") : "detalle no consignado"}; FiO2 máxima: ${valOrMissing(a.maxO2Delivery, "%")}).`;
       } else if (a.resuscitation === "No") {
-        transitionText = `${apgarTxt} No requirió maniobras avanzadas de reanimación.`;
+        transitionText = `${apgarTxt} No requirió reanimación.`;
       } else {
         transitionText = `${apgarTxt} Reanimación: Sin responder.`;
       }
     }
-    if (a.asphyxia === "Sí") transitionText += ` Asfixia perinatal${a.therapeuticHypothermia === "Sí" ? ", con indicación de hipotermia terapéutica" : ""}.`;
+    if (a.bloodGas === "Sí") {
+      transitionText += ` Gases${a.gasSample ? ` (${fieldText(p, "gasSample")})` : ""}: pH ${valOrMissing(a.gasPh)}, HCO3 ${valOrMissing(a.gasHco3)}, EB ${valOrMissing(a.gasBe)}.`;
+    }
+    if (a.therapeuticHypothermia === "Sí") transitionText += " Con indicación de hipotermia terapéutica.";
 
-    // Tabla perinatal a dos columnas, generada desde el esquema
-    const perinatalSections = S ? S.ADMISSION_SECTIONS.filter((sec) => ["embarazo", "serologias", "parto"].includes(sec.id)) : [];
-    const idPairs = S ? schemaPairs(p, S.ADMISSION_SECTIONS.filter((sec) => sec.id === "identificacion"), [
-      "hc", "rnDni", "dniStatus", "motherName", "motherDni", "fatherName", "birthDate", "birthTime", "admitDate", "sex",
-      "gaWeeks", "gaDays", "birthWeight", "birthLength", "birthHc", "tempC", "baseExcess", "idBand"
-    ]) : [];
-    const perinatalTable = twoColumnTable([...idPairs, ...schemaPairs(p, perinatalSections)]);
+    const f = size.refs.fenton;
+    const ig = size.refs.intergrowth;
+    const sizeTxt = [
+      `Fenton 2025: ${f.classification || "no calculable"} · ${growthLine("peso", f.weight)} · ${growthLine("talla", f.length)} · ${growthLine("PC", f.hc)}.`,
+      `Intergrowth-21st: ${ig.classification || "no calculable"} · ${growthLine("peso", ig.weight)} · ${growthLine("talla", ig.length)} · ${growthLine("PC", ig.hc)}.`
+    ];
+
+    const parity = a.parity === "Multipara" ? `multípara, ${valOrMissing(a.parityDetail)}` : fieldText(p, "parity").toLowerCase();
+    const maternal = [
+      `Edad materna: ${valOrMissing(a.maternalAge, "años")} · Fórmula obstétrica: ${parity}.`,
+      `Controles prenatales: ${fieldText(p, "prenatalCare")} · Corticoides antenatales: ${fieldText(p, "antenatalSteroids")} · Sulfato de magnesio: ${fieldText(p, "mgso4")}.`,
+      `Patologías obstétricas: ${obstetricText(p)}`,
+      `Serologías y tamizajes: ${serologyText(p)}.`,
+      `Medicación materna: ${fieldText(p, "maternalMeds")}.`
+    ];
+
+    const birth = [
+      [birthNarrative(p), `Bolsa rota: ${valOrMissing(a.rpoHours, "h")} · Temperatura materna máxima: ${valOrMissing(a.maternalMaxTemp, "°C")} · Antibióticos intraparto: ${fieldText(p, "maternalAbx")}.`].filter(Boolean).join(" "),
+      transitionText
+    ];
 
     const dxLines = (a.diagnoses || []).length
-      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${lookupDx(c)}${idx === 0 ? " (principal)" : ""}`).join("\n")
+      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxLine(c, (a.dxSnomed || {})[c])}`).join("\n")
       : "1. Sin diagnósticos consignados.";
 
-    const ind = [
-      `Ingreso a sector ${p.sector || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
-      "Monitorización multiparamétrica continua (FC, FR, SatO2).",
-      ga === null
-        ? "Soporte y controles según evaluación clínica (edad gestacional sin registrar)."
-        : ga < 32
-          ? "Soporte respiratorio no invasivo/invasivo según protocolo de prematurez y control gasométrico."
-          : "Control clínico evolutivo de signos vitales y glucemia según protocolo."
-    ];
-    if (kaiser.ready && kaiser.posterior >= 3.0) ind.push(`Según Kaiser 2024 (riesgo posterior ${kaiser.posterior}/1000): ${kaiser.recommendation}`);
-    // Indicaciones que se derivan de las serologías maternas reactivas
-    if (fieldIs(p, "chagas", "Reactiva")) ind.push("Madre con serología reactiva para Chagas: solicitar micrométodo (parasitológico directo) al RN.");
-    if (fieldIs(p, "vdrl", "Reactiva")) ind.push("Madre con VDRL reactiva: VDRL del RN y evaluación de sífilis congénita.");
-    if (fieldIs(p, "hivSerology", "Reactiva")) ind.push("Madre con HIV reactivo: iniciar profilaxis antirretroviral del RN según protocolo.");
-    if (fieldIs(p, "hbsag", "Reactiva")) ind.push("Madre con HBsAg reactivo: gammaglobulina anti-hepatitis B y vacuna en las primeras 12 h.");
-    if (fieldIs(p, "toxo", "IgM reactiva (sospecha de infección aguda)")) ind.push("Toxoplasmosis materna aguda sospechada: evaluación del RN (serología y fondo de ojo).");
+    // Indicaciones: plantilla elegida («perfil de indicaciones») + sugerencias automáticas.
+    const tpl = (templates || []).find((t) => t.id === a.indicationProfile);
+    const ind = tpl
+      ? tpl.text.split("\n").map((t) => t.trim()).filter(Boolean)
+      : [
+        `Ingreso a sector ${p.sector || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
+        "Monitorización multiparamétrica continua (FC, FR, SatO2).",
+        ga === null
+          ? "Soporte y controles según evaluación clínica (edad gestacional sin registrar)."
+          : ga < 32
+            ? "Soporte respiratorio no invasivo/invasivo según protocolo de prematurez y control gasométrico."
+            : "Control clínico evolutivo de signos vitales y glucemia según protocolo."
+      ];
+    const sug = [];
+    if (kaiser.ready && kaiser.posterior !== null && kaiser.posterior >= 1) sug.push(`Kaiser (riesgo posterior ${dec(kaiser.posterior)}/1000): ${kaiser.recommendation}`);
+    if (fieldIs(p, "chagas", "Reactiva")) sug.push("Madre con serología reactiva para Chagas: solicitar micrométodo (parasitológico directo) al RN.");
+    if (fieldIs(p, "vdrl", "Reactiva")) sug.push("Madre con VDRL reactiva: VDRL del RN y evaluación de sífilis congénita.");
+    if (fieldIs(p, "hivSerology", "Reactiva")) sug.push("Madre con HIV reactivo: iniciar profilaxis antirretroviral del RN según protocolo.");
+    if (fieldIs(p, "hbsag", "Reactiva")) sug.push("Madre con HBsAg reactivo: gammaglobulina anti-hepatitis B y vacuna en las primeras 12 h.");
+    if (fieldIs(p, "hcv", "Reactiva")) sug.push("Madre con HCV reactivo: seguimiento del RN (ARN-VHC a los 2–6 meses o anti-VHC a los 18 meses).");
+    if (fieldIs(p, "cmv", "IgG + / IgM +")) sug.push("CMV materno IgG+/IgM+: PCR para CMV en orina o saliva del RN en las primeras 3 semanas.");
+    if (fieldIs(p, "toxo", "IgM reactiva (sospecha de infección aguda)")) sug.push("Toxoplasmosis materna aguda sospechada: evaluación del RN (serología y fondo de ojo).");
+
+    const scores = [];
+    if (crib.applicable) scores.push(crib.ready ? `Score CRIB II: ${crib.score} puntos (${crib.level}).` : `Score CRIB II: no calculable, falta ${crib.missing.join(", ")}.`);
+    if (neo.applicable) scores.push("Score Neocosur: pendiente de validación de la fórmula.");
+    if (kaiser.applicable) {
+      scores.push(kaiser.ready
+        ? `Calculadora Kaiser (${kaiser.version}): riesgo al nacer ${dec(kaiser.riskBirth)}/1000${kaiser.posterior !== null ? ` · posterior al examen (${kaiser.examStatus.toLowerCase()}) ${dec(kaiser.posterior)}/1000` : ""}.`
+        : `Calculadora Kaiser: no calculable, falta ${kaiser.missing.join(", ")}.`);
+    }
 
     return compactLines([
       "INGRESO · UNIDAD DE NEONATOLOGÍA",
@@ -640,31 +868,32 @@
       `Sexo: ${sexLabel(p.sex)}   DNI RN: ${a.dniStatus === "Con DNI" ? valOrMissing(a.rnDni) : fieldText(p, "dniStatus")}   Madre: ${valOrMissing(p.motherName)} (DNI ${valOrMissing(p.motherDni)})`,
       `Nacimiento: ${valOrMissing(fmtDate(p.birthDate))} ${valOrMissing(p.birthTime)}   Ingreso: ${valOrMissing(fmtDate(p.admitDate))}`,
       "",
-      "1. ANTECEDENTES PERINATALES",
-      perinatalTable || " Sin antecedentes registrados.",
+      "1. ANTECEDENTES MATERNOS",
+      ...maternal,
       "",
-      "2. ANAMNESIS",
-      `Recién nacido de sexo ${sexLabel(p.sex).toLowerCase()}, edad gestacional ${ga === null ? "sin responder" : fmtGa(p.gaWeeks, p.gaDays) + " semanas"}, peso al nacer ${fmtWeight(p.birthWeight)} (Fenton 2025: ${fenton.ready ? `${fenton.classification}, Z ${fenton.zScore}, P${fenton.percentile}` : "no calculable"}).`,
-      birthNarrative(p),
-      transitionText,
-      crib.applicable
-        ? (crib.ready ? `Score CRIB II: ${crib.score} puntos (${crib.level}).` : `Score CRIB II: no calculable, falta ${crib.missing.join(", ")}.`)
-        : "",
-      kaiser.applicable
-        ? (kaiser.ready ? `Calculadora Kaiser 2024: riesgo basal ${kaiser.riskBirth}/1000 · riesgo posterior ${kaiser.posterior}/1000.` : `Calculadora Kaiser 2024: no calculable, falta ${kaiser.missing.join(", ")}.`)
-        : "",
+      "2. PARTO Y RECEPCIÓN",
+      ...birth,
       "",
-      "3. EXAMEN FÍSICO DE INGRESO",
-      `Temperatura de ingreso: ${valOrMissing(a.tempC, "°C")} · Talla: ${valOrMissing(p.birthLength, "cm")} · Perímetro cefálico: ${valOrMissing(p.birthHc, "cm")}`,
+      "3. ANAMNESIS",
+      `Recién nacido de sexo ${sexLabel(p.sex).toLowerCase()}, edad gestacional ${ga === null ? "sin responder" : fmtGa(p.gaWeeks, p.gaDays) + " semanas"}, peso al nacer ${fmtWeight(p.birthWeight)}, talla ${valOrMissing(p.birthLength, "cm")}, PC ${valOrMissing(p.birthHc, "cm")}.`,
+      ...sizeTxt,
+      ...scores,
+      "",
+      "4. EXAMEN FÍSICO DE INGRESO",
+      `Temperatura: ${valOrMissing(a.tempC, "°C")} · Peso: ${fmtWeight(p.birthWeight)} · Talla: ${valOrMissing(p.birthLength, "cm")} · PC: ${valOrMissing(p.birthHc, "cm")}`,
       "Estado general y piel: _____",
-      "Respiratorio y cardiovascular: _____",
-      "Abdomen y neurológico: _____",
+      "Respiratorio: _____",
+      "Cardiovascular: _____",
+      "Abdomen: _____",
+      "Neurológico: _____",
+      "Genitales: _____",
       "",
-      "4. DIAGNÓSTICOS DE INGRESO (CIE-10)",
+      "5. DIAGNÓSTICOS DE INGRESO (CIE-10 · SNOMED CT)",
       dxLines,
       "",
-      "5. INDICACIONES DE INGRESO",
-      ...ind.map((t, i) => `${i + 1}. ${t}`),
+      `6. INDICACIONES DE INGRESO${tpl ? ` · Perfil: ${tpl.name}` : ""}`,
+      ...ind.map((t, i) => `${i + 1}. ${t.replace(/^\d+[.)]\s*/, "")}`),
+      ...(sug.length ? ["", "Sugerencias automáticas (revisar):", ...sug.map((t) => `- ${t}`)] : []),
       "",
       "----------------------------------------------------------------",
       "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha."
@@ -948,9 +1177,19 @@
     fmtWeight,
     sexLabel,
     calcFenton2025,
+    calcGrowth,
+    calcBirthSize,
+    GROWTH_REF,
+    PRETERM_SCORE_RULE,
+    pretermScoresApply,
     calcCrib2,
+    calcNeocosur,
+    KAISER_MODELS,
+    calcKaiser,
     calcKaiser2024,
     calcKaiserFor,
+    kaiserOfficialSummary,
+    institution,
     getPatientStayDays,
     deriveRespiratory,
     deriveNutrition,

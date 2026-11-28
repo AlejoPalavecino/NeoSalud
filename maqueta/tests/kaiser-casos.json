@@ -1,0 +1,646 @@
+{
+ "fuente": "neonatalsepsiscalculator.kaiserpermanente.org, consultada el 28/11/2026",
+ "riesgosPor1000": true,
+ "casos": [
+  {
+   "version": "2017",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 37.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 0.3,
+    "buenAspecto": 0.12,
+    "equivoco": 1.52,
+    "enfermedadClinica": 6.4
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 53.98,
+    "buenAspecto": 22.86,
+    "equivoco": 221.97,
+    "enfermedadClinica": 547.45
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 35,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 251.08,
+    "buenAspecto": 120.85,
+    "equivoco": 626.35,
+    "enfermedadClinica": 876.66
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 40,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 95.84,
+    "buenAspecto": 41.65,
+    "equivoco": 346.41,
+    "enfermedadClinica": 692.04
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Positivo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 92.24,
+    "buenAspecto": 40,
+    "equivoco": 336.91,
+    "enfermedadClinica": 682.97
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Desconocido",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 56.2,
+    "buenAspecto": 23.83,
+    "equivoco": 229.44,
+    "enfermedadClinica": 558
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Amplio espectro > 4 h",
+   "oficial": {
+    "alNacer": 17.13,
+    "buenAspecto": 7.09,
+    "equivoco": 80.15,
+    "enfermedadClinica": 269.78
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Amplio espectro 2–3,9 h",
+   "oficial": {
+    "alNacer": 19.6,
+    "buenAspecto": 8.13,
+    "equivoco": 90.87,
+    "enfermedadClinica": 297.67
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 4,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Específico EGB > 2 h",
+   "oficial": {
+    "alNacer": 19.6,
+    "buenAspecto": 8.13,
+    "equivoco": 90.87,
+    "enfermedadClinica": 297.67
+   }
+  },
+  {
+   "version": "2017",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38.3,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 1.06,
+    "buenAspecto": 0.43,
+    "equivoco": 5.27,
+    "enfermedadClinica": 21.97
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 112.9,
+    "buenAspecto": 43.81,
+    "equivoco": 317.19,
+    "enfermedadClinica": 648.56
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 36.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 1.28,
+    "buenAspecto": 0.46,
+    "equivoco": 4.65,
+    "enfermedadClinica": 18.2
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 37.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 5.89,
+    "buenAspecto": 2.13,
+    "equivoco": 21.17,
+    "enfermedadClinica": 79.12
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 26.73,
+    "buenAspecto": 9.79,
+    "equivoco": 91.1,
+    "enfermedadClinica": 284.8
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 40,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 215.06,
+    "buenAspecto": 89.78,
+    "equivoco": 500.01,
+    "enfermedadClinica": 798.9
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 35,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 424.33,
+    "buenAspecto": 209.71,
+    "equivoco": 729.03,
+    "enfermedadClinica": 914.44
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 37,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 171.23,
+    "buenAspecto": 69.23,
+    "equivoco": 429.92,
+    "enfermedadClinica": 749.74
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 41,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 146.97,
+    "buenAspecto": 58.4,
+    "equivoco": 386.07,
+    "enfermedadClinica": 714.14
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 42,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 212.17,
+    "buenAspecto": 88.38,
+    "equivoco": 495.72,
+    "enfermedadClinica": 796.13
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 3,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 112.76,
+    "buenAspecto": 43.75,
+    "equivoco": 316.89,
+    "enfermedadClinica": 648.24
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 0,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 49.2,
+    "buenAspecto": 18.29,
+    "equivoco": 158.86,
+    "enfermedadClinica": 428.67
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 1,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 71.64,
+    "buenAspecto": 27.03,
+    "equivoco": 219.75,
+    "enfermedadClinica": 528.05
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 24,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 141.98,
+    "buenAspecto": 56.22,
+    "equivoco": 376.54,
+    "enfermedadClinica": 705.82
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 60,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 186.97,
+    "buenAspecto": 76.46,
+    "equivoco": 456.34,
+    "enfermedadClinica": 769.3
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Positivo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 261.38,
+    "buenAspecto": 113,
+    "equivoco": 563.64,
+    "enfermedadClinica": 836.9
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Desconocido",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 284.07,
+    "buenAspecto": 124.99,
+    "equivoco": 591.55,
+    "enfermedadClinica": 851.93
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Amplio espectro > 4 h",
+   "oficial": {
+    "alNacer": 12.11,
+    "buenAspecto": 4.39,
+    "equivoco": 42.84,
+    "enfermedadClinica": 150.95
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Amplio espectro 2–3,9 h",
+   "oficial": {
+    "alNacer": 14.88,
+    "buenAspecto": 5.41,
+    "equivoco": 52.25,
+    "enfermedadClinica": 179.65
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Específico EGB > 2 h",
+   "oficial": {
+    "alNacer": 14.88,
+    "buenAspecto": 5.41,
+    "equivoco": 52.25,
+    "enfermedadClinica": 179.65
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.05,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 1.28,
+    "buenAspecto": 0.46,
+    "equivoco": 4.65,
+    "enfermedadClinica": 18.21
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 12.6,
+    "buenAspecto": 4.57,
+    "equivoco": 44.5,
+    "enfermedadClinica": 156.13
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 1,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 39.5,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 25.05,
+    "buenAspecto": 9.17,
+    "equivoco": 85.75,
+    "enfermedadClinica": 271.45
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 36,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 0.06,
+    "buenAspecto": 0.02,
+    "equivoco": 0.22,
+    "enfermedadClinica": 0.86
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 37,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 0.28,
+    "buenAspecto": 0.1,
+    "equivoco": 1.01,
+    "enfermedadClinica": 3.99
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 37.6,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 0.69,
+    "buenAspecto": 0.25,
+    "equivoco": 2.52,
+    "enfermedadClinica": 9.94
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38.3,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 2.02,
+    "buenAspecto": 0.73,
+    "equivoco": 7.34,
+    "enfermedadClinica": 28.54
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38.6,
+   "horasRpm": 10,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 3.2,
+    "buenAspecto": 1.15,
+    "equivoco": 11.58,
+    "enfermedadClinica": 44.47
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38,
+   "horasRpm": 3,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 0.95,
+    "buenAspecto": 0.34,
+    "equivoco": 3.47,
+    "enfermedadClinica": 13.66
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38,
+   "horasRpm": 4,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 1.02,
+    "buenAspecto": 0.37,
+    "equivoco": 3.7,
+    "enfermedadClinica": 14.54
+   }
+  },
+  {
+   "version": "2024",
+   "incidencia": 0.5,
+   "egSemanas": 39,
+   "egDias": 0,
+   "tempMaxC": 38.5,
+   "horasRpm": 0,
+   "egb": "Negativo",
+   "atb": "Sin ATB o < 2 h",
+   "oficial": {
+    "alNacer": 1.12,
+    "buenAspecto": 0.4,
+    "equivoco": 4.07,
+    "enfermedadClinica": 15.97
+   }
+  }
+ ]
+}
