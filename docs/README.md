@@ -18,6 +18,7 @@ Base documental de arquitectura, producto, UX/UI y decisiones técnicas para **N
 | [05 · Stack Tecnológico](./05-stack-tecnologico.md) | Stack definitivo por capa (Next.js, TypeScript, PostgreSQL, Prisma), herramientas de archivos, testing e infraestructura. | Aprobado |
 | [06 · Auditoría del sistema de referencia](./06-auditoria-sistema-referencia.md) | Inventario completo del sistema chileno (secciones, desplegables y ramas) y brecha con la maqueta. | Borrador |
 | [07 · Hospitalización y Epicrisis en la referencia](./07-hospitalizacion-epicrisis-referencia.md) | Auditoría campo por campo: 51 secciones, 128 campos, 9 cronologías y qué se abre en cada paciente demo. | Borrador |
+| [09 · Plan v3: observaciones del médico sobre el Ingreso](./09-plan-observaciones-ingreso.md) | Diseño y cortes para incorporar la devolución del médico (cobertura, Fenton/Intergrowth, patologías obstétricas, Kaiser, gases, Neocosur, SNOMED CT, texto e indicaciones, alineación) y preguntas abiertas. | Para revisar |
 | [Guía de Uso de la Maqueta](./guia-uso-maqueta.md) | Qué mostrar y qué preguntarle al servicio en cada sección, cómo leer las etiquetas «A confirmar» y guion de 15 minutos para la reunión de validación. | Disponible |
 | [Registro de ADRs](./adr/README.md) | Decisiones arquitectónicas duraderas con alternativas, costos, riesgos y condiciones de revisión. | 3 aprobados |
 

@@ -1,0 +1,188 @@
+# Plan de diseño v3: observaciones del médico sobre el Ingreso
+
+- **Fecha:** 2026-11-28 · **Estado:** diseño para revisar · **Implementación:** pendiente de OK
+- **Origen:** devolución del médico del servicio sobre la ficha de Ingreso de la maqueta.
+- **Archivos afectados:** `maqueta/schema.js` (campos y anidamientos), `maqueta/engine.js` (calculadoras y texto de ingreso), `maqueta/app.js` (pantallas), `maqueta/data.js` (catálogos y pacientes demo), `maqueta/styles.css` (alineación), `docs/guia-uso-maqueta.md`.
+
+## 0. Principios que guían todos los cambios
+
+1. **Cada dato se carga una sola vez.** Si el mismo dato aparece en dos apartados (por ejemplo, corioamnionitis o portadora de EGB), se carga en un solo lugar y en el otro se muestra como *dato leído* con la leyenda «tomado de …». Así el Kaiser y los scores no quedan con dos versiones del mismo dato.
+2. **Lo anidado se abre solo con «Sí»**, pegado y sangrado bajo la pregunta que lo abrió. Si se cierra la rama, sus subcampos se descartan y queda en auditoría (ya funciona así).
+3. **Los cálculos no inventan datos.** Si falta algo, el recuadro dice qué falta. Lo que es aproximado en la maqueta lo dice en pantalla.
+4. **Sin IA en el núcleo** ([ADR-001](./adr/ADR-001-arquitectura-vps-sin-ia.md)). Los scores son fórmulas publicadas y se calculan localmente.
+
+## 1. Respuesta a la duda del médico: «Exceso de base inicial»
+
+Es el **exceso de base (EB, en mmol/L) del primer gas en sangre del recién nacido**, tomado en la primera hora de vida. No se pide por sí mismo: es una de las 5 variables del **score CRIB II** (EG, peso, sexo, temperatura al ingreso y EB). Por eso hoy aparece suelto en Identificación.
+
+**Propuesta:** eliminarlo como campo suelto y tomarlo del nuevo recuadro **Gases en sangre** de Recepción (pH, HCO₃, EB), que pidió el propio médico. El CRIB II leerá el EB de ahí. Queda una pregunta para el médico: ¿el gas que se registra es el del cordón o el primero del RN? El CRIB II usa el del RN (ver §12, pregunta 5).
+
+## 2. Identificación y nacimiento
+
+| # | Pedido | Diseño |
+| --- | --- | --- |
+| 1 | Cobertura: nombre del financiador en un desplegable | `Cobertura` (Obra social · Prepaga · Sin cobertura) → anidado **Financiador**: desplegable con buscador, filtrado según el tipo elegido, más «Otro (escribir)». La lista se administra en *Configuración → Catálogos*. La maqueta trae una lista de ejemplo (IOMA, PAMI, OSDE, Swiss Medical, Galeno, OSECAC, Medifé, etc.) hasta que el servicio mande la suya. |
+| 2 | Exceso de base | Ver §1: pasa a «Gases en sangre». |
+| 3 | Padre: nombre y apellido | Se cambia la etiqueta a «Nombre y apellido del padre». |
+| 4 | Pulsera solo del RN | «Pulsera de identificación del RN colocada» (Sí/No). Se quita la referencia a la madre. |
+| 5 | Procedencia intramuros con anidamiento | `Procedencia = Intramuros` → **Sector de origen**: Sala de partos · Internación conjunta · Consultorio · Guardia. Las otras ramas (derivado → institución y traslado) siguen igual. |
+
+Cobertura y procedencia **se siguen cargando** (sirven para estadísticas y exportación), pero **no van al texto de ingreso** (ver §9).
+
+## 3. Antropometría: Fenton e Intergrowth-21st para peso, talla y PC
+
+Hoy se calcula Fenton solo para el peso. Se amplía a:
+
+```
+┌ Antropometría al nacer ──────────────────────────────────────────────────────┐
+│               │ Fenton 2025                 │ Intergrowth-21st              │
+│ Peso   1.120 g│ Z −0,42 · P34 · AEG         │ Z −0,51 · P30 · AEG           │
+│ Talla  37,0 cm│ Z −0,10 · P46               │ Z −0,22 · P41                 │
+│ PC     26,5 cm│ Z  0,15 · P56               │ Z  0,05 · P52                 │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Dos columnas siempre visibles.** Fenton es lo que viene (Neocosur) e Intergrowth es lo que usa hoy el Ministerio de Salud; se muestran juntas para que se puedan comparar.
+- **Clasificación PEG/AEG/GEG** por peso (P10/P90) en cada referencia. Si las dos referencias no coinciden (por ejemplo, PEG en una y AEG en la otra), se marca.
+- **Alcance de Intergrowth:** el estándar de tamaño al nacer cubre 24+0 a 42+6 semanas (estándar de muy prematuros de 24 a 32+6 y estándar general de 33+0 en adelante). Fuera de ese rango se informa «fuera de rango de la referencia».
+- **Maqueta:** se usan tablas aproximadas (media y DE por semana, como hoy con Fenton) y la pantalla lo dice. **Producción:** se cargan los coeficientes oficiales de cada referencia (LMS o tablas de centilos publicadas) y se validan contra las calculadoras oficiales con casos de prueba.
+- Las curvas de crecimiento seriadas de Hospitalización (7 d, 14 d, 28 d, 36 sem, alta) usan el mismo motor, así que también tendrán las dos referencias.
+
+## 4. Embarazo y antecedentes maternos
+
+### 4.1 Corticoides antenatales
+Opciones: Curso completo · **Curso completo + refuerzo** · Curso incompleto · No recibió · No aplica (término).
+
+### 4.2 Patologías obstétricas (modelo Clínica Santa María)
+Se reemplazan los campos sueltos (hipertensión, diabetes, etc.) por la **lista de casillas de la referencia**, con sus 22 ítems y en su mismo orden, tal como está relevada en [docs/06 §3.3](./06-auditoria-sistema-referencia.md):
+
+Sin patología · SHIE · RCIU · Síntomas de parto prematuro · RPO · Infección ovular · Oligoamnios · Polihidroamnios · Metrorragia · Placenta previa · Anemia · ITU · Rh (−) sensibilizada · CIE · Diabetes (gestacional o mellitus) · Fertilización · Antibióticos maternos · Portadora de SGB · Malformación fetal por eco · Distress fetal por eco · Embarazo múltiple · Otros.
+
+- Marcar «Sin patología» desmarca las demás (y al revés).
+- Cada casilla marcada abre su anidamiento debajo. Los que ya existen en la maqueta se reubican ahí: **SHIE** → tipo (HTA crónica, gestacional, preeclampsia, eclampsia/HELLP) · **Diabetes** → tipo, tratamiento, HbA1c · **Embarazo múltiple** → corionicidad, orden, discordancia · **RPO** → horas de bolsa rota · **Infección ovular** → corioamnionitis clínica / histológica (ver §6) · **Otros** → texto.
+- ⚠️ **Falta información para copiar «literalmente»:** en el relevamiento tenemos la lista de primer nivel pero **no el contenido de cada anidamiento** de Santa María. Necesitamos capturas de pantalla de cada casilla abierta (pregunta 1). Hasta entonces se implementan los anidamientos conocidos y los demás quedan marcados «A confirmar».
+
+### 4.3 Medicación materna
+Campo de texto libre «Medicación materna» (varias líneas). Se copia tal cual al texto de ingreso.
+
+## 5. Serologías y tamizajes maternos
+
+| Nuevo | Opciones |
+| --- | --- |
+| **CMV (citomegalovirus)** | IgG + / IgM − · IgG − · IgG + / IgM + · No realizada |
+| **HCV (hepatitis C)** | No reactiva · Reactiva · No realizada (igual que las demás) |
+| **Otras serologías** | Texto libre (rubéola, parvovirus, etc.) |
+
+Con CMV IgG+/IgM+ o HCV reactiva se agrega una sugerencia al texto de indicaciones (estudio del RN), igual que hoy con Chagas, VDRL, HIV y HBsAg. En Hospitalización → Infeccioso → Transmisión vertical se suman las dos filas de seguimiento (propuesta «A confirmar»).
+
+## 6. Parto, corioamnionitis y Kaiser
+
+### 6.1 Corioamnionitis
+Como bien señala el médico, puede haber corioamnionitis sin rotura de membranas. Diseño:
+- Se **carga** en Patologías obstétricas → «Infección ovular» → clínica / histológica (separadas, como en la referencia).
+- En el apartado Parto se **muestra leída** («tomado de Patologías obstétricas»), sin depender de la RPM.
+
+### 6.2 Horas de bolsa rota
+El Kaiser necesita la duración de la rotura de membranas **en todos los partos**, no solo en las RPM. Se pregunta siempre (para cesáreas con bolsa íntegra se registra 0). La casilla RPO de patologías obstétricas toma este mismo dato.
+
+### 6.3 Antibióticos intraparto (opciones exactas del Kaiser)
+- Antibióticos de amplio espectro > 4 h antes del nacimiento
+- Antibióticos de amplio espectro 2–3,9 h antes del nacimiento
+- Antibióticos específicos para EGB > 2 h antes del nacimiento
+- Sin antibióticos o cualquier antibiótico < 2 h antes del nacimiento
+
+(se muestra el texto en castellano con el original en inglés como ayuda, para que no haya dudas de equivalencia).
+
+### 6.4 Cálculo del score de Kaiser
+El recuadro arma los datos que pide la calculadora oficial tomándolos de campos anteriores: incidencia local (Configuración), EG, temperatura materna máxima, horas de bolsa rota, estado de EGB y antibióticos. Solo se agrega el estado clínico del RN.
+
+**Sobre llevar los datos a la página oficial o usar IA:**
+
+| Opción | Evaluación |
+| --- | --- |
+| Mandar los datos a la página oficial | Hasta donde sabemos, la página no ofrece forma de recibir datos precargados ni una API pública. No conviene depender de eso. |
+| Que una IA «lea» la página y traiga el resultado | Descartada: el cálculo es una fórmula, no hace falta IA; además sería frágil y contradice ADR-001. |
+| **Calcular localmente con la fórmula publicada + botón de verificación (recomendada)** | NeoSalud calcula con el modelo publicado y muestra un botón «Verificar en la calculadora oficial» que abre la página con un resumen de los valores listo para copiar. El médico puede registrar el resultado oficial al lado del calculado. |
+
+⚠️ Importante: el cálculo actual de la maqueta es **ilustrativo** (multiplicadores aproximados, no la fórmula real). En este corte se reemplaza por el modelo publicado, y se valida con casos contra la página oficial antes de pasar a producción.
+
+## 7. Recepción y reanimación
+
+- **Se quita «Asfixia perinatal»** (es un diagnóstico de ingreso; va en Diagnósticos con CIE-10/SNOMED). «Hipotermia terapéutica» deja de depender de él y pasa a pregunta propia (pregunta 6).
+- **Gases en sangre:** No / Sí → pH · HCO₃ (mmol/L) · EB (mmol/L) en una fila. El EB alimenta el CRIB II.
+- **¿Requirió reanimación? = Sí** abre todo junto: VPPI · CPAP · TET (intubación) · Masaje cardíaco · Adrenalina (→ n.º de dosis) · FiO₂ máxima. CPAP deja de ser una pregunta suelta. (¿Surfactante en sala de partos también? pregunta 7.)
+- **Scores de prematuro**, uno al lado del otro, aplican solo a **< 32 semanas o < 1.500 g** (umbral a confirmar, pregunta 4):
+  - **CRIB II** (ya existe; se ajusta el umbral y toma el EB de gases).
+  - **Score Neocosur** de riesgo de mortalidad / HIC. ⚠️ Necesitamos la publicación o la planilla con las variables y la fórmula exactas (pregunta 2). No vamos a inventar coeficientes: hasta tenerla, el recuadro muestra qué variables usa y «fórmula pendiente de validación».
+
+## 8. Diagnósticos de ingreso: CIE-10 + SNOMED CT
+
+- Cada diagnóstico se muestra con **dos códigos**: CIE-10 (estadística) y SNOMED CT (concepto clínico), por ejemplo: `P22.0 · 46775006 Síndrome de dificultad respiratoria del recién nacido`.
+- El buscador encuentra por código de cualquiera de los dos o por texto. Al elegir un diagnóstico se completan ambos códigos desde una tabla de equivalencias; si un concepto SNOMED no tiene CIE-10 exacto, se pide elegirlo.
+- **Maqueta:** subconjunto de unos 40 diagnósticos neonatales con su equivalencia, códigos verificados contra el navegador de SNOMED. **Producción:** edición en español de SNOMED CT y la tabla de equivalencias oficial (licencia a gestionar a través del Ministerio de Salud, a confirmar).
+
+## 9. Texto de ingreso (borrador)
+
+### 9.1 Qué entra y qué no
+- **No entran:** cobertura, financiador, procedencia, traslado, SUMAR, pulsera.
+- **Antecedentes maternos (en este orden):** edad materna · fórmula obstétrica · patologías obstétricas marcadas con su detalle · serologías y tamizajes (incluye CMV, HCV y otras) · medicación materna.
+- **Anamnesis:** suma talla y PC con Z y percentil de Fenton e Intergrowth.
+
+### 9.2 Examen físico separado por sistema
+```
+3. EXAMEN FÍSICO DE INGRESO
+Temperatura · Peso · Talla · PC
+Estado general y piel: _____
+Respiratorio: _____
+Cardiovascular: _____
+Abdomen: _____
+Neurológico: _____
+Genitales: _____
+```
+
+### 9.3 Plantillas de indicaciones («perfil de indicaciones»)
+- En la ficha de ingreso, encima del borrador, un desplegable **«Perfil de indicaciones»**: Sin plantilla · Prematuro < 32 sem · RN de término con riesgo de sepsis · Hijo de madre diabética · Dificultad respiratoria · … (las que arme el médico).
+- Al elegir una plantilla, la sección 5 del borrador se llena con su texto, **editable**. Debajo se agregan las sugerencias automáticas (serologías reactivas, Kaiser) marcadas como sugerencias.
+- Cambiar de plantilla con el texto ya editado pide confirmación (no se pisa lo escrito sin avisar).
+- Las plantillas se administran en **Configuración → Plantillas de indicaciones** (crear, editar, ordenar, desactivar), solo para jefatura y quien tenga el permiso. Cada cambio queda en auditoría.
+- La maqueta trae 4–5 plantillas **de ejemplo, rotuladas como tales**, para que el médico las reemplace por las suyas.
+
+## 10. Alineación visual de los recuadros
+
+**Causa:** en la grilla del formulario cada campo apila etiqueta, control y ayuda. Si una etiqueta ocupa dos renglones o un campo tiene texto de ayuda, su control queda más abajo que el del vecino.
+
+**Arreglo general (para toda la app, no solo Ingreso):**
+- Cada fila de la grilla se divide en tres franjas compartidas (etiqueta · control · ayuda) con *CSS subgrid*: los controles de una misma fila quedan siempre a la misma altura, aunque una etiqueta sea más larga.
+- Altura única de 40 px para entradas, desplegables y botones Sí/No.
+- Las unidades pasan dentro del control o al final de la etiqueta para acortar etiquetas.
+- Se verifica con capturas automáticas de cada sección a 1440, 1024 y 390 px de ancho.
+
+## 11. Cortes de implementación
+
+Un commit por corte, probado en el navegador. Los pacientes demo y el guardado local se migran en cada corte (valores viejos → nuevos) para que la maqueta no quede con datos huérfanos.
+
+| Corte | Contenido | Depende de respuestas |
+| --- | --- | --- |
+| **1. Alineación + Identificación** | Subgrid y altura de controles en toda la app · financiador con catálogo · padre · pulsera del RN · procedencia intramuros | Lista de financiadores (no bloquea: hay lista de ejemplo) |
+| **2. Antropometría** | Fenton para peso, talla y PC · Intergrowth-21st · tabla comparativa · también en crecimiento seriado | Referencia por defecto para el texto (pregunta 8, no bloquea) |
+| **3. Embarazo y serologías** | Corticoides + refuerzo · patologías obstétricas con casillas y anidamientos · medicación materna · CMV, HCV, otras | Capturas de Santa María (pregunta 1, bloquea solo los anidamientos sin relevar) |
+| **4. Parto y Kaiser** | Corioamnionitis desde patologías · horas de bolsa rota siempre · antibióticos con las 4 opciones · modelo publicado · botón de verificación oficial | — |
+| **5. Recepción** | Sin asfixia · gases en sangre · reanimación anidada · umbral de scores · recuadro Neocosur | Fórmula Neocosur (pregunta 2), umbral (pregunta 4) |
+| **6. Diagnósticos** | SNOMED CT + CIE-10 · buscador doble · tabla de equivalencias de la maqueta | — |
+| **7. Texto e indicaciones** | Borrador sin cobertura ni procedencia · antecedentes maternos completos · examen físico por sistema · plantillas y su administración | Plantillas del médico (no bloquea: hay ejemplos) |
+| **8. Documentación** | Guía de uso de la maqueta, estado en docs/06 y este documento | — |
+
+Orden sugerido: 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8 (los cortes 3 y 5 esperan respuestas, así que van después de los que no las necesitan).
+
+## 12. Preguntas para el médico
+
+1. **Patologías obstétricas de Santa María:** ¿podés mandar capturas de cada casilla con su anidamiento abierto? Para copiarlo literal necesitamos ver qué pregunta cada una (por ejemplo, qué abre «Fertilización», «Anemia» o «Antibióticos maternos»).
+2. **Score Neocosur:** ¿cuál es exactamente? ¿Mortalidad, riesgo de HIC, o los dos? ¿Nos pasás la publicación o la planilla con las variables y la fórmula?
+3. **Financiadores:** ¿nos pasás la lista de obras sociales y prepagas con las que trabaja el servicio? Cuando decís «efectores», ¿te referís a esos financiadores o a otra cosa?
+4. **Umbral de CRIB II y Neocosur:** ¿«menor de 32 semanas **o** menor de 1.500 g» (alcanza con una de las dos)? ¿32+0 ya queda afuera?
+5. **Gases en sangre:** ¿es el gas del cordón o el primero del RN? ¿Conviene agregar «Muestra: arterial de cordón · venosa de cordón · primer gas del RN»?
+6. **Hipotermia terapéutica:** al quitar «asfixia», ¿la dejamos como pregunta propia en Recepción o va a Hospitalización → Neurológico?
+7. **Surfactante en sala de partos:** ¿también va anidado dentro de reanimación = Sí?
+8. **Texto de ingreso:** ¿la clasificación PEG/AEG/GEG se informa por Fenton, por Intergrowth o por las dos?
+9. **SNOMED CT:** ¿obligatorio para validar el ingreso u opcional por ahora?
+10. **Plantillas de indicaciones:** cuando las tengas, ¿nos las mandás en un Word con un título por cuadro clínico? Las cargamos tal cual.
