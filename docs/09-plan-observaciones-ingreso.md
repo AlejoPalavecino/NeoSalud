@@ -58,9 +58,27 @@ Se reemplazan los campos sueltos (hipertensión, diabetes, etc.) por la **lista 
 
 Sin patología · SHIE · RCIU · Síntomas de parto prematuro · RPO · Infección ovular · Oligoamnios · Polihidroamnios · Metrorragia · Placenta previa · Anemia · ITU · Rh (−) sensibilizada · CIE · Diabetes (gestacional o mellitus) · Fertilización · Antibióticos maternos · Portadora de SGB · Malformación fetal por eco · Distress fetal por eco · Embarazo múltiple · Otros.
 
-- Marcar «Sin patología» desmarca las demás (y al revés).
-- Cada casilla marcada abre su anidamiento debajo. Los que ya existen en la maqueta se reubican ahí: **SHIE** → tipo (HTA crónica, gestacional, preeclampsia, eclampsia/HELLP) · **Diabetes** → tipo, tratamiento, HbA1c · **Embarazo múltiple** → corionicidad, orden, discordancia · **RPO** → horas de bolsa rota · **Infección ovular** → corioamnionitis clínica / histológica (ver §6) · **Otros** → texto.
-- ⚠️ **Falta información para copiar «literalmente»:** en el relevamiento tenemos la lista de primer nivel pero **no el contenido de cada anidamiento** de Santa María. Necesitamos capturas de pantalla de cada casilla abierta (pregunta 1). Hasta entonces se implementan los anidamientos conocidos y los demás quedan marcados «A confirmar».
+**Relevado en la demo de la referencia (28/11/2026), marcando cada casilla una por una:**
+
+- Las casillas se muestran en una grilla de 3 columnas. **«Sin patología» es excluyente:** al marcarla se desmarcan las demás, y al marcar cualquier otra se desmarca «Sin patología».
+- **Solo 5 casillas abren algo, en 4 bloques** (RPO e Infección ovular abren el mismo). Cada bloque aparece un bloque con título debajo de la grilla, en este orden:
+
+| Casilla | Bloque que abre | Campos y opciones (literal) |
+| --- | --- | --- |
+| Diabetes (gestacional o mellitus) | **Diabetes materna** | *Tipo de diabetes materna:* Gestacional · Mellitus tipo 1 · Mellitus tipo 2 · Pregestacional no especificada · Desconocido — *Tratamiento de diabetes materna:* Dieta · Metformina · Insulina · Combinado · Otro · Desconocido — *HbA1c materna (%)*: número |
+| RPO **o** Infección ovular (cualquiera de las dos) | **Rotura de membranas e infección ovular** | *Corioamnionitis clínica* y *Corioamnionitis histológica*, cada una: No · Sí · Desconocido · No aplica · No consignado |
+| Embarazo múltiple | **Embarazo múltiple** | *Tipo de embarazo múltiple:* Gemelar · Triple · Cuádruple o más · Desconocido — *Corionicidad y amnionicidad:* Monocorial monoamniótico · Monocorial biamniótico · Bicorial biamniótico · No determinada — *Número total de recién nacidos*: número — *Orden de nacimiento*: número — *Discordancia de peso:* No · Sí · Desconocido · No aplica · No consignado |
+| Otros | **Otra patología obstétrica** | *Especifique otra patología*: texto libre |
+
+- **Las otras 16 casillas no abren nada** (SHIE, RCIU, Síntomas de parto prematuro, Oligoamnios, Polihidroamnios, Metrorragia, Placenta previa, Anemia, ITU, Rh (−) sensibilizada, CIE, Fertilización, Antibióticos maternos, Portadora de SGB, Malformación fetal por eco, Distress fetal por eco).
+- Las **horas de bolsa rota** no dependen de RPO: son un campo suelto de Antecedentes obstétricos, igual que el estado de SGB y la profilaxis antibiótica intraparto.
+- La referencia ya resuelve lo que señaló el médico: la corioamnionitis se abre también con «Infección ovular», sin RPO.
+
+**Cómo se copia en NeoSalud:**
+- La grilla, la exclusión de «Sin patología», los 4 bloques y sus opciones van tal cual (con tildes corregidas y «Sí/No» en botones, como en el resto de la maqueta).
+- Se reemplazan los campos sueltos de la maqueta: *Diabetes materna* (Sí/No → tipo, tratamiento, HbA1c) y *Embarazo múltiple* (No/Gemelar/Triple → …) pasan a depender de su casilla. Se suma «Número total de recién nacidos», que hoy no está.
+- **Lo que tenemos y la referencia no:** la maqueta hoy pide «Hipertensión en el embarazo» con tipo (HTA crónica, gestacional, preeclampsia, eclampsia/HELLP). La referencia tiene SHIE sin detalle. Propuesta: SHIE abre ese tipo, marcado «A confirmar» (pregunta 1).
+- Las casillas **Portadora de SGB** y **Antibióticos maternos** se cruzan con «EGB» (serologías) y «Antibióticos intraparto» (Kaiser). Para que cada dato se cargue una vez: marcar la casilla completa «EGB = Positivo», y el desplegable de antibióticos del Kaiser se pide igual (es más específico).
 
 ### 4.3 Medicación materna
 Campo de texto libre «Medicación materna» (varias líneas). Se copia tal cual al texto de ingreso.
@@ -79,7 +97,7 @@ Con CMV IgG+/IgM+ o HCV reactiva se agrega una sugerencia al texto de indicacion
 
 ### 6.1 Corioamnionitis
 Como bien señala el médico, puede haber corioamnionitis sin rotura de membranas. Diseño:
-- Se **carga** en Patologías obstétricas → «Infección ovular» → clínica / histológica (separadas, como en la referencia).
+- Se **carga** en el bloque «Rotura de membranas e infección ovular», que se abre con la casilla RPO **o** con Infección ovular: clínica / histológica separadas, igual que en la referencia.
 - En el apartado Parto se **muestra leída** («tomado de Patologías obstétricas»), sin depender de la RPM.
 
 ### 6.2 Horas de bolsa rota
@@ -165,18 +183,18 @@ Un commit por corte, probado en el navegador. Los pacientes demo y el guardado l
 | --- | --- | --- |
 | **1. Alineación + Identificación** | Subgrid y altura de controles en toda la app · financiador con catálogo · padre · pulsera del RN · procedencia intramuros | Lista de financiadores (no bloquea: hay lista de ejemplo) |
 | **2. Antropometría** | Fenton para peso, talla y PC · Intergrowth-21st · tabla comparativa · también en crecimiento seriado | Referencia por defecto para el texto (pregunta 8, no bloquea) |
-| **3. Embarazo y serologías** | Corticoides + refuerzo · patologías obstétricas con casillas y anidamientos · medicación materna · CMV, HCV, otras | Capturas de Santa María (pregunta 1, bloquea solo los anidamientos sin relevar) |
+| **3. Embarazo y serologías** | Corticoides + refuerzo · patologías obstétricas con casillas y anidamientos · medicación materna · CMV, HCV, otras | — (anidamientos ya relevados) |
 | **4. Parto y Kaiser** | Corioamnionitis desde patologías · horas de bolsa rota siempre · antibióticos con las 4 opciones · modelo publicado · botón de verificación oficial | — |
 | **5. Recepción** | Sin asfixia · gases en sangre · reanimación anidada · umbral de scores · recuadro Neocosur | Fórmula Neocosur (pregunta 2), umbral (pregunta 4) |
 | **6. Diagnósticos** | SNOMED CT + CIE-10 · buscador doble · tabla de equivalencias de la maqueta | — |
 | **7. Texto e indicaciones** | Borrador sin cobertura ni procedencia · antecedentes maternos completos · examen físico por sistema · plantillas y su administración | Plantillas del médico (no bloquea: hay ejemplos) |
 | **8. Documentación** | Guía de uso de la maqueta, estado en docs/06 y este documento | — |
 
-Orden sugerido: 1 → 2 → 4 → 3 → 5 → 6 → 7 → 8 (los cortes 3 y 5 esperan respuestas, así que van después de los que no las necesitan).
+Orden sugerido: 1 → 2 → 3 → 4 → 6 → 7 → 5 → 8 (el corte 5 espera la fórmula Neocosur, así que va al final).
 
 ## 12. Preguntas para el médico
 
-1. **Patologías obstétricas de Santa María:** ¿podés mandar capturas de cada casilla con su anidamiento abierto? Para copiarlo literal necesitamos ver qué pregunta cada una (por ejemplo, qué abre «Fertilización», «Anemia» o «Antibióticos maternos»).
+1. **SHIE:** en la referencia no abre nada. ¿Mantenemos el detalle que ya tiene la maqueta (HTA crónica, gestacional, preeclampsia, eclampsia/HELLP) como anidamiento de SHIE? *(Los demás anidamientos de Santa María ya se relevaron en la demo; ver §4.2.)*
 2. **Score Neocosur:** ¿cuál es exactamente? ¿Mortalidad, riesgo de HIC, o los dos? ¿Nos pasás la publicación o la planilla con las variables y la fórmula?
 3. **Financiadores:** ¿nos pasás la lista de obras sociales y prepagas con las que trabaja el servicio? Cuando decís «efectores», ¿te referís a esos financiadores o a otra cosa?
 4. **Umbral de CRIB II y Neocosur:** ¿«menor de 32 semanas **o** menor de 1.500 g» (alcanza con una de las dos)? ¿32+0 ya queda afuera?
