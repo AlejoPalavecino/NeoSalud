@@ -72,11 +72,11 @@ Seis secciones que se pliegan: identificación y nacimiento, edad gestacional y 
 
 1. **Identificación argentina:** DNI del RN (con «En trámite»), DNI materno, HC, **cobertura → financiador** (lista con buscador, editable en Configuración), **padre con nombre y apellido**, **pulsera del RN**, **procedencia intramuros → sector de origen** (sala de partos, internación conjunta, consultorio, guardia).
 2. **Antropometría:** peso, talla y PC con Z-score y percentil en **Fenton 2025 e Intergrowth-21st** lado a lado; avisa si las dos referencias no coinciden en PEG/AEG/GEG.
-3. **Patologías obstétricas (modelo Santa María):** 22 casillas; «Sin patología» desmarca las demás. Diabetes, RPO / Infección ovular (corioamnionitis clínica e histológica, aun sin RPO), Embarazo múltiple y Otros abren su bloque. Marcar «Portadora de EGB» deja EGB = Positivo. Corticoides con «curso completo + refuerzo» y **medicación materna** en texto libre.
+3. **Patologías obstétricas (modelo Santa María):** 22 casillas más **HTA crónica**; «Sin patología» desmarca las demás. SHIE abre sus seis categorías, y SHIE o HTA crónica se agrupan en **«Trastornos hipertensivos del embarazo»** (*Sofía Benítez*). Diabetes, RPO / Infección ovular (corioamnionitis clínica e histológica, aun sin RPO), Embarazo múltiple y Otros abren su bloque. Marcar «Portadora de EGB» deja EGB = Positivo. Corticoides con «curso completo + refuerzo» y **medicación materna** en texto libre.
 4. **Serologías:** se suman **HCV**, **CMV** (IgG+/IgM− · IgG− · IgG+/IgM+) y **otras** en texto libre.
-5. **Calculadoras:** *Mateo Cabrera (38+4)* muestra **Kaiser** con la fórmula verificada contra la calculadora oficial (40 casos), las 4 categorías de antibióticos, la conducta para cada examen clínico y el botón **«Verificar en la calculadora oficial»**. *Thiago Fernández (31+2)* muestra **CRIB II** (el EB sale de **Gases en sangre**) y **Neocosur** (pendiente de fórmula).
-6. **Recepción:** sin «asfixia perinatal» (pasa a diagnóstico P21); VPPI, CPAP, TET, masaje, adrenalina y FiO₂ solo con «Reanimación: Sí»; **gases en sangre** con pH, HCO₃ y EB.
-7. **Diagnósticos:** cada uno con **CIE-10 y SNOMED CT**; se busca por cualquiera de los dos códigos o por texto. Si no hay equivalente 1:1 (p. ej. P36.0) se pide el concepto a mano.
+5. **Calculadoras:** *Mateo Cabrera (38+4)* muestra **Kaiser** con la fórmula verificada contra la calculadora oficial (40 casos), las 4 categorías de antibióticos, la conducta para cada examen clínico y el botón **«Verificar en la calculadora oficial»**. *Francisco Herrera (25+3, 660 g)* muestra **CRIB II** (EG 22–32 sem; el EB sale de **Gases en sangre**) y los dos predictores **Neocosur** (muerte, 500–1.500 g; HIC grave, 500–1.249 g) con los datos tomados de la ficha y el botón para calcularlos en neocosur.org.
+6. **Recepción:** sin «asfixia perinatal» (pasa a diagnóstico P21); VPPI, CPAP, TET, masaje, adrenalina, FiO₂ y surfactante solo con «Reanimación: Sí»; **gases en sangre** (cordón o punción arterial/venosa) con pH, HCO₃ y EB. La hipotermia terapéutica está en Hospitalización → Neurológico.
+7. **Diagnósticos:** **SNOMED CT obligatorio** y CIE-10 opcional; se busca por cualquiera de los dos códigos o por texto. Si no hay equivalente 1:1 (p. ej. P36.0) se pide el concepto a mano, y se pueden agregar conceptos SNOMED CT sin CIE-10. Sin SNOMED CT no se valida el ingreso.
 8. **Borrador:** sin cobertura ni procedencia; antecedentes maternos (edad, fórmula, patologías, serologías, medicación), parto y recepción, antropometría con las dos referencias, **examen físico por sistema** (respiratorio, cardiovascular, abdomen, neurológico, genitales) y, con **«Perfil de indicaciones»**, la plantilla elegida más las sugerencias automáticas.
 5. **Desfasaje y enmienda:** en un ingreso firmado, cambiar una serología muestra qué cambió. El documento firmado no se toca: **Crear enmienda** pide un motivo y conserva la versión anterior.
 
@@ -148,7 +148,7 @@ Siete secciones:
 ## 4. Guion sugerido de 15 minutos
 
 1. **0–2 · Perfiles e Inicio:** la pantalla de perfiles con sus permisos; entrar como jefatura y recorrer el tablero. Volver a perfiles y entrar como *Dirección* para mostrar la vista de solo lectura.
-2. **2–6 · Ingreso:** crear un paciente con solo el nombre desde Ingreso. Abrir *Mateo Cabrera* (Kaiser y verificación oficial) y *Thiago Fernández* (CRIB II, Neocosur pendiente). Marcar y desmarcar patologías obstétricas (Embarazo múltiple, Infección ovular). Elegir un perfil de indicaciones y regenerar el borrador. Recorrer las etiquetas «A confirmar» y preguntar cuáles usan.
+2. **2–6 · Ingreso:** crear un paciente con solo el nombre desde Ingreso. Abrir *Mateo Cabrera* (Kaiser y verificación oficial) y *Francisco Herrera* (CRIB II y los dos Neocosur). Marcar y desmarcar patologías obstétricas (Embarazo múltiple, Infección ovular). Elegir un perfil de indicaciones y regenerar el borrador. Recorrer las etiquetas «A confirmar» y preguntar cuáles usan.
 3. **6–9 · Hospitalización y epicrisis:** *Alma Ríos* → Resumen, línea respiratoria (agregar un cambio), evaluación nutricional y quincenales. *Martina Álvarez* → sífilis congénita. Generar la epicrisis y leer dos secciones en voz alta.
 4. **9–11 · Importación:** procesar la nota de sala de partos y aceptar o rechazar campos.
 5. **11–13 · Estadísticas y exportación:** tasas con denominador y las 7 hojas del Excel.
@@ -158,7 +158,7 @@ Siete secciones:
 
 ## 5. Lo que la maqueta no es
 
-- **Kaiser usa la fórmula real** (verificada contra la calculadora oficial; `node maqueta/tests/verificar-calculadoras.js`). **Fenton, Intergrowth y CRIB II siguen siendo aproximados** (tablas de la maqueta) y **Neocosur no calcula** hasta tener la fórmula. No usar para decisiones clínicas.
+- **Kaiser usa la fórmula real** (verificada contra la calculadora oficial; `node maqueta/tests/verificar-calculadoras.js`). **Fenton, Intergrowth y CRIB II siguen siendo aproximados** (tablas de la maqueta) y **Neocosur se calcula en su página oficial** (el sistema arma los datos y registra el resultado). No usar para decisiones clínicas.
 - **El catálogo tiene 39 diagnósticos** con su SNOMED CT verificado (edición internacional). En producción: catálogo completo de la OPS y edición en español de SNOMED CT.
 - **La importación de documentos es una simulación** con dos documentos de ejemplo.
 - **Los datos viven solo en el navegador** de quien la usa. No hay servidor, usuarios reales, contraseñas ni firma digital: el ingreso por perfil es una simulación.

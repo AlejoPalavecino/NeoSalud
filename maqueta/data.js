@@ -245,7 +245,7 @@
   ];
 
   // Versión del estado guardado en el navegador: si cambia la estructura, se recarga la demo.
-  const STATE_VERSION = 4;
+  const STATE_VERSION = 5;
 
   // Paciente en blanco: todo lo clínico arranca vacío («Sin responder»). Nunca se completa
   // un dato por defecto, porque se leería como un hallazgo registrado.
@@ -273,7 +273,7 @@
         origin: "", obstetrician: "", tempC: "", maternalAge: "", parity: "", parityDetail: "",
         antenatalSteroids: "", mgso4: "", obPath: [], diabetesType: "", diabetesTx: "", hba1c: "", maternalMeds: "",
         rpoHours: "", chorioClinical: "", chorioHisto: "", gbs: "", maternalAbx: "", maternalMaxTemp: "", examStatus: "",
-        bloodGas: "", gasPh: "", gasHco3: "", gasBe: "", indicationProfile: "", dxSnomed: {},
+        bloodGas: "", gasPh: "", gasHco3: "", gasBe: "", indicationProfile: "", dxSnomed: {}, dxCustom: {},
         apgar1: "", apgar5: "", resuscitation: "", vppi: "", intubation: "", chestCompressions: "",
         maxO2Delivery: "", adrenaline: "", adrenalineDoses: "", diagnoses: [], validatedBy: "", validatedAt: ""
       },

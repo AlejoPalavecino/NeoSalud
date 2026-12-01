@@ -18,8 +18,10 @@
 
   // Patologías obstétricas: lista literal del sistema de referencia (Clínica Santa María),
   // relevada en su demo el 28/11/2026 (docs/09 §4.2). «Sin patología» es excluyente.
+  // «HTA crónica» se agrega por pedido del médico (01/12/2026): va por fuera de SHIE, y ambos se
+  // agrupan como «Trastornos hipertensivos del embarazo» para estadística y exportación.
   const OB_PATHOLOGIES = [
-    "Sin patología", "SHIE", "RCIU", "Síntomas de parto prematuro", "RPO", "Infección ovular",
+    "Sin patología", "SHIE", "HTA crónica", "RCIU", "Síntomas de parto prematuro", "RPO", "Infección ovular",
     "Oligoamnios", "Polihidroamnios", "Metrorragia", "Placenta previa", "Anemia", "ITU",
     "Rh (−) sensibilizada", "CIE", "Diabetes (gestacional o mellitus)", "Fertilización",
     "Antibióticos maternos", "Portadora de estreptococo grupo B", "Malformación fetal por eco",
@@ -93,6 +95,7 @@
       id: "embarazo",
       title: "Embarazo y antecedentes maternos",
       sub: "Controles, maduración pulmonar, patologías obstétricas (modelo Santa María) y medicación materna",
+      after: "embarazo",
       fields: [
         { key: "maternalAge", scope: "a", label: "Edad materna (años)", type: "number", core: true, min: 10, max: 60 },
         { key: "parity", scope: "a", label: "Paridad", type: "select", core: true, options: [["Primípara", "Primípara"], ["Multipara", "Multípara"]] },
@@ -109,9 +112,10 @@
         { key: "veganDiet", scope: "a", label: "Dieta vegana / vegetariana estricta", type: "select", core: false, options: YES_NO },
         { key: "obPath", scope: "a", label: "Patologías obstétricas", type: "checkgroup", core: true, options: OB_PATHOLOGIES,
           exclusive: "Sin patología", help: "Marcá todas las que correspondan. «Sin patología» desmarca las demás" },
-        // SHIE: la referencia no abre detalle; se conserva el tipo de HTA como propuesta (pregunta 6 al médico).
-        { key: "hypertension", scope: "a", label: "Tipo de SHIE", type: "select", core: false,
-          options: ["HTA crónica", "HTA gestacional", "Preeclampsia", "Eclampsia / HELLP"], showIf: has("SHIE"), group: "SHIE" },
+        // SHIE: categorías definidas por el médico (01/12/2026). La HTA crónica sola es otra casilla.
+        { key: "hypertension", scope: "a", label: "Tipo de SHIE", type: "select", core: true, group: "SHIE",
+          options: ["Hipertensión gestacional", "Preeclampsia sin criterios de gravedad", "Preeclampsia con criterios de gravedad",
+            "Eclampsia", "Síndrome HELLP", "HTA crónica con preeclampsia sobreagregada"], showIf: has("SHIE") },
         { key: "diabetesType", scope: "a", label: "Tipo de diabetes materna", type: "select", core: true, group: "Diabetes materna",
           options: ["Gestacional", "Mellitus tipo 1", "Mellitus tipo 2", "Pregestacional no especificada", "Desconocido"],
           showIf: has("Diabetes (gestacional o mellitus)") },
@@ -198,15 +202,19 @@
         { key: "adrenaline", scope: "a", label: "Adrenalina", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
         { key: "adrenalineDoses", scope: "a", label: "Número de dosis de adrenalina", type: "number", core: true, min: 1, max: 10, showIf: { key: "adrenaline", eq: "Sí" } },
         { key: "maxO2Delivery", scope: "a", label: "FiO₂ máxima (%)", type: "number", core: true, min: 21, max: 100, showIf: { key: "resuscitation", eq: "Sí" } },
-        { key: "drSurfactant", scope: "a", label: "Surfactante en sala de partos", type: "select", core: false, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
+        { key: "drSurfactant", scope: "a", label: "Surfactante en sala de partos", type: "select", core: true, options: YES_NO, showIf: { key: "resuscitation", eq: "Sí" } },
         { key: "bloodGas", scope: "a", rowStart: true, label: "Gases en sangre", type: "select", core: true, options: YES_NO },
-        { key: "gasSample", scope: "a", label: "Muestra", type: "select", core: false,
-          options: ["Arterial de cordón", "Venosa de cordón", "Primer gas del RN"], showIf: { key: "bloodGas", eq: "Sí" } },
+        { key: "gasSample", scope: "a", label: "Muestra", type: "select", core: true,
+          options: ["Cordón", "Punción"], showIf: { key: "bloodGas", eq: "Sí" },
+          help: "Cordón: en general vena umbilical. Punción: en general arterial, dentro de la primera hora" },
+        { key: "gasPuncture", scope: "a", label: "Tipo de punción", type: "select", core: true,
+          options: ["Arterial", "Venosa"], showIf: { key: "gasSample", eq: "Punción" } },
         { key: "gasPh", scope: "a", label: "pH", type: "number", core: true, step: 0.01, min: 6.5, max: 7.8, showIf: { key: "bloodGas", eq: "Sí" } },
         { key: "gasHco3", scope: "a", label: "HCO₃ (mmol/L)", type: "number", core: true, step: 0.1, showIf: { key: "bloodGas", eq: "Sí" } },
         { key: "gasBe", scope: "a", label: "EB (mmol/L)", type: "number", core: true, step: 0.1, showIf: { key: "bloodGas", eq: "Sí" },
           help: "El exceso de base alimenta el score CRIB II" },
-        { key: "therapeuticHypothermia", scope: "a", rowStart: true, label: "Hipotermia terapéutica", type: "select", core: false, options: YES_NO },
+        { key: "lifeThreateningMalformation", scope: "a", rowStart: true, label: "Malformación congénita con riesgo vital", type: "select", core: true,
+          options: YES_NO, onlyWhen: "neocosur", help: "La pide el predictor Neocosur de mortalidad (500 a 1.500 g)" },
         { key: "examStatus", scope: "a", label: "Estado clínico del RN (Kaiser)", type: "select", core: true,
           options: ["Buen aspecto", "Equívoco", "Enfermedad clínica"], onlyWhen: "kaiser",
           help: "Clinical illness · Equivocal · Well appearing (definiciones de la calculadora)" }
@@ -376,10 +384,11 @@
     // ---------- Neurológico ----------
     {
       id: "h-neuro", tab: "neuro", title: "Clínica neurológica",
-      sub: "Apneas y convulsiones",
+      sub: "Apneas, convulsiones e hipotermia terapéutica",
       fields: [
         { key: "neuro.apnea", scope: "h", label: "Apneas", type: "yesno", core: true },
-        { key: "neuro.seizures", scope: "h", label: "Convulsiones", type: "yesno", core: true }
+        { key: "neuro.seizures", scope: "h", label: "Convulsiones", type: "yesno", core: true },
+        { key: "neuro.therapeuticHypothermia", scope: "h", label: "Hipotermia terapéutica", type: "yesno", core: true }
       ]
     },
     {
@@ -576,7 +585,8 @@
   // Idempotente; no inventa datos: lo que no tiene equivalente queda «Sin responder».
   function migrateAdmissionV4(p) {
     const a = p.admission || (p.admission = {});
-    if (!Array.isArray(a.obPath)) {
+    const legacy = ["hypertension", "diabetes", "rpo", "multiple", "chorio", "otherMaternal"].some((k) => a[k] !== undefined && a[k] !== "");
+    if (!Array.isArray(a.obPath) || (!a.obPath.length && legacy)) {
       const path = [];
       const answeredNo = ["hypertension", "diabetes", "rpo", "multiple"].some((k) => a[k] === "No");
       if (a.hypertension && a.hypertension !== "No") path.push("SHIE"); else a.hypertension = "";
@@ -609,6 +619,24 @@
     if (a.asphyxia !== undefined) {
       if (a.asphyxia === "Sí" && !(a.diagnoses || []).some((c) => /^P21/.test(c))) (a.diagnoses = a.diagnoses || []).push("P21.0");
       delete a.asphyxia;
+    }
+    // v5 (respuestas del médico, 01/12/2026)
+    const HTN_MAP = { "HTA gestacional": "Hipertensión gestacional", "Preeclampsia": "Preeclampsia con criterios de gravedad",
+      "Eclampsia / HELLP": "Eclampsia" };
+    if (HTN_MAP[a.hypertension]) a.hypertension = HTN_MAP[a.hypertension];
+    if (a.hypertension === "HTA crónica") {
+      a.hypertension = "";
+      a.obPath = a.obPath.filter((x) => x !== "SHIE").concat("HTA crónica");
+      a.obPath.sort((x, y) => OB_PATHOLOGIES.indexOf(x) - OB_PATHOLOGIES.indexOf(y));
+    }
+    if (a.gasSample === "Arterial de cordón" || a.gasSample === "Venosa de cordón") a.gasSample = "Cordón";
+    else if (a.gasSample === "Primer gas del RN") { a.gasSample = "Punción"; a.gasPuncture = a.gasPuncture || "Arterial"; }
+    // La hipotermia terapéutica pasa a Hospitalización → Neurológico.
+    if (a.therapeuticHypothermia !== undefined) {
+      p.hosp = p.hosp || {};
+      p.hosp.neuro = p.hosp.neuro || {};
+      if (a.therapeuticHypothermia && p.hosp.neuro.therapeuticHypothermia === undefined) p.hosp.neuro.therapeuticHypothermia = a.therapeuticHypothermia;
+      delete a.therapeuticHypothermia;
     }
     if (a.dxSnomed === undefined) a.dxSnomed = {};
     if (a.indicationProfile === undefined) a.indicationProfile = "";

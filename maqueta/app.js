@@ -519,7 +519,9 @@
   }
 
   function schemaSectionHtml(sec, p, canEdit, ctx) {
-    const visible = sec.fields.filter((f) => SCHEMA.conditionMet(p, f) && (f.onlyWhen !== "kaiser" || ctx.kaiserApplicable));
+    const visible = sec.fields.filter((f) => SCHEMA.conditionMet(p, f)
+      && (f.onlyWhen !== "kaiser" || ctx.kaiserApplicable)
+      && (f.onlyWhen !== "neocosur" || ENG.calcNeocosur(p, "mort").applicable));
     const inSection = new Set(sec.fields.map((f) => f.key));
     const opensBranch = (f) => f.showIf && f.showIf.notEq === undefined;
     const childrenOf = (key) => visible.filter((f) => opensBranch(f) && f.showIf.key === key);
@@ -607,6 +609,16 @@
       </div>`;
   }
 
+  // Trastornos hipertensivos del embarazo: dato que agrupa SHIE y HTA crónica (base de datos y estadística).
+  function embarazoReadoutHtml(p) {
+    const h = ENG.hypertensiveDisorders(p);
+    if (!h.value) return "";
+    return `
+      <div class="derived-strip" style="margin-top:16px">
+        <div class="derived-item"><span class="derived-label">Trastornos hipertensivos del embarazo</span><span class="derived-val">${esc(h.value)}</span><span class="field-hint">${h.items.length ? esc(h.items.join(" · ")) : "agrupa SHIE y HTA crónica"}</span></div>
+      </div>`;
+  }
+
   function calcBox(title, tone, pill, body) {
     return `<div class="calc-box ${tone}" aria-live="polite"><div class="calc-header"><strong>${title}</strong>${pill}</div>${body}</div>`;
   }
@@ -616,20 +628,27 @@
     const crib = ENG.calcCrib2(p.gaWeeks, p.birthWeight, p.sex, a.tempC, a.gasBe);
     const neo = ENG.calcNeocosur(p);
     const kaiser = ENG.calcKaiserFor(p);
-    const rule = ENG.PRETERM_SCORE_RULE.text;
-    const pending = `<span class="badge-confirm" title="Criterio provisorio: pregunta enviada al médico">umbral a confirmar</span>`;
+    const rule = ENG.SCORE_RULES.crib2.text;
     const out = [];
     if (crib.applicable) {
       out.push(crib.ready
-        ? calcBox(`Score CRIB II (se activa con ${rule}) ${pending}`, crib.score >= 12 ? "is-danger" : crib.score >= 8 ? "is-warn" : "",
+        ? calcBox(`Score CRIB II · mortalidad (se aplica con ${rule})`, crib.score >= 12 ? "is-danger" : crib.score >= 8 ? "is-warn" : "",
           `<span class="status-pill ${crib.score >= 12 ? "status-danger" : "status-hosp"} num">Puntaje: ${crib.score} · ${esc(crib.level)}</span>`,
           `<div class="field-hint">Con sexo, EG (${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} sem), peso (${esc(ENG.fmtWeight(p.birthWeight))}), temperatura de ingreso (${esc(a.tempC)} °C) y EB de gases en sangre (${esc(a.gasBe)} mmol/L). <span class="badge-confirm">Puntaje aproximado de la maqueta</span></div>`)
-        : calcBox(`Score CRIB II (se activa con ${rule}) ${pending}`, "", `<span class="status-pill status-warn">No calculable</span>`,
+        : calcBox(`Score CRIB II · mortalidad (se aplica con ${rule})`, "", `<span class="status-pill status-warn">No calculable</span>`,
           `<div class="field-hint">Falta: ${crib.missing.map(esc).join(", ")}. El puntaje no se estima con datos incompletos.</div>`));
     }
-    if (neo.applicable) {
-      out.push(calcBox(`Score Neocosur (se activa con ${rule}) ${pending}`, "is-pending", `<span class="status-pill status-na">Pendiente</span>`,
-        `<div class="field-hint">Falta la fórmula: esperamos del médico la publicación o planilla con las variables y los coeficientes (mortalidad / riesgo de HIC). No se estima mientras tanto.</div>`));
+    for (const n of [neo.mort, neo.hic]) {
+      if (!n.applicable) continue;
+      const field = n.kind === "mort" ? "neocosurMort" : "neocosurHic";
+      out.push(calcBox(`${esc(n.title)} (se aplica con ${esc(n.rule)})`, "is-neocosur",
+        n.result ? `<span class="status-pill status-hosp num">Score: ${esc(n.result)}</span>` : `<span class="status-pill status-na">Calcular en neocosur.org</span>`,
+        `<div class="neo-inputs">${n.inputs.map((r) => `<div class="neo-input${r.value ? "" : " is-missing"}"><span class="derived-label">${esc(r.label)}</span><span class="derived-val">${esc(r.value || "Sin responder")}</span><span class="field-hint">${esc(r.from)}</span></div>`).join("")}</div>
+         <div class="field-hint" style="margin-top:6px">${n.missing.length ? `Falta: ${n.missing.map(esc).join(", ")}. ` : "Datos completos. "}El modelo no está disponible para calcularlo acá: se copian estos valores en la página oficial (${esc(n.ref)}).</div>
+         <div class="kaiser-official">
+           <button class="btn btn-secondary btn-sm" type="button" data-neocosur-verify="${n.kind}">Calcular en neocosur.org</button>
+           <div class="field"><label for="neo-${n.kind}">Score obtenido (0 a 1)</label><input class="input num" id="neo-${n.kind}" type="text" inputmode="decimal" data-afield="${field}" value="${esc(n.result)}" placeholder="Ej. 0,12" /></div>
+         </div>`));
     }
     if (kaiser.applicable) {
       if (kaiser.ready) {
@@ -713,15 +732,15 @@
       ${SCHEMA.ADMISSION_SECTIONS.filter((sec) => showBlock(sectionKeywords(sec))).map((sec) => schemaSectionHtml(sec, p, canEdit, {
         kaiserApplicable: kaiser.applicable,
         forceOpen: !!vf,
-        after: sec.after === "growth" ? growthTableHtml(p) : sec.after === "parto" ? partoReadoutHtml(p) : sec.after === "calculators" ? calculatorsHtml(p) : ""
+        after: sec.after === "growth" ? growthTableHtml(p) : sec.after === "embarazo" ? embarazoReadoutHtml(p) : sec.after === "parto" ? partoReadoutHtml(p) : sec.after === "calculators" ? calculatorsHtml(p) : ""
       })).join("")}
 
       ${showBlock("diagnosticos cie10 snomed catalogo ingreso") ? `
       <section class="panel">
         <div class="panel-head">
           <div>
-            <h2 class="panel-title">Diagnósticos de ingreso (CIE-10 · SNOMED CT)</h2>
-            <p class="panel-sub">Cada diagnóstico lleva su código estadístico (CIE-10) y su concepto clínico (SNOMED CT)</p>
+            <h2 class="panel-title">Diagnósticos de ingreso (SNOMED CT · CIE-10)</h2>
+            <p class="panel-sub">Cada diagnóstico lleva su concepto clínico SNOMED CT (obligatorio) y, si corresponde, su código CIE-10</p>
           </div>
         </div>
         <div class="panel-body">
@@ -741,21 +760,31 @@
           </div>
           <div class="dx-list">
             ${(a.diagnoses || []).length ? a.diagnoses.map((code, i) => {
-              const d = DATA.CIE10_CATALOG.find((x) => x.code === code) || { code, label: code };
-              const manual = (a.dxSnomed || {})[code] || "";
+              const d = ENG.dxInfo(p, code);
+              const fromCatalog = !d.custom && (DATA.CIE10_CATALOG.find((x) => x.code === code) || {}).snomed;
               return `
-              <div class="dx-row">
+              <div class="dx-row${d.snomed ? "" : " is-missing"}">
                 <span class="dx-rank">${i === 0 ? "Principal" : i + 1}</span>
                 <span class="dx-name">${esc(d.label)}</span>
-                <span class="dx-code"><span class="field-hint">CIE-10</span> <span class="mono">${esc(d.code)}</span></span>
-                <span class="dx-code"><span class="field-hint">SNOMED CT</span> ${d.snomed
-                  ? `<span class="mono" title="${esc(d.snomedTerm)}">${esc(d.snomed)}</span>`
-                  : `<input class="input mono dx-sct-input" type="text" inputmode="numeric" placeholder="Elegir concepto" aria-label="Código SNOMED CT para ${esc(d.code)}" data-dx-snomed="${esc(code)}" value="${esc(manual)}" ${dis} />`}</span>
-                ${canEdit ? `<button class="icon-btn" type="button" data-rem-dx="${esc(code)}" aria-label="Quitar ${esc(code)}">×</button>` : ""}
+                <span class="dx-code"><span class="field-hint">SNOMED CT</span> ${fromCatalog || d.custom
+                  ? `<span class="mono" title="${esc(d.snomedTerm || d.label)}">${esc(d.snomed)}</span>`
+                  : `<input class="input mono dx-sct-input" type="text" inputmode="numeric" placeholder="Obligatorio" aria-label="Código SNOMED CT para ${esc(d.label)}" data-dx-snomed="${esc(code)}" value="${esc(d.snomed)}" ${dis} />`}</span>
+                <span class="dx-code"><span class="field-hint">CIE-10</span> <span class="mono">${esc(d.cie || "—")}</span></span>
+                ${canEdit ? `<button class="icon-btn" type="button" data-rem-dx="${esc(code)}" aria-label="Quitar ${esc(d.label)}">×</button>` : ""}
               </div>`;
             }).join("") : `<span class="field-hint">Sin diagnósticos seleccionados.</span>`}
           </div>
-          <p class="field-hint" style="margin:10px 0 0">SNOMED CT: edición internacional 2026-07-01 (códigos verificados). Opcional por ahora <span class="badge-confirm">a confirmar</span>. Producción: edición en español y mapa oficial CIE-10 ↔ SNOMED CT.</p>
+          ${ENG.dxMissingSnomed(p).length ? `<div class="banner banner-warn" style="margin-top:10px"><div>Falta el código SNOMED CT de ${ENG.dxMissingSnomed(p).length} diagnóstico(s): sin él no se puede validar el ingreso.</div></div>` : ""}
+          ${canEdit && !p.admissionDraft.validated ? `
+          <details class="dx-custom">
+            <summary>¿No está en el catálogo? Agregar un concepto SNOMED CT sin CIE-10</summary>
+            <div class="dx-custom-row">
+              <div class="field"><label for="dx-sct-code">Código SNOMED CT</label><input class="input mono" id="dx-sct-code" type="text" inputmode="numeric" placeholder="Ej. 46775006" /></div>
+              <div class="field"><label for="dx-sct-term">Descripción</label><input class="input" id="dx-sct-term" type="text" placeholder="Ej. Síndrome de dificultad respiratoria neonatal" /></div>
+              <button class="btn btn-secondary" type="button" id="btn-add-sct">Agregar diagnóstico</button>
+            </div>
+          </details>` : ""}
+          <p class="field-hint" style="margin:10px 0 0">SNOMED CT es <strong>obligatorio</strong> y CIE-10 es opcional. Códigos del catálogo verificados en la edición internacional 2026-07-01. Producción: edición en español y mapa oficial CIE-10 ↔ SNOMED CT.</p>
         </div>
       </section>
       ` : ""}
@@ -2411,14 +2440,18 @@
             ? optionPairs(f).map(([, lab]) => lab).join(" | ")
             : f.type === "number" ? [f.min !== undefined ? `mín ${f.min}` : "", f.max !== undefined ? `máx ${f.max}` : ""].filter(Boolean).join(" · ") || "Numérico"
               : f.type === "date" ? "dd/mm/aaaa" : "Texto libre";
-          const cond = f.showIf ? ` · Solo si «${(SCHEMA.FIELD_BY_KEY[f.showIf.key] || {}).label || f.showIf.key}» ${f.showIf.notEq ? "≠ " + f.showIf.notEq : "= " + (f.showIf.eq || f.showIf.in.join(" / "))}` : "";
+          const condOf = (c) => c.anyOf ? c.anyOf.map(condOf).join(" o ")
+            : `«${(SCHEMA.FIELD_BY_KEY[c.key] || {}).label || c.key}» ${c.notEq ? "≠ " + c.notEq : c.has ? "incluye " + c.has : "= " + (c.eq || (c.in || []).join(" / "))}`;
+          const cond = f.showIf ? ` · Solo si ${condOf(f.showIf)}` : "";
           rows.push({ key: f.key, label: f.label, module: `${module} · ${sec.title}`, type: f.type, domain: domain + cond, status: f.core ? "Núcleo" : "A confirmar" });
         }
       }
     }
     const derived = [
       ["fenton_clasificacion", "Fenton 2025: PEG / AEG / GEG, Z-score y percentil", "Derivada de EG, sexo y peso al nacer"],
-      ["crib2_puntaje", "Score CRIB II", "Derivada si EG ≤ 32 sem o peso ≤ 1.500 g; requiere temperatura y exceso de base"],
+      ["crib2_puntaje", "Score CRIB II", "Derivada si EG de 22 a 32 sem; requiere temperatura y exceso de base (gases)"],
+      ["neocosur_mortalidad / neocosur_hic", "Scores Neocosur (muerte · HIC grave)", "Se calculan en neocosur.org con los datos de la ficha (500–1.500 g · 500–1.249 g) y se registra el resultado"],
+      ["trastorno_hipertensivo_embarazo", "Trastornos hipertensivos del embarazo", "Sí si se marcó SHIE (con su tipo) o HTA crónica en patologías obstétricas"],
       ["kaiser_riesgo_posterior", "Kaiser 2024: riesgo de sepsis precoz", "Derivada si EG ≥ 35 sem; usa la incidencia local institucional"],
       ["dias_o2 / cpap / vni / vmc / vafo", "Días por modalidad respiratoria", "Derivada de la línea de tiempo respiratoria"],
       ["dbp_jensen / dbp_bancalari", "Clasificación de displasia broncopulmonar", "Derivada si EG < 32 sem y cronología completa"],
@@ -2433,7 +2466,7 @@
   // Variables núcleo visibles (rama abierta) que siguen sin responder en el ingreso.
   function coreMissingFields(p) {
     return SCHEMA.ADMISSION_SECTIONS.flatMap((sec) => sec.fields)
-      .filter((f) => f.core && SCHEMA.conditionMet(p, f) && f.onlyWhen !== "kaiser" && SCHEMA.readField(p, f) === "");
+      .filter((f) => f.core && SCHEMA.conditionMet(p, f) && !f.onlyWhen && SCHEMA.readField(p, f) === "");
   }
 
   // ===================== VIEW 8: EXPORTACIÓN =====================
@@ -3293,6 +3326,10 @@
           toast("El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar.");
           return;
         }
+        if (ENG.dxMissingSnomed(p).length) {
+          toast(`Falta el código SNOMED CT de: ${ENG.dxMissingSnomed(p).join(", ")}. Es obligatorio para validar.`);
+          return;
+        }
         p.admissionDraft.validated = true;
         p.admissionDraft.validatedBy = r.name;
         p.admissionDraft.validatedAt = nowStamp();
@@ -3520,12 +3557,13 @@
     const bExpMaster = document.getElementById("btn-exp-master");
     if (bExpMaster) {
       bExpMaster.onclick = () => runExportWithSpinner("master", () => {
-        const header = "id,hc,nombre,sexo,eg_sem,eg_dias,peso_g,fenton,dias_o2,dbp_jensen,dias_cateter,estado\n";
+        const header = "id,hc,nombre,sexo,eg_sem,eg_dias,peso_g,fenton,trastorno_hipertensivo_embarazo,dias_o2,dbp_jensen,dias_cateter,estado\n";
         const body = state.patients.map((p) => {
           const fen = ENG.calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
           const resp = ENG.deriveRespiratory(p);
           const cath = ENG.deriveCatheters(p);
-          return [p.id, p.hc, `"${p.fullName}"`, p.sex, p.gaWeeks, p.gaDays, p.birthWeight, `"${fen.classification}"`, resp.totals.o2, `"${resp.jensen}"`, cath.totalDays, p.status].join(",");
+          const htn = ENG.hypertensiveDisorders(p);
+          return [p.id, p.hc, `"${p.fullName}"`, p.sex, p.gaWeeks, p.gaDays, p.birthWeight, `"${fen.classification}"`, `"${htn.value}${htn.items.length ? " (" + htn.items.join("; ") + ")" : ""}"`, resp.totals.o2, `"${resp.jensen}"`, cath.totalDays, p.status].join(",");
         }).join("\n");
         downloadFile(`neosalud_base_maestra_${ENG.REF_DATE}.csv`, header + body, "text/csv;charset=utf-8");
         logAudit("Exportación Base Maestra", "CSV institucional", `${state.patients.length} registros`);
@@ -3709,6 +3747,38 @@
          <a class="btn btn-primary" href="https://neonatalsepsiscalculator.kaiserpermanente.org/" target="_blank" rel="noopener noreferrer">Abrir calculadora oficial</a>`);
       return;
     }
+    const neoBtn = t.closest("[data-neocosur-verify]");
+    if (neoBtn) {
+      const p = activePatient();
+      const n = ENG.calcNeocosur(p, neoBtn.getAttribute("data-neocosur-verify"));
+      const txt = n.inputs.map((r) => `${r.label}: ${r.value || "Sin responder"}`).join("\n");
+      openModal(`${n.title}`,
+        `<p style="margin-top:0">Cargá estos valores en la página oficial de Neocosur, tocá «Realizar cálculo» y registrá el score obtenido en la ficha.</p>
+         <pre class="doc-text" id="kaiser-summary">${esc(txt)}</pre>
+         ${n.missing.length ? `<p class="field-hint">Falta: ${esc(n.missing.join(", "))}.</p>` : ""}
+         <p class="field-hint">${esc(n.ref)}</p>`,
+        `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
+         <button class="btn btn-secondary" type="button" id="btn-copy-kaiser">Copiar valores</button>
+         <a class="btn btn-primary" href="${esc(n.url)}" target="_blank" rel="noopener noreferrer">Abrir neocosur.org</a>`);
+      return;
+    }
+
+    if (t.closest("#btn-add-sct")) {
+      const p = activePatient();
+      const code = (document.getElementById("dx-sct-code")?.value || "").trim();
+      const term = (document.getElementById("dx-sct-term")?.value || "").trim();
+      if (!/^\d{6,18}$/.test(code)) { toast("El código SNOMED CT es numérico (6 a 18 dígitos)."); return; }
+      if (!term) { toast("Escribí la descripción del diagnóstico."); return; }
+      const key = `SCT:${code}`;
+      p.admission.dxCustom = p.admission.dxCustom || {};
+      p.admission.dxCustom[key] = { term };
+      if (!p.admission.diagnoses.includes(key)) p.admission.diagnoses.push(key);
+      saveState();
+      logAudit("Diagnóstico SNOMED CT sin CIE-10", `${p.id} (${p.fullName})`, `${code} · ${term}`);
+      render();
+      return;
+    }
+
     if (t.closest("#btn-copy-kaiser")) {
       const txt = document.getElementById("kaiser-summary")?.textContent || "";
       if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast("Valores copiados."), () => toast("No se pudo copiar: seleccioná el texto."));

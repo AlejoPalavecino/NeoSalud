@@ -1,6 +1,6 @@
 # Plan de diseño v3: observaciones del médico sobre el Ingreso
 
-- **Fecha:** 2026-11-28 · **Estado:** implementado en la maqueta, con pendientes marcados (ver §13)
+- **Fecha:** 2026-11-28 · **Estado:** implementado en la maqueta, con las respuestas del médico del 01/12/2026 (ver §13)
 - **Origen:** devolución del médico del servicio sobre la ficha de Ingreso de la maqueta.
 - **Archivos afectados:** `maqueta/schema.js` (campos y anidamientos), `maqueta/engine.js` (calculadoras y texto de ingreso), `maqueta/app.js` (pantallas), `maqueta/data.js` (catálogos y pacientes demo), `maqueta/styles.css` (alineación), `docs/guia-uso-maqueta.md`.
 
@@ -273,22 +273,22 @@ Cada respuesta cambia una constante o una opción del esquema, más el texto «A
 | Texto de ingreso sin cobertura ni procedencia, antecedentes maternos completos, examen físico por sistema | Borrador de ingreso |
 | Perfil de indicaciones (5 plantillas de ejemplo) + administración de plantillas | Ingreso → Borrador; Configuración |
 
-### 13.2 Pendiente de las respuestas del médico (marcado en pantalla)
+### 13.2 Respuestas del médico (01/12/2026) e implementación
 
-| Pendiente | Cómo quedó mientras tanto | Dónde se completa |
-| --- | --- | --- |
-| Fórmula del score Neocosur | Recuadro «Pendiente», sin puntaje | `calcNeocosur` en `engine.js` |
-| Umbral de CRIB II y Neocosur | «< 32 semanas o < 1.500 g», con la etiqueta «umbral a confirmar» | `PRETERM_SCORE_RULE` en `engine.js` |
-| Origen del gas | Campo «Muestra», «A confirmar» | `gasSample` en `schema.js` |
-| Hipotermia terapéutica | Pregunta propia en Recepción, «A confirmar» | `schema.js` |
-| Surfactante en sala de partos | Dentro de «Reanimación: Sí», «A confirmar» | `schema.js` |
-| Detalle de SHIE | Abre el tipo de HTA, «A confirmar» | `hypertension` en `schema.js` |
-| Lista de financiadores | Lista de ejemplo | Configuración → Catálogos |
-| PEG/AEG/GEG en el texto | Se informan las dos referencias | `generateAdmissionDraft` |
-| SNOMED CT obligatorio | Opcional | `schema.js` / validación |
-| Plantillas de indicaciones | 5 ejemplos rotulados | Configuración → Plantillas |
+1. **Neocosur:** se usan los dos predictores oficiales, **muerte** (neocosur.org/predictor-muerte) y **HIC grave** (neocosur.org/predictor-hic). El modelo no está disponible, así que el sistema reúne los datos que pide cada página, tomados de la ficha y con su origen, abre la página oficial y permite registrar el score obtenido (0 a 1). Se suma la pregunta «Malformación congénita con riesgo vital», que pide el predictor de muerte.
+2. **Cuándo aplica cada score:** CRIB II, EG de 22 a 32 semanas, sin límite de peso. Neocosur muerte, peso de 500 a 1.500 g. Neocosur HIC, peso de 500 a 1.249 g. Cada recuadro muestra su propio criterio.
+3. **Gases:** muestra de cordón o por punción; si es punción, arterial o venosa.
+4. **Hipotermia terapéutica:** sale de Recepción y pasa a Hospitalización → Neurológico (también en la epicrisis).
+5. **Surfactante en sala de partos:** dentro de «Reanimación: Sí», confirmado.
+6. **SHIE:** hipertensión gestacional, preeclampsia sin criterios de gravedad, preeclampsia con criterios de gravedad, eclampsia, síndrome HELLP y HTA crónica con preeclampsia sobreagregada. La **HTA crónica** es una casilla aparte. Ambas se agrupan en el dato derivado **«Trastornos hipertensivos del embarazo»**, que aparece en la ficha, en el texto de ingreso, en el diccionario y en la exportación.
+7. **Financiadores:** el médico manda la lista. Sigue la lista de ejemplo.
+8. **PEG/AEG/GEG:** se informa según ambos criterios (Fenton e Intergrowth), confirmado.
+9. **SNOMED CT obligatorio, CIE-10 opcional:** no se puede validar el ingreso si un diagnóstico no tiene SNOMED CT. Se pueden cargar diagnósticos solo con SNOMED CT, sin código CIE-10.
+10. **Plantillas de indicaciones:** el médico las manda. Siguen las de ejemplo.
+
+**Quedan pendientes:** la lista de financiadores (7) y las plantillas de indicaciones (10).
 
 ### 13.3 Sigue siendo aproximado en la maqueta
 
 - Tablas de Fenton e Intergrowth (media y DE por semana): en producción, coeficientes oficiales.
-- CRIB II (puntaje aditivo): en producción, la tabla publicada (Parry 2003).
+- CRIB II (puntaje aditivo): en producción, la tabla publicada (Parry 2003), que además define qué combinaciones de EG, peso y sexo son válidas.

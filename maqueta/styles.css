@@ -2555,7 +2555,7 @@ body.is-login .main-canvas { padding-top: 0; }
 .dx-list { display: grid; gap: 8px; margin-top: 14px; }
 .dx-row {
   display: grid;
-  grid-template-columns: 86px minmax(0, 1fr) 120px 210px 36px;
+  grid-template-columns: 86px minmax(0, 1fr) 220px 120px 36px;
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
@@ -2565,7 +2565,7 @@ body.is-login .main-canvas { padding-top: 0; }
 }
 .dx-rank { font-size: 13px; font-weight: 600; color: var(--teal-dark); }
 .dx-name { font-weight: 500; }
-.dx-code { display: flex; align-items: center; gap: 6px; }
+.dx-code { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .dx-sct-input { min-height: 34px; padding: 4px 8px; font-size: 14px; }
 @media (max-width: 760px) {
   .dx-row { grid-template-columns: 1fr auto; }
@@ -2582,3 +2582,14 @@ body.is-login .main-canvas { padding-top: 0; }
 .tpl-active { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 /* Preguntas que abren un grupo (reanimación, gases) empiezan siempre una fila nueva */
 .form-grid > .field.row-start { grid-column-start: 1; }
+
+/* v5 · Neocosur, diagnósticos SNOMED CT */
+.calc-box.is-neocosur { background: var(--surface-subtle); }
+.neo-inputs { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 4px; }
+.neo-input { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--border); }
+.neo-input.is-missing { border-style: dashed; border-color: var(--warn-border); }
+.dx-row.is-missing { border-color: var(--warn-border); background: var(--warn-bg); }
+.dx-custom { margin-top: 12px; }
+.dx-custom summary { cursor: pointer; font-size: 14px; color: var(--teal-dark); font-weight: 600; }
+.dx-custom-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 10px; }
+@media (max-width: 760px) { .dx-custom-row { grid-template-columns: 1fr; } }

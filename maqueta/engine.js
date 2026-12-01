@@ -146,13 +146,24 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Scores del prematuro (CRIB II y Neocosur): un solo criterio de aplicación.
-  // Provisorio hasta la respuesta del médico (docs/09 §12, pregunta 2): «< 32 semanas o < 1.500 g».
-  const PRETERM_SCORE_RULE = { gaWeeksLt: 32, weightLt: 1500, text: "< 32 semanas o < 1.500 g" };
-  function pretermScoresApply(gaWeeks, weightG) {
+  // Scores del prematuro: cada uno con su propio criterio de aplicación (respuesta del médico,
+  // 01/12/2026, docs/09 §12 pregunta 2).
+  //   CRIB II            · EG 22 a 32 semanas (la tabla no cubre ≥ 33 sem, aunque pese < 1.500 g).
+  //   Neocosur mortalidad · peso al nacer 500 a 1.500 g (la EG entra en el cálculo).
+  //   Neocosur HIC grave  · peso al nacer 500 a 1.249 g (cohorte del estudio original).
+  const SCORE_RULES = {
+    crib2: { text: "EG de 22 a 32 semanas" },
+    neoMort: { text: "peso al nacer de 500 a 1.500 g", min: 500, max: 1500 },
+    neoHic: { text: "peso al nacer de 500 a 1.249 g", min: 500, max: 1249 }
+  };
+  function crib2Applies(gaWeeks) {
     const ga = num(gaWeeks);
+    return ga !== null && ga >= 22 && ga <= 32;
+  }
+  // Compatibilidad: «algún score del prematuro aplica».
+  function pretermScoresApply(gaWeeks, weightG) {
     const wt = num(weightG);
-    return (ga !== null && ga < PRETERM_SCORE_RULE.gaWeeksLt) || (wt !== null && wt < PRETERM_SCORE_RULE.weightLt);
+    return crib2Applies(gaWeeks) || (wt !== null && wt >= 500 && wt <= 1500);
   }
 
   // CRIB II. ⚠️ MAQUETA: puntaje aditivo aproximado; en producción se usa la tabla publicada
@@ -160,7 +171,7 @@
   function calcCrib2(gaWeeks, weightG, sex, tempC, baseExcess) {
     const ga = num(gaWeeks);
     const wt = num(weightG);
-    if (!pretermScoresApply(gaWeeks, weightG)) return { applicable: false };
+    if (!crib2Applies(gaWeeks)) return { applicable: false };
     const t = num(tempC);
     const be = num(baseExcess);
     const missing = [];
@@ -198,11 +209,78 @@
     return { applicable: true, ready: true, score, level };
   }
 
-  // Score Neocosur: PENDIENTE. No se inventan coeficientes; se espera la publicación o la planilla
-  // del médico (docs/09 §12, pregunta 1). Mientras tanto solo se informa si aplica.
-  function calcNeocosur(p) {
-    if (!pretermScoresApply(p.gaWeeks, p.birthWeight)) return { applicable: false };
-    return { applicable: true, ready: false, pending: true };
+  // Scores Neocosur (mortalidad y HIC grave). El modelo de cálculo no está publicado para
+  // reproducirlo: el sistema reúne los datos que pide cada predictor, tomados de la ficha, y abre la
+  // página oficial para calcularlo. Opciones relevadas de neocosur.org el 01/12/2026.
+  const NEOCOSUR = {
+    mort: { title: "Neocosur · riesgo de muerte", url: "https://neocosur.org/predictor-muerte", rule: SCORE_RULES.neoMort,
+      ref: "Marshall G, et al. J Perinatol 2005" },
+    hic: { title: "Neocosur · riesgo de HIC grave (III–IV)", url: "https://neocosur.org/predictor-hic", rule: SCORE_RULES.neoHic,
+      ref: "Luque MJ, et al. J Perinatol 2014;34(1):43-8" }
+  };
+
+  function hospRef(p) { return p.hosp || {}; }
+
+  // Variables comunes y propias de cada predictor. Cada una dice de dónde sale.
+  function neocosurInputs(p, kind) {
+    const a = p.admission || {};
+    const h = hospRef(p);
+    const sex = p.sex === "M" ? "Hombre" : p.sex === "F" ? "Mujer" : "";
+    const ster = a.antenatalSteroids;
+    const val = (v) => (v === "" || v === undefined || v === null ? "" : String(v));
+    const rows = [];
+    const add = (label, value, from) => rows.push({ label, value: val(value), from });
+    add("Peso al nacer (g)", p.birthWeight, "Antropometría");
+    add("Edad gestacional (semanas)", p.gaWeeks, "Antropometría");
+    add("Apgar 1 minuto", a.apgar1, "Recepción");
+    if (kind === "mort") {
+      add("Malformaciones congénitas con riesgo vital", a.lifeThreateningMalformation === "Sí" ? "Si" : a.lifeThreateningMalformation === "No" ? "No" : "", "Recepción");
+      const map = { "Completo (2 dosis betametasona)": "Completo", "Completo + refuerzo": "Más de uno", "Incompleto (1 dosis)": "Incompleto", "No": "Ninguno", "No aplica": "Ninguno" };
+      add("Uso de corticoides prenatal", map[ster] || "", "Embarazo");
+      add("Sexo del recién nacido", sex, "Antropometría");
+    } else {
+      add("Género", sex, "Antropometría");
+      const st2 = !ster ? "" : (ster === "No" || ster === "No aplica") ? "No" : "Al menos 1 dosis";
+      add("Esteroides prenatales", st2, "Embarazo");
+      const dt = a.deliveryType || "";
+      add("Cesárea", dt ? (/Cesárea/.test(dt) ? "Si" : "No") : "", "Parto");
+      // SDR: respuesta de Hospitalización o, si todavía no se respondió, el diagnóstico P22.0 del ingreso.
+      const sdr = h.sdr === "Sí" ? "Si" : h.sdr === "No" ? "No" : (a.diagnoses || []).includes("P22.0") ? "Si" : "";
+      add("Síndrome de dificultad respiratoria", sdr, h.sdr ? "Hospitalización · Respiratorio" : "Diagnósticos de ingreso");
+      // Ventilación mecánica: cronología respiratoria (VMC / VAFO) o TET en la recepción.
+      const vm = (h.respEvents || []).some((e) => e.modality === "VMC" || e.modality === "VAFO") || a.intubation === "Sí";
+      const vmKnown = (h.respEvents || []).length || a.resuscitation;
+      add("Ventilación mecánica", vm ? "Si" : vmKnown ? "No" : "", "Cronología respiratoria / recepción");
+    }
+    return rows;
+  }
+
+  function calcNeocosur(p, kind) {
+    if (!kind) {
+      // Compatibilidad: ¿aplica alguno de los dos?
+      const m = calcNeocosur(p, "mort");
+      const h = calcNeocosur(p, "hic");
+      return { applicable: m.applicable || h.applicable, mort: m, hic: h };
+    }
+    const cfg = NEOCOSUR[kind];
+    const wt = num(p.birthWeight);
+    if (wt === null || wt < cfg.rule.min || wt > cfg.rule.max) return { applicable: false };
+    const inputs = neocosurInputs(p, kind);
+    const missing = inputs.filter((r) => r.value === "").map((r) => r.label);
+    return { applicable: true, kind, title: cfg.title, url: cfg.url, ref: cfg.ref, rule: cfg.rule.text, inputs, missing,
+      result: (p.admission || {})[kind === "mort" ? "neocosurMort" : "neocosurHic"] || "" };
+  }
+
+  // Trastornos hipertensivos del embarazo: agrupa SHIE (con su tipo) y HTA crónica en un solo dato
+  // para estadística y exportación (pedido del médico, 01/12/2026).
+  function hypertensiveDisorders(p) {
+    const a = p.admission || {};
+    const path = Array.isArray(a.obPath) ? a.obPath : [];
+    if (!path.length) return { value: "", items: [] };
+    const items = [];
+    if (path.includes("SHIE")) items.push(a.hypertension ? `SHIE: ${a.hypertension}` : "SHIE (tipo sin responder)");
+    if (path.includes("HTA crónica")) items.push("HTA crónica");
+    return { value: items.length ? "Sí" : "No", items };
   }
 
   // ---------------------------------------------------------------------------
@@ -709,17 +787,32 @@
     return global.NEOSALUD_DATA.CIE10_CATALOG.find((x) => x.code === code) || null;
   }
 
-  function lookupDx(code) {
-    const found = dxEntry(code);
-    return found ? `${found.code} - ${found.label}` : code;
+  // Un diagnóstico puede venir del catálogo (CIE-10 + SNOMED CT) o cargarse solo con SNOMED CT
+  // («SCT:<código>», CIE-10 opcional). SNOMED CT es obligatorio; CIE-10, opcional (médico, 01/12/2026).
+  function dxInfo(p, code) {
+    const a = (p && p.admission) || {};
+    if (String(code).startsWith("SCT:")) {
+      const c = (a.dxCustom || {})[code] || {};
+      return { code, cie: "", label: c.term || "Concepto SNOMED CT", snomed: code.slice(4), custom: true };
+    }
+    const d = dxEntry(code);
+    if (!d) return { code, cie: code, label: code, snomed: (a.dxSnomed || {})[code] || "" };
+    return { code, cie: d.code, label: d.label, snomed: d.snomed || (a.dxSnomed || {})[code] || "", snomedTerm: d.snomedTerm || "" };
   }
 
-  // «CIE-10 P22.0 · SNOMED CT 46775006 · Síndrome de dificultad respiratoria…»
-  function dxLine(code, snomedOverride) {
-    const d = dxEntry(code);
-    if (!d) return code;
-    const sct = snomedOverride || d.snomed;
-    return `${d.label} · CIE-10 ${d.code} · SNOMED CT ${sct ? sct : "sin equivalente asignado"}`;
+  function dxMissingSnomed(p) {
+    return ((p.admission || {}).diagnoses || []).filter((c) => !dxInfo(p, c).snomed);
+  }
+
+  function lookupDx(code, p) {
+    const d = dxInfo(p, code);
+    return d.cie ? `${d.cie} - ${d.label}` : `${d.label} (SNOMED CT ${d.snomed})`;
+  }
+
+  // «Síndrome de dificultad respiratoria… · SNOMED CT 46775006 · CIE-10 P22.0»
+  function dxLine(p, code) {
+    const d = dxInfo(p, code);
+    return `${d.label} · SNOMED CT ${d.snomed || "sin asignar"} · CIE-10 ${d.cie || "no consignado"}`;
   }
 
   // Patologías obstétricas marcadas, con el detalle de cada bloque abierto.
@@ -776,6 +869,7 @@
     const size = calcBirthSize(p);
     const crib = calcCrib2(p.gaWeeks, p.birthWeight, p.sex, a.tempC, a.gasBe);
     const neo = calcNeocosur(p);
+    const htn = hypertensiveDisorders(p);
     const kaiser = calcKaiserFor(p);
     const ga = num(p.gaWeeks);
 
@@ -800,9 +894,9 @@
       }
     }
     if (a.bloodGas === "Sí") {
-      transitionText += ` Gases${a.gasSample ? ` (${fieldText(p, "gasSample")})` : ""}: pH ${valOrMissing(a.gasPh)}, HCO3 ${valOrMissing(a.gasHco3)}, EB ${valOrMissing(a.gasBe)}.`;
+      const sample = a.gasSample === "Punción" ? `punción ${String(a.gasPuncture || "sin responder").toLowerCase()}` : a.gasSample === "Cordón" ? "cordón" : "";
+      transitionText += ` Gases${sample ? ` (${sample})` : ""}: pH ${valOrMissing(a.gasPh)}, HCO3 ${valOrMissing(a.gasHco3)}, EB ${valOrMissing(a.gasBe)}.`;
     }
-    if (a.therapeuticHypothermia === "Sí") transitionText += " Con indicación de hipotermia terapéutica.";
 
     const f = size.refs.fenton;
     const ig = size.refs.intergrowth;
@@ -816,6 +910,7 @@
       `Edad materna: ${valOrMissing(a.maternalAge, "años")} · Fórmula obstétrica: ${parity}.`,
       `Controles prenatales: ${fieldText(p, "prenatalCare")} · Corticoides antenatales: ${fieldText(p, "antenatalSteroids")} · Sulfato de magnesio: ${fieldText(p, "mgso4")}.`,
       `Patologías obstétricas: ${obstetricText(p)}`,
+      htn.value ? `Trastornos hipertensivos del embarazo: ${htn.value}${htn.items.length ? ` (${htn.items.join("; ")})` : ""}.` : "",
       `Serologías y tamizajes: ${serologyText(p)}.`,
       `Medicación materna: ${fieldText(p, "maternalMeds")}.`
     ];
@@ -826,7 +921,7 @@
     ];
 
     const dxLines = (a.diagnoses || []).length
-      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxLine(c, (a.dxSnomed || {})[c])}`).join("\n")
+      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxLine(p, c)}`).join("\n")
       : "1. Sin diagnósticos consignados.";
 
     // Indicaciones: plantilla elegida («perfil de indicaciones») + sugerencias automáticas.
@@ -854,7 +949,12 @@
 
     const scores = [];
     if (crib.applicable) scores.push(crib.ready ? `Score CRIB II: ${crib.score} puntos (${crib.level}).` : `Score CRIB II: no calculable, falta ${crib.missing.join(", ")}.`);
-    if (neo.applicable) scores.push("Score Neocosur: pendiente de validación de la fórmula.");
+    for (const n of [neo.mort, neo.hic]) {
+      if (!n.applicable) continue;
+      scores.push(n.result
+        ? `${n.title}: ${n.result} (calculado en neocosur.org).`
+        : `${n.title}: pendiente de cálculo en neocosur.org${n.missing.length ? `; falta ${n.missing.join(", ").toLowerCase()}` : ""}.`);
+    }
     if (kaiser.applicable) {
       scores.push(kaiser.ready
         ? `Calculadora Kaiser (${kaiser.version}): riesgo al nacer ${dec(kaiser.riskBirth)}/1000${kaiser.posterior !== null ? ` · posterior al examen (${kaiser.examStatus.toLowerCase()}) ${dec(kaiser.posterior)}/1000` : ""}.`
@@ -888,7 +988,7 @@
       "Neurológico: _____",
       "Genitales: _____",
       "",
-      "5. DIAGNÓSTICOS DE INGRESO (CIE-10 · SNOMED CT)",
+      "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)",
       dxLines,
       "",
       `6. INDICACIONES DE INGRESO${tpl ? ` · Perfil: ${tpl.name}` : ""}`,
@@ -941,7 +1041,7 @@
 
     const perinatal = S ? twoColumnTable(schemaPairs(p, S.ADMISSION_SECTIONS.filter((sec) => ["embarazo", "serologias", "parto"].includes(sec.id)))) : "";
     const admDx = p.admission.diagnoses || [];
-    const dxOut = (d.diagnoses && d.diagnoses.length ? d.diagnoses : admDx).map((code, i) => `${i + 1}. ${lookupDx(code)}`).join("\n");
+    const dxOut = (d.diagnoses && d.diagnoses.length ? d.diagnoses : admDx).map((code, i) => `${i + 1}. ${lookupDx(code, p)}`).join("\n");
 
     const outcome = deceased
       ? [
@@ -969,8 +1069,8 @@
       perinatal || " Sin antecedentes registrados.",
       "",
       "3. MOTIVO Y DIAGNÓSTICOS DE INGRESO",
-      admDx.length ? `Motivo de ingreso: ${lookupDx(admDx[0])}.` : "Motivo de ingreso: Sin responder.",
-      admDx.length > 1 ? `Otros diagnósticos de ingreso: ${admDx.slice(1).map(lookupDx).join("; ")}.` : "",
+      admDx.length ? `Motivo de ingreso: ${lookupDx(admDx[0], p)}.` : "Motivo de ingreso: Sin responder.",
+      admDx.length > 1 ? `Otros diagnósticos de ingreso: ${admDx.slice(1).map((c) => lookupDx(c, p)).join("; ")}.` : "",
       "",
       "4. EVOLUCIÓN RESPIRATORIA",
       `Cobertura de cronología: ${r.complete ? "Completa hasta el corte" : "Incompleta"}.`,
@@ -991,7 +1091,7 @@
       `Peso mínimo: ${valOrMissing(h.minWeight, "g")}${h.minWeightDay !== "" && h.minWeightDay !== undefined ? ` (DDV ${h.minWeightDay})` : ""}. NEC: ${fieldText(p, "nec")}${h.nec === "Sí" ? ` (Bell ${fieldText(p, "necStage")}; cirugía: ${fieldText(p, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(p, "sip")}.`,
       "",
       "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Ecografía cerebral: ${fieldText(p, "neuro.cranialUs")} | RMN: ${fieldText(p, "neuro.mri")}.`,
+      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(p, "neuro.therapeuticHypothermia")} | Ecografía cerebral: ${fieldText(p, "neuro.cranialUs")} | RMN: ${fieldText(p, "neuro.mri")}.`,
       `Hidrocefalia: ${fieldText(p, "neuro.hydrocephalus")}${h.neuro.hydrocephalus === "Sí" ? ` (${fieldText(p, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
       "",
       "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
@@ -1180,10 +1280,13 @@
     calcGrowth,
     calcBirthSize,
     GROWTH_REF,
-    PRETERM_SCORE_RULE,
+    SCORE_RULES,
     pretermScoresApply,
+    crib2Applies,
     calcCrib2,
     calcNeocosur,
+    NEOCOSUR,
+    hypertensiveDisorders,
     KAISER_MODELS,
     calcKaiser,
     calcKaiser2024,
@@ -1205,6 +1308,8 @@
     computeStatistics,
     filterCohort,
     statisticsFor,
-    lookupDx
+    lookupDx,
+    dxInfo,
+    dxMissingSnomed
   };
 })(window);

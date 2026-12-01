@@ -367,14 +367,21 @@
     if (a.origin === "Intramuros") set("originSector", SECTORS_IN[i % SECTORS_IN.length]);
     if (a.bloodGas === undefined || a.bloodGas === "") a.bloodGas = "No";
     if (a.resuscitation === "Sí") set("drCpap", Number(p.gaWeeks) < 32 ? "Sí" : "No");
-    if (a.bloodGas === "Sí" && a.gasBe !== "" && a.gasPh === undefined) {
+    if (a.bloodGas === "Sí" && a.gasBe !== "" && a.gasBe !== undefined && (a.gasPh === undefined || a.gasPh === "")) {
       // pH y bicarbonato coherentes con el exceso de base de la demo.
       const be = Number(a.gasBe);
       a.gasPh = Number((7.36 + be * 0.012).toFixed(2));
       a.gasHco3 = Number((24 + be * 0.9).toFixed(1));
-      a.gasSample = "Primer gas del RN";
+      a.gasSample = "Punción";
+      a.gasPuncture = "Arterial";
     }
     if ((a.obPath || []).includes("Embarazo múltiple") && (a.chorionicity === "Bicorial biamniótico")) set("weightDiscordance", "No");
+    // v5: malformación con riesgo vital (predictor Neocosur, 500–1.500 g) e hipotermia terapéutica (Neurológico).
+    const bw = Number(p.birthWeight);
+    if (bw >= 500 && bw <= 1500) set("lifeThreateningMalformation", "No");
+    p.hosp = p.hosp || {};
+    p.hosp.neuro = p.hosp.neuro || {};
+    if (p.hosp.neuro.therapeuticHypothermia === undefined) p.hosp.neuro.therapeuticHypothermia = "No";
   }
 
   global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo };
