@@ -44,11 +44,11 @@ Contraste con la maqueta: cada función portada da el mismo resultado que la maq
 - **Blocker:** Conseguir la tabla publicada (en investigación).
 
 ### TASK-004 — Resúmenes de las cronologías
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Respiratorio (días por modalidad, FiO₂, O₂ a 28 d y 36 s, DBP Jensen y Bancalari), nutrición (NPT, inicio enteral, 100 cc/kg, fortificación), catéteres (días por tipo), peor ROP, según la cobertura declarada de cada cronología; resultados iguales a la maqueta para la cohorte ficticia.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `src/clinical-engine/hospitalization.ts`: respiratorio (días por modalidad, FiO₂ máx. del día 0, O₂ a 28 d y 36 s, Jensen, Bancalari), nutrición, catéteres y peor ROP. La fecha de corte entra como parámetro (la maqueta la tenía fija). **Contraste con la maqueta**: los 30 pacientes ficticios dan resultados idénticos (`tests/contrast/hospitalization.test.ts`). Diferencias deliberadas, con tests: cánula sin flujo registrado a las 36 sem → «No evaluable» (la maqueta asumía 0 L/min = grado 1) y FiO₂ sin registrar → Bancalari «No evaluable» (la maqueta asumía 21 %). Preguntas para el médico anotadas en el resumen de la etapa (definiciones de DBP).
 - **Blocker:** none
 
 ### TASK-005 — Esquema declarativo tipado
