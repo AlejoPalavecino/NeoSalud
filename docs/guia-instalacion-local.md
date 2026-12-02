@@ -57,7 +57,7 @@ Si no se puede escanear, cargar a mano la clave `NEOS ALUD DEMO LOCA LNOU SARE N
 
 > Este código existe **solo en la instalación local con datos ficticios**. En producción cada persona configura el suyo y no hay usuarios de prueba.
 
-### Qué se puede probar hoy (etapas 0 a 4)
+### Qué se puede probar hoy (etapas 0 a 5)
 
 La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nombres y datos), así que se puede comparar pantalla por pantalla con la maqueta.
 
@@ -68,7 +68,7 @@ La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nomb
 - **Ficha de ingreso** (paso 1): las 6 secciones, ramas que se abren y se descartan, calculadoras (Kaiser, Neocosur; Fenton, INTERGROWTH ≥ 33 semanas y CRIB II esperan datos oficiales), diagnósticos con SNOMED CT, borrador con aviso de desfasaje, **firma con contraseña y código del teléfono**, enmienda y PDF. Se guarda solo.
 - **Configuración**: datos de la institución, incidencia del Kaiser, capacidad de sectores, financiadores y plantillas de indicaciones (usuario `jefatura`).
 - **Hospitalización y epicrisis** y **Internación** (paso 2): lista de internados y egresados con preguntas sin responder, resumen con una tarjeta por sistema, pestañas con su avance («no aplica», «al alta»), las 7 cronologías (agregar, editar y eliminar registros; totales, días de soporte y DBP calculados; cobertura incompleta / completa al corte; avisos con «Ir al registro») y las tablas de evaluación nutricional y exámenes quincenales. Probar con la prematura extrema de la cohorte (24+2 semanas, 640 g).
-- Egreso y epicrisis (paso 3) llegan en la etapa 5.
+- **Egreso** (paso 3): condición al egreso o fallecimiento, pesquisas, vacunas e indicaciones con guardado automático; la epicrisis se genera sola desde la internación, se edita a mano y avisa si quedó desfasada; antes de firmar muestra lo que falta y las variables sin responder con enlace al campo. Al firmarla con contraseña y código del teléfono el paciente pasa a Egresado (o Fallecido) y la cuna queda libre. Enmienda con motivo, versiones anteriores y PDF. Para probar un alta completa, hacer un ingreso rápido con sector y abrir su paso 3.
 - **Administración** (usuario `jefatura` o `admin`): alta de usuarios con contraseña temporal, reinicio de contraseña y de 2FA, permisos por rol y bitácora de auditoría.
 - El menú de cada rol, igual que en la maqueta, y la vista en el teléfono.
 

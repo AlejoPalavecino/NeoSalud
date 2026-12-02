@@ -39,9 +39,9 @@ El egreso, igual a la maqueta (`maqueta/app.js`: `viewEpicrisis`, `epicrisisMiss
 - **Blocker:** none
 
 ### TASK-003 — Recorrido 4 y contraste
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Playwright, recorrido 4 de docs/02: generar la epicrisis del prematuro extremo con el mismo texto que la maqueta, editarla a mano, previsualizar el PDF; y un egreso completo de un internado (firma → Egresado, cuna libre, enmienda). También contra `docker compose up`.
-- **Evidence:**
+- **Evidence:** `tests/e2e/recorrido4.spec.ts`: (1) prematura extrema de la cohorte (24+2, 640 g): enmienda → regenerar con el mismo texto que la maqueta (con los valores heredados pasados a las opciones actuales, como en la exportación de la cohorte) → edición a mano guardada → PDF → nueva firma; (2) ingreso rápido con sector → faltantes → fecha y condición → generar → completar espacios → firma → Egresado, cuna libre en Inicio → enmienda → nueva firma. Repetible sobre la misma base. Suite completa: 29 recorridos en verde contra `pnpm start` y contra `docker compose up` (imágenes reconstruidas). Roadmap y guía local actualizados.
 - **Blocker:** none
