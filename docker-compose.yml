@@ -1,6 +1,18 @@
-# Desarrollo local: base de datos y generador de PDF.
-# La app se corre aparte con `pnpm dev` (o todo junto con el perfil "app", ver docs/guia-instalacion-local.md).
+# NeoSalud en una computadora local (docs/guia-instalacion-local.md).
+#
+#   docker compose up --build      → todo el sistema en http://localhost:3000
+#   docker compose up -d db gotenberg   → solo base y PDF, para desarrollar con `pnpm dev`
+#
+# Datos ficticios únicamente. La VPS (preprod/prod) usa otra configuración (etapa 7).
 name: neosalud
+
+x-app-env: &app-env
+  NEOSALUD_ENV: dev
+  DATABASE_URL: postgresql://neosalud:neosalud@db:5432/neosalud
+  # Clave SOLO para uso local con datos ficticios. En la VPS se genera una propia y secreta.
+  NEOSALUD_SECRET_KEY: ${NEOSALUD_SECRET_KEY:-bG9jYWwtc29sby1kYXRvcy1maWN0aWNpb3MtMzJiISE=}
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-30}
+  GOTENBERG_URL: http://gotenberg:3000
 
 services:
   db:
@@ -23,6 +35,22 @@ services:
     image: gotenberg/gotenberg:8
     ports:
       - "127.0.0.1:3001:3000"
+
+  migrate:
+    build: { context: ., target: migrate }
+    environment: *app-env
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  app:
+    build: { context: ., target: runtime }
+    environment: *app-env
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      gotenberg: { condition: service_started }
 
 volumes:
   db-data:

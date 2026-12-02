@@ -18,12 +18,14 @@ async function main() {
 
   const prisma = createPrisma(process.env.DATABASE_URL);
   const passwordHash = await hashPassword(DEMO_PASSWORD);
+  let created = 0;
 
   for (const u of DEMO_USERS) {
     const with2fa = u.username !== "nuevo";
     await prisma.$transaction(async (tx) => {
       const existing = await tx.user.findUnique({ where: { username: u.username } });
       if (existing) return;
+      created++;
       const user = await tx.user.create({
         data: {
           username: u.username,
@@ -44,7 +46,9 @@ async function main() {
       });
     });
   }
-  console.log(`Seed ${envName}: ${DEMO_USERS.length} usuarios ficticios (contraseña «${DEMO_PASSWORD}»).`);
+  console.log(
+    `Seed ${envName}: ${created} usuarios ficticios creados, ${DEMO_USERS.length - created} ya existían (contraseña «${DEMO_PASSWORD}»).`,
+  );
   await prisma.$disconnect();
 }
 

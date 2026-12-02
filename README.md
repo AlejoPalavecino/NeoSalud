@@ -19,15 +19,15 @@ Cada push a `main` que modifique `maqueta/` vuelve a publicar el sitio mediante 
 
 ## Producto (en construcción)
 
-Next.js + TypeScript + PostgreSQL ([diseño](docs/10-diseno-implementacion.md), [tareas de la etapa 0](odd/tasks/producto-etapa-0.md)). Requiere Node.js 22 o superior y pnpm.
+Next.js + TypeScript + PostgreSQL ([diseño](docs/10-diseno-implementacion.md), [tareas](odd/tasks/)).
+
+Para verlo en una computadora con Docker:
 
 ```bash
-pnpm install
-pnpm dev      # http://localhost:3000
-pnpm check    # lint, reglas del motor, tipos, tests y formato
+docker compose up --build    # http://localhost:3000
 ```
 
-Convenciones del proyecto en [`CLAUDE.md`](CLAUDE.md).
+Usuarios de prueba, 2FA de demostración y pasos para desarrollar: [guía de instalación local](docs/guia-instalacion-local.md). Convenciones del proyecto en [`CLAUDE.md`](CLAUDE.md).
 
 ## Documentación
 

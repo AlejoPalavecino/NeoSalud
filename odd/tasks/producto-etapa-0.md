@@ -53,9 +53,9 @@ Rama de trabajo de la sesión · un commit por tarea, con CI en verde.
 - **Blocker:** none
 
 ### TASK-005 — Sistema completo corriendo en local con Docker
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-004
 - **Owner:** orchestrator
 - **Acceptance:** Imagen Docker multi-etapa de la app; `docker compose up` en una computadora con Docker levanta app, PostgreSQL y Gotenberg, aplica migraciones en un contenedor de un solo uso antes de la app y carga el seed demo; se abre en `http://localhost:3000` y se entra con un usuario de prueba; guía de instalación local en `docs/` para Windows, macOS y Linux. La publicación en GHCR, Caddy, backups y la VPS de HostGator pasan a la etapa 7.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `Dockerfile` de 3 etapas (imagen de la app: 339 MB, usuario sin privilegios, healthcheck) + contenedor `migrate` de un solo uso (migraciones y, fuera de prod, seed). `docker compose up` en un proyecto limpio: PostgreSQL sano → migrate aplica 3 migraciones y crea 8 usuarios → app responde `/api/health`; los 14 recorridos Playwright pasan contra `http://localhost:3000` de los contenedores. Segundo arranque: «No pending migrations», 8 usuarios (sin duplicar). Corregido: el cliente de base se creaba al importar y rompía `next build` sin variables; ahora se conecta en la primera consulta (`pnpm build` sin `.env` compila). Soporte opcional de certificado de proxy (`--secret id=ca`) para redes institucionales. Guía para Windows, macOS y Linux en `docs/guia-instalacion-local.md` con QR del 2FA de demostración.
 - **Blocker:** none
