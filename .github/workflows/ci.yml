@@ -23,6 +23,23 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: neosalud
+          POSTGRES_PASSWORD: neosalud
+          POSTGRES_DB: neosalud
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U neosalud" --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      NEOSALUD_ENV: test
+      DATABASE_URL: postgresql://neosalud:neosalud@localhost:5432/neosalud
+      TEST_DATABASE_URL: postgresql://neosalud:neosalud@localhost:5432/neosalud_test
+      # Clave solo para CI (base descartable, sin datos reales).
+      NEOSALUD_SECRET_KEY: Y2ktb25seS1rZXktMzItYnl0ZXMtbG9uZy0hISEhISE=
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v7
@@ -45,7 +62,7 @@ jobs:
       - name: Tipos
         run: pnpm typecheck
 
-      - name: Tests
+      - name: Tests (unitarios e integración con PostgreSQL)
         run: pnpm test
 
       - name: Formato

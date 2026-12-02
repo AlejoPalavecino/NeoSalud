@@ -4,7 +4,16 @@ import nextTs from "eslint-config-next/typescript";
 const config = [
   ...nextVitals,
   ...nextTs,
-  { ignores: [".next/**", "node_modules/**", "maqueta/**", "next-env.d.ts", "coverage/**"] },
+  {
+    ignores: [
+      "src/generated/**",
+      ".next/**",
+      "node_modules/**",
+      "maqueta/**",
+      "next-env.d.ts",
+      "coverage/**",
+    ],
+  },
 ];
 
 export default config;

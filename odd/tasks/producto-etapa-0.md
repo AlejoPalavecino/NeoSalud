@@ -29,15 +29,15 @@ Rama de trabajo de la sesión · un commit por tarea, con CI en verde.
 - **Blocker:** none
 
 ### TASK-002 — Base de datos y Docker para desarrollo
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** `docker compose up` levanta PostgreSQL y Gotenberg; esquema Prisma con `users`, `roles`, `sessions`, `audit_logs`, `login_attempts`; el usuario de la app no puede hacer `UPDATE` ni `DELETE` en `audit_logs` (probado); seed de dev con un usuario por rol; `NEOSALUD_ENV=prod` impide correr el seed demo.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `docker compose up -d` levanta PostgreSQL 17 y Gotenberg 8 (`/health` → chromium up). Prisma 7.10 con adaptador `pg`; migración `inicial` con `users`, `sessions`, `recovery_codes`, `known_devices`, `login_attempts`, `audit_logs` (el rol vive como enum `Role`, no como tabla). `audit_logs` inmutable por trigger (UPDATE, DELETE y TRUNCATE rechazados incluso para el dueño de la tabla) y encadenada por hash; 5 tests de integración contra PostgreSQL real en `neosalud_test` (cadena íntegra, 3 bloqueos, rollback conjunto). Seed: 7 usuarios ficticios (uno por rol + «nuevo» sin 2FA), cada alta auditada; `NEOSALUD_ENV=prod pnpm exec tsx prisma/seed.ts` termina con código 1 y el mensaje de bloqueo. Regla «pantallas-sin-prisma» probada con un archivo temporal en `src/app` que importaba `@/generated/prisma`: error. CI con servicio PostgreSQL. Nota: el permiso de la app sin `UPDATE`/`DELETE` por usuario de base separado queda para la etapa 7 (VPS); el trigger ya lo garantiza.
 - **Blocker:** none
 
 ### TASK-003 — Login, sesiones y 2FA obligatorio
-- **State:** TODO
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Login con Argon2id; cookie `HttpOnly; Secure; SameSite=Lax` con token guardado como hash; expiración por inactividad configurable y máximo de 12 h; el primer login obliga a configurar TOTP y entrega códigos de recuperación; sin 2FA no se accede a nada; bloqueo temporal tras intentos fallidos por usuario y por IP; aviso de dispositivo nuevo; listado y cierre de sesiones; todo en auditoría. Tests de integración contra PostgreSQL real.

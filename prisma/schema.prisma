@@ -1,0 +1,127 @@
+// Esquema de PostgreSQL de NeoSalud (docs/10 §3, ADR-004).
+// Etapa 0: identidad, sesiones, 2FA y auditoría.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Roles de docs/01 §4. Los permisos de cada rol viven en src/server/access.
+enum Role {
+  STAFF_NEONATOLOGIST // Neonatólogo/a de planta
+  ON_CALL_PHYSICIAN // Médico/a de guardia / residente
+  NURSING // Enfermería / jefatura de enfermería
+  HEAD_OF_SERVICE // Jefatura de Neonatología
+  MANAGEMENT // Dirección / Estadística / Comité IAAS (solo lectura)
+  IT_ADMIN // Administrador TI
+}
+
+model User {
+  id                 String    @id @default(uuid()) @db.Uuid
+  /// Siempre en minúsculas.
+  username           String    @unique
+  fullName           String
+  role               Role
+  /// Matrícula profesional (se imprime al validar documentos).
+  license            String?
+  passwordHash       String
+  mustChangePassword Boolean   @default(true)
+  /// Secreto TOTP cifrado con AES-256-GCM (NEOSALUD_SECRET_KEY). Null = 2FA sin configurar.
+  totpSecretEnc      String?
+  totpEnabledAt      DateTime?
+  active             Boolean   @default(true)
+  failedLogins       Int       @default(0)
+  lockedUntil        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  sessions      Session[]
+  recoveryCodes RecoveryCode[]
+  devices       KnownDevice[]
+
+  @@map("users")
+}
+
+/// Códigos de recuperación de 2FA, de un solo uso, guardados como hash.
+model RecoveryCode {
+  id       String    @id @default(uuid()) @db.Uuid
+  userId   String    @db.Uuid
+  codeHash String
+  usedAt   DateTime?
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("recovery_codes")
+}
+
+/// Sesión. El id es el SHA-256 del token de la cookie: con la base sola no se puede usar una sesión.
+model Session {
+  id          String   @id
+  userId      String   @db.Uuid
+  /// false entre la contraseña correcta y el código 2FA: no da acceso a nada clínico.
+  mfaVerified Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+  /// Vencimiento absoluto (12 h). La inactividad se mide con lastSeenAt.
+  expiresAt   DateTime
+  ip          String?
+  userAgent   String?
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Dispositivos desde los que ya entró el usuario (cookie de dispositivo, guardada como hash).
+model KnownDevice {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  deviceHash String
+  userAgent  String?
+  firstSeen  DateTime @default(now())
+  lastSeen   DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, deviceHash])
+  @@map("known_devices")
+}
+
+/// Intentos de login (para límite por usuario y por IP, y para fail2ban en la VPS).
+model LoginAttempt {
+  id       BigInt   @id @default(autoincrement())
+  username String
+  ip       String?
+  success  Boolean
+  reason   String?
+  at       DateTime @default(now())
+
+  @@index([username, at])
+  @@index([ip, at])
+  @@map("login_attempts")
+}
+
+/// Bitácora inmutable (RF-16). Un trigger impide UPDATE, DELETE y TRUNCATE.
+/// Cada fila guarda el hash de la anterior: una alteración por fuera de la app se detecta.
+model AuditLog {
+  id       BigInt   @id @default(autoincrement())
+  at       DateTime @default(now())
+  userId   String?  @db.Uuid
+  role     Role?
+  action   String
+  entity   String?
+  entityId String?
+  ip       String?
+  diff     Json?
+  prevHash String?
+  hash     String
+
+  @@index([entity, entityId])
+  @@index([userId, at])
+  @@index([action, at])
+  @@map("audit_logs")
+}
