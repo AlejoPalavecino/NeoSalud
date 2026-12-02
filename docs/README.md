@@ -20,6 +20,7 @@ Base documental de arquitectura, producto, UX/UI y decisiones técnicas para **N
 | [07 · Hospitalización y Epicrisis en la referencia](./07-hospitalizacion-epicrisis-referencia.md) | Auditoría campo por campo: 51 secciones, 128 campos, 9 cronologías y qué se abre en cada paciente demo. | Borrador |
 | [09 · Plan v3: observaciones del médico sobre el Ingreso](./09-plan-observaciones-ingreso.md) | Diseño y cortes para incorporar la devolución del médico (cobertura, Fenton/Intergrowth, patologías obstétricas, Kaiser, gases, Neocosur, SNOMED CT, texto e indicaciones, alineación) y preguntas abiertas. | Para revisar |
 | [10 · Diseño de implementación](./10-diseno-implementacion.md) | Cómo se construye el producto: stack concreto, organización del código, modelo de datos, esquema declarativo, seguridad, despliegue, qué se reutiliza de la maqueta, etapas y preguntas abiertas. | Propuesta |
+| [Roadmap](./roadmap.md) | Por dónde va el producto, qué falta y qué está bloqueado. | Vigente |
 | [Guía de instalación local](./guia-instalacion-local.md) | Cómo correr el producto en una computadora con Docker, usuarios de prueba y 2FA de demostración. | Disponible |
 | [Guía de Uso de la Maqueta](./guia-uso-maqueta.md) | Qué mostrar y qué preguntarle al servicio en cada sección, cómo leer las etiquetas «A confirmar» y guion de 15 minutos para la reunión de validación. | Disponible |
 | [Registro de ADRs](./adr/README.md) | Decisiones arquitectónicas duraderas con alternativas, costos, riesgos y condiciones de revisión. | 5 aprobados |
