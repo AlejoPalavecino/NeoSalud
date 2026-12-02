@@ -100,6 +100,7 @@ describe.skipIf(!hasDb)("administración de usuarios y permisos", () => {
   });
 
   it("permisos por rol: se ajustan, vuelven al valor por defecto y los fijos no se tocan", async () => {
+    const start = new Date();
     await setRolePermission(db, jefatura, Role.RESIDENT, "signDocuments", true, client);
     let o = await db.rolePermission.findMany({ where: { role: Role.RESIDENT } });
     expect(effectiveFrom(Role.RESIDENT, o).has("signDocuments")).toBe(true);
@@ -112,6 +113,9 @@ describe.skipIf(!hasDb)("administración de usuarios y permisos", () => {
     await expect(
       setRolePermission(db, jefatura, Role.IT_ADMIN, "viewClinical", true, client),
     ).rejects.toBeInstanceOf(AdminRuleError);
-    expect(await db.auditLog.count({ where: { action: "admin.permission_changed" } })).toBe(2);
+    // La bitácora es inmutable y acumula corridas anteriores: se cuenta desde el inicio del test.
+    expect(
+      await db.auditLog.count({ where: { action: "admin.permission_changed", at: { gte: start } } }),
+    ).toBe(2);
   });
 });
