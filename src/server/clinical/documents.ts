@@ -4,10 +4,13 @@ import {
   carryOverCompletedFields,
   computeDraftDiff,
   dxMissingSnomed,
+  epicrisisSnapshot,
   generateAdmissionDraft,
+  generateEpicrisisDraft,
   pendingPlaceholders,
   type Snapshot,
 } from "@/clinical-engine/drafts";
+import type { ClinicalRecord } from "@/clinical-engine/record";
 import type { DocumentKind } from "@/generated/prisma/enums";
 import { writeAudit } from "@/server/audit/audit";
 import type { AuthService, Client } from "@/server/auth/service";
@@ -15,6 +18,7 @@ import { getSettings, listTemplates } from "@/server/config/settings";
 import type { Db } from "@/server/db/client";
 import type { Actor } from "./census";
 import { loadAdmission } from "./record";
+import { todayAR } from "./today";
 
 // Borradores, firma y enmiendas (docs/10 §3, RF-07, RF-08). Un documento validado no se modifica
 // (trigger en la base): se enmienda con una fila nueva que apunta a la anterior.
@@ -30,30 +34,66 @@ async function currentDoc(db: Db, admissionId: string, kind: DocumentKind) {
   });
 }
 
-/** Genera (o regenera) el borrador de ingreso con el motor, conservando lo completado a mano. */
-export async function generateAdmissionDocument(db: Db, actor: Actor, admissionId: string, client: Client) {
+const LABEL: Record<DocumentKind, string> = { admission: "El ingreso", epicrisis: "La epicrisis" };
+
+/**
+ * Fecha a la que se calcula la epicrisis: la del egreso efectivo o, mientras se prepara el alta, la
+ * fecha de egreso cargada (la maqueta usaba hoy hasta firmar). Sin fecha cargada, hoy.
+ */
+export function epicrisisAsOf(rec: ClinicalRecord, today: string): string {
+  const d = rec.values.date;
+  return rec.dischargeDate ?? (typeof d === "string" && d ? d : today);
+}
+
+/** Texto y foto de los datos (para el aviso de desfasaje) que genera el motor para cada documento. */
+async function engineDraft(db: Db, kind: DocumentKind, rec: ClinicalRecord, today: string) {
+  if (kind === "epicrisis") {
+    const asOf = epicrisisAsOf(rec, today);
+    return { body: generateEpicrisisDraft(rec, asOf), snapshot: epicrisisSnapshot(rec, asOf) };
+  }
+  const [settings, templates] = await Promise.all([getSettings(db), listTemplates(db, true)]);
+  return {
+    body: generateAdmissionDraft(rec, {
+      templates: templates.map((t) => ({ id: t.id, name: t.name, text: t.text })),
+      institution: { kaiserVersion: settings.kaiserVersion, eosIncidence: settings.eosIncidence },
+    }),
+    snapshot: admissionSnapshot(rec),
+  };
+}
+
+/** Foto actual de los datos que resume cada documento. */
+export function currentSnapshot(kind: DocumentKind, rec: ClinicalRecord, today: string): Snapshot {
+  return kind === "epicrisis" ? epicrisisSnapshot(rec, epicrisisAsOf(rec, today)) : admissionSnapshot(rec);
+}
+
+/** Genera (o regenera) un borrador con el motor, conservando lo completado a mano. */
+export async function generateDocument(
+  db: Db,
+  actor: Actor,
+  admissionId: string,
+  kind: DocumentKind,
+  client: Client,
+  today = todayAR(),
+) {
   const loaded = await loadAdmission(db, admissionId);
   if (!loaded) throw new DocumentRuleError("Internación inexistente");
-  const [settings, templates] = await Promise.all([getSettings(db), listTemplates(db, true)]);
-  const fresh = generateAdmissionDraft(loaded.record, {
-    templates: templates.map((t) => ({ id: t.id, name: t.name, text: t.text })),
-    institution: { kaiserVersion: settings.kaiserVersion, eosIncidence: settings.eosIncidence },
-  });
-  const snapshot = admissionSnapshot(loaded.record);
+  const fresh = await engineDraft(db, kind, loaded.record, today);
   return db.$transaction(async (tx) => {
     const cur = await tx.clinicalDocument.findFirst({
-      where: { admissionId, kind: "admission", status: { not: "amended" } },
+      where: { admissionId, kind, status: { not: "amended" } },
       orderBy: { createdAt: "desc" },
     });
     if (cur?.status === "validated")
-      throw new DocumentRuleError("El ingreso está firmado: para cambiarlo, creá una enmienda.");
-    const body = carryOverCompletedFields(cur?.body ?? null, fresh);
+      throw new DocumentRuleError(`${LABEL[kind]} está firmado: para cambiarlo, creá una enmienda.`);
+    const body = carryOverCompletedFields(cur?.body ?? null, fresh.body);
     const doc = cur
       ? await tx.clinicalDocument.update({
           where: { id: cur.id },
-          data: { body, snapshot, version: cur.version + 1 },
+          data: { body, snapshot: fresh.snapshot, version: cur.version + 1 },
         })
-      : await tx.clinicalDocument.create({ data: { admissionId, kind: "admission", body, snapshot } });
+      : await tx.clinicalDocument.create({
+          data: { admissionId, kind, body, snapshot: fresh.snapshot },
+        });
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
@@ -61,11 +101,14 @@ export async function generateAdmissionDocument(db: Db, actor: Actor, admissionI
       entity: "admission",
       entityId: loaded.record.code,
       ip: client.ip,
-      diff: { kind: "admission", regenerated: Boolean(cur) },
+      diff: { kind, regenerated: Boolean(cur) },
     });
     return doc;
   });
 }
+
+export const generateAdmissionDocument = (db: Db, actor: Actor, admissionId: string, client: Client) =>
+  generateDocument(db, actor, admissionId, "admission", client);
 
 /** Guarda el texto editado del borrador (con versión: conflicto si otra persona lo cambió). */
 export async function saveDraftBody(
@@ -104,38 +147,82 @@ export async function saveDraftBody(
 
 /** Qué impide firmar el ingreso ahora (vacío = se puede firmar). */
 export async function admissionSignBlockers(db: Db, admissionId: string): Promise<string[]> {
+  return signBlockers(db, admissionId, "admission");
+}
+
+/** Qué impide firmar un documento ahora (vacío = se puede firmar). */
+export async function signBlockers(
+  db: Db,
+  admissionId: string,
+  kind: DocumentKind,
+  today = todayAR(),
+): Promise<string[]> {
   const loaded = await loadAdmission(db, admissionId);
-  const doc = await currentDoc(db, admissionId, "admission");
-  if (!loaded || !doc) return ["Generá el borrador de ingreso antes de validar."];
+  const doc = await currentDoc(db, admissionId, kind);
+  const name = kind === "admission" ? "el borrador de ingreso" : "la epicrisis";
+  if (!loaded || !doc) return [`Generá ${name} antes de validar.`];
+  const rec = loaded.record;
   const out: string[] = [];
-  if (doc.status !== "draft") out.push("El ingreso ya está firmado.");
+  if (doc.status !== "draft") out.push(`${LABEL[kind]} ya está firmado.`);
   if (!doc.body.trim()) out.push("El borrador está vacío.");
+  if (kind === "epicrisis") {
+    // Como la maqueta (epicrisisMissingItems), más la coherencia de la fecha.
+    const v = rec.values;
+    const date = typeof v.date === "string" ? v.date : null;
+    const missing: string[] = [];
+    if (!date) missing.push("fecha de egreso");
+    if (!v.condition) missing.push("condición al egreso");
+    if (missing.length) out.push(`Falta ${missing.join(" y ")}.`);
+    if (date) {
+      if (date > today) out.push("La fecha de egreso no puede ser posterior a hoy.");
+      const start = (v.admitDate as string) || (v.birthDate as string) || null;
+      if (start && date < start) out.push("La fecha de egreso es anterior al ingreso o al nacimiento.");
+    }
+  }
   const pending = pendingPlaceholders(doc.body);
   if (pending.length) out.push(`Completá los espacios _____ de: ${pending.join(", ")}.`);
-  if (computeDraftDiff((doc.snapshot as Snapshot | null) ?? null, admissionSnapshot(loaded.record)).length)
+  if (computeDraftDiff((doc.snapshot as Snapshot | null) ?? null, currentSnapshot(kind, rec, today)).length)
     out.push("El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar.");
-  const noSnomed = dxMissingSnomed(loaded.record);
-  if (noSnomed.length)
-    out.push(`Falta el código SNOMED CT de: ${noSnomed.join(", ")}. Es obligatorio para validar.`);
+  if (kind === "admission") {
+    const noSnomed = dxMissingSnomed(rec);
+    if (noSnomed.length)
+      out.push(`Falta el código SNOMED CT de: ${noSnomed.join(", ")}. Es obligatorio para validar.`);
+  }
   return out;
 }
 
-/** Firma (validación médica): exige contraseña y código 2FA. Pasa el ingreso a «Hospitalizado». */
-export async function validateAdmissionDocument(
+/** Firma del ingreso: pasa a «Hospitalizado». */
+export const validateAdmissionDocument = (
   db: Db,
   auth: AuthService,
   actor: Actor,
   admissionId: string,
   credentials: { password: string; code: string },
   client: Client,
+) => validateDocument(db, auth, actor, admissionId, "admission", credentials, client);
+
+/**
+ * Firma (validación médica): exige contraseña y código 2FA. El ingreso pasa a «Hospitalizado»; la
+ * epicrisis cierra la internación (Egresado o Fallecido, fecha de egreso y fin de la estadía en el sector).
+ */
+export async function validateDocument(
+  db: Db,
+  auth: AuthService,
+  actor: Actor,
+  admissionId: string,
+  kind: DocumentKind,
+  credentials: { password: string; code: string },
+  client: Client,
+  today = todayAR(),
 ) {
-  const blockers = await admissionSignBlockers(db, admissionId);
+  const blockers = await signBlockers(db, admissionId, kind, today);
   if (blockers.length) throw new DocumentRuleError(blockers.join(" "));
   if (!(await auth.reauthenticate(actor.userId, credentials.password, credentials.code, client)))
     throw new DocumentRuleError("Contraseña o código incorrectos. La firma no se registró.");
+  const loaded = (await loadAdmission(db, admissionId))!;
   return db.$transaction(async (tx) => {
     const doc = await tx.clinicalDocument.findFirstOrThrow({
-      where: { admissionId, kind: "admission", status: "draft" },
+      where: { admissionId, kind, status: "draft" },
       orderBy: { createdAt: "desc" },
     });
     const hash = sha256(doc.body);
@@ -149,8 +236,23 @@ export async function validateAdmissionDocument(
       },
     });
     const a = await tx.admission.findUniqueOrThrow({ where: { id: admissionId } });
-    if (a.status === "ingreso_incompleto")
-      await tx.admission.update({ where: { id: admissionId }, data: { status: "hospitalizado" } });
+    let status = a.status;
+    let dischargeDate: string | null = null;
+    if (kind === "admission" && a.status === "ingreso_incompleto") status = "hospitalizado";
+    if (kind === "epicrisis") {
+      dischargeDate = loaded.record.values.date as string;
+      status = loaded.record.values.condition === "Fallecido" ? "fallecido" : "egresado";
+      const end = new Date(`${dischargeDate}T12:00:00Z`);
+      await tx.sectorStay.updateMany({ where: { admissionId, endAt: null }, data: { endAt: end } });
+    }
+    if (status !== a.status || dischargeDate)
+      await tx.admission.update({
+        where: { id: admissionId },
+        data: {
+          status,
+          ...(dischargeDate ? { dischargeDate: new Date(`${dischargeDate}T00:00:00Z`) } : {}),
+        },
+      });
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
@@ -158,11 +260,7 @@ export async function validateAdmissionDocument(
       entity: "admission",
       entityId: a.code,
       ip: client.ip,
-      diff: {
-        kind: "admission",
-        sha256: hash,
-        status: a.status === "ingreso_incompleto" ? "hospitalizado" : a.status,
-      },
+      diff: { kind, sha256: hash, status, ...(dischargeDate ? { dischargeDate } : {}) },
     });
     return signed;
   });

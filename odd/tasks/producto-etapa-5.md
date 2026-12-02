@@ -1,0 +1,47 @@
+# Feature: Producto · Etapa 5 (egreso y epicrisis)
+
+- **Spec:** #especificacion
+- **Design:** #diseno-tecnico
+- **Approval:** approved (el usuario pidió seguir con la etapa 5, 02/12/2026)
+
+## Especificacion
+
+El egreso, igual a la maqueta (`maqueta/app.js`: `viewEpicrisis`, `epicrisisMissingItems`, validación de la epicrisis):
+
+- Paso 3 del paciente: secciones de egreso del esquema (condición, fallecimiento, pesquisas, vacunas, indicaciones) con ramas y guardado automático.
+- Epicrisis generada sin IA desde la ficha y las cronologías, editable, con aviso de desfasaje y regeneración que conserva lo completado a mano.
+- Antes de firmar: fecha y condición de egreso, sin espacios `_____`, sin desfasaje. Las variables núcleo sin responder se listan con enlace al campo (no impiden firmar).
+- Firma con contraseña y código del teléfono: cierra la internación (Egresado o Fallecido, fecha de egreso, libera la cuna). Enmienda con motivo, historial de versiones y PDF.
+
+## Diseno tecnico
+
+- Mismo servicio de documentos que el ingreso (`src/server/clinical/documents.ts`), generalizado por tipo.
+- Diferencia deliberada con la maqueta: la epicrisis de un internado se calcula a la fecha de egreso cargada (la maqueta usaba la fecha del día hasta firmar), para que los días de internación y de soporte del documento sean los del egreso.
+- La fecha de egreso no puede ser futura ni anterior al nacimiento o al ingreso.
+- Componente de borrador y firma común a Ingreso y Egreso.
+
+## Tasks
+
+### TASK-001 — Servicio de epicrisis y cierre de la internación
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Generar y regenerar la epicrisis (conservando lo completado), bloqueos de firma como la maqueta más la validación de la fecha, firma con 2FA que pasa a Egresado o Fallecido, fija la fecha de egreso y cierra el sector; enmienda; auditoría; tests de integración.
+- **Evidence:** `documents.ts` generalizado por tipo (`generateDocument`, `signBlockers`, `validateDocument`, `currentSnapshot`; el ingreso conserva sus funciones como envoltorios). `tests/integration/epicrisis.test.ts`: recorrido completo (bloqueos → fecha futura y anterior al ingreso → desfasaje → regenerar → completar espacios → código erróneo rechazado → firma → Egresado, fecha de egreso, sector cerrado → no se regenera firmada → enmienda) y caso Fallecido. `pnpm check` en verde: 26 archivos, 337 tests.
+- **Blocker:** none
+
+### TASK-002 — Pantalla de Egreso
+- **State:** TODO
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** `/pacientes/[code]/egreso` con las secciones de egreso, lo que falta para firmar, las variables sin responder con enlace al campo, el borrador con desfasaje, la firma, la enmienda, el historial y el PDF (mismo componente que el ingreso).
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-003 — Recorrido 4 y contraste
+- **State:** TODO
+- **Depends on:** TASK-002
+- **Owner:** orchestrator
+- **Acceptance:** Playwright, recorrido 4 de docs/02: generar la epicrisis del prematuro extremo con el mismo texto que la maqueta, editarla a mano, previsualizar el PDF; y un egreso completo de un internado (firma → Egresado, cuna libre, enmienda). También contra `docker compose up`.
+- **Evidence:**
+- **Blocker:** none
