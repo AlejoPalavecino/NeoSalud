@@ -68,9 +68,9 @@ Contraste con la maqueta: cada función portada da el mismo resultado que la maq
 - **Blocker:** none
 
 ### TASK-007 — Estadísticas con tricotomía
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-004, TASK-005
 - **Owner:** orchestrator
 - **Acceptance:** Cada tasa separa dato, no aplica y sin dato; densidades por 1.000 días-dispositivo; resultados iguales a la maqueta para la cohorte ficticia.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `src/clinical-engine/statistics.ts`: filtros (período, desenlace, sexo, procedencia, sector, EG, peso), tricotomía (dato / no aplica / sin dato) para DBP, ROP, HIV, NEC, DAP, IAAS, sepsis precoz y tardía, mortalidad con desenlace conocido, densidades por 1.000 días-catéter y días-ventilador, lactancia exclusiva al alta y estadía. **Contraste con la maqueta**: resultados idénticos para los 30 pacientes en 18 combinaciones de filtros (`tests/contrast/statistics.test.ts`), con casos en las tres partes de la tricotomía. Definiciones a confirmar con el médico (se mantuvieron como en la maqueta): la tasa «por 1.000 días-ventilador» cuenta toda neumonía como evento, no solo la asociada a ventilación; y la de días-catéter cuenta todo episodio con foco «Asociado a catéter».
 - **Blocker:** none

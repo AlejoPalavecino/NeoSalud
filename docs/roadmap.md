@@ -1,13 +1,13 @@
 # Roadmap del producto
 
-Estado al 02/12/2026. Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
+Estado al 02/12/2026 (actualizado al cerrar la etapa 1). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
 
 Cada etapa se cierra cuando corre en una computadora local con datos ficticios y coincide con la maqueta. La VPS (HostGator, San Pablo) se prepara al final.
 
 | # | Etapa | Estado | Qué deja funcionando |
 | :---: | :--- | :--- | :--- |
 | 0 | Fundaciones | ✅ Terminada | Login con contraseña + 2FA, roles y menús, Mi cuenta, auditoría inmutable, `docker compose up` en local, CI con tests y recorridos en navegador |
-| 1 | Motor y esquema | 🟡 En curso (≈ 60 %) | Cálculos clínicos y ficha en TypeScript, contrastados automáticamente con la maqueta |
+| 1 | Motor y esquema | ✅ Terminada (salvo datos oficiales externos) | Cálculos clínicos, ficha, cronologías, borradores y estadísticas en TypeScript, contrastados automáticamente con la maqueta |
 | 2 | Padrón y censo | ⏳ Pendiente | Alta rápida, ID `NEO-AAAA-NNNNNN`, sectores y camas, pases, Inicio con KPIs y alertas, administración de usuarios |
 | 3 | Ficha de ingreso | ⏳ Pendiente | Ficha completa con calculadoras, diagnósticos SNOMED/CIE-10, borrador, firma y PDF |
 | 4 | Hospitalización | ⏳ Pendiente | 7 cronologías, datos por sistema, resúmenes calculados |
@@ -21,9 +21,9 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | :--- | :--- | :--- |
 | Calculadora Kaiser | ✅ | Coincide con 40 casos de la calculadora oficial |
 | Resúmenes de cronologías (DBP, nutrición, catéteres, ROP) | ✅ | Idénticos a la maqueta en los 30 pacientes ficticios; preguntas de DBP para el médico |
-| Esquema de la ficha (ingreso, hospitalización, egreso) | 🟡 | 175 campos listos y contrastados; faltan las 7 cronologías como formulario |
-| Borradores de ingreso y epicrisis | ⏳ | Siguiente |
-| Estadísticas con tricotomía | ⏳ | Siguiente |
+| Esquema de la ficha y las 7 cronologías | ✅ | 175 campos y 7 cronologías, contrastados con la maqueta |
+| Borradores de ingreso y epicrisis | ✅ | Mismo texto que la maqueta en los 30 pacientes (salvo tamaño al nacer y CRIB II) |
+| Estadísticas con tricotomía | ✅ | Mismas cifras que la maqueta en 18 combinaciones de filtros |
 | Tamaño al nacer | 🟡 Bloqueada en parte | INTERGROWTH-21st de 24 a 32+6 listo; faltan datos oficiales de Fenton 2025 e INTERGROWTH de 33 a 42 semanas |
 | CRIB II | ⛔ Bloqueada | Falta la carta original (Lancet 2003) |
 
@@ -34,6 +34,6 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | Tablas LMS de Fenton 2025 (ucalgary.ca/fenton) | Hospital | Fenton en ingreso y crecimiento |
 | Parámetros oficiales de INTERGROWTH-21st 33–42 semanas | Hospital | Tamaño al nacer ≥ 33 semanas |
 | Carta original de CRIB II (Lancet 2003;361:1789–91) | Hospital o biblioteca | CRIB II |
-| 4 preguntas sobre definiciones de DBP | Médico | Clasificación de DBP definitiva |
+| 4 preguntas sobre definiciones de DBP y 2 sobre tasas de IAAS | Médico | Clasificación de DBP y densidades de incidencia definitivas |
 | Lista de financiadores y plantillas de indicaciones | Médico | Catálogos reales (docs/09 §13.2) |
 | Conformidad con alojar los datos en Brasil | Hospital | Carga de datos reales (etapa 7) |
