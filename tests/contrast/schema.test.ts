@@ -39,12 +39,15 @@ describe("contraste con la maqueta: poda de ramas", () => {
     for (const original of patients) {
       for (const key of parents) {
         const f = FIELD_BY_KEY.get(key)!;
-        const options = f.type === "checkgroup" ? [[], ["Sin patología"]] : (allowedValues(f) ?? []).concat([""]);
+        const options =
+          f.type === "checkgroup" ? [[], ["Sin patología"]] : (allowedValues(f) ?? []).concat([""]);
         for (const value of options) {
           const p = structuredClone(original);
           setMaquetaValue(p, key, value);
           const before = toValues(p);
-          const fromMaqueta = (maqueta.schema.discardClosedBranches(p) as { key: string }[]).map((d) => d.key).sort();
+          const fromMaqueta = (maqueta.schema.discardClosedBranches(p) as { key: string }[])
+            .map((d) => d.key)
+            .sort();
           const fromProduct = pruneClosedBranches(before)
             .discarded.map((d) => d.key)
             .sort();

@@ -1,7 +1,6 @@
 // Egreso: condición, fallecimiento, pesquisas, vacunas e indicaciones.
 // Generado el 02/12/2026 desde maqueta/schema.js (mismo contenido, tipado). Desde ahora se mantiene acá.
 import type { Section } from "../types";
-import { OB_PATHOLOGIES, SEROLOGY, YES_NO, YESNO_FULL } from "../options";
 
 export const DISCHARGE_SECTIONS: readonly Section[] = [
   {

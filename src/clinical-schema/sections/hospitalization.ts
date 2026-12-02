@@ -1,7 +1,6 @@
 // Datos por sistema durante la internación (docs/07), sin las cronologías.
 // Generado el 02/12/2026 desde maqueta/schema.js (mismo contenido, tipado). Desde ahora se mantiene acá.
 import type { Section } from "../types";
-import { OB_PATHOLOGIES, SEROLOGY, YES_NO, YESNO_FULL } from "../options";
 
 export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
   {
