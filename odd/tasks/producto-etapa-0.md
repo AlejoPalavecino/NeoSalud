@@ -6,9 +6,9 @@
 
 ## Especificacion
 
-Primera etapa del producto ([docs/10 §8](../../docs/10-diseno-implementacion.md)): dejar la base sobre la que se construyen las demás. Al terminar se entra a preprod con usuario, contraseña y 2FA; cada rol ve su menú; el login y las acciones quedan en auditoría.
+Primera etapa del producto ([docs/10 §8](../../docs/10-diseno-implementacion.md)): dejar la base sobre la que se construyen las demás. Al terminar, con `docker compose up` en una computadora local, se entra con usuario, contraseña y 2FA; cada rol ve su menú; el login y las acciones quedan en auditoría.
 
-Decisiones que aplican (docs/10 §9): una sola persona construye; Hostinger; acceso desde internet con 2FA obligatorio para todos; firma dentro del sistema.
+Decisiones que aplican (docs/10 §9): una sola persona construye; VPS de HostGator en San Pablo, que se configura al final (etapa 7); mientras tanto todo corre en local; acceso desde internet con 2FA obligatorio para todos; firma dentro del sistema.
 
 ## Diseno tecnico
 
@@ -52,10 +52,10 @@ Rama de trabajo de la sesión · un commit por tarea, con CI en verde.
 - **Evidence:**
 - **Blocker:** none
 
-### TASK-005 — Imagen, Caddy y despliegue a preprod
+### TASK-005 — Sistema completo corriendo en local con Docker
 - **State:** TODO
 - **Depends on:** TASK-004
 - **Owner:** orchestrator
-- **Acceptance:** Imagen Docker multi-etapa publicada en GHCR por commit de `main`; compose de preprod/prod con Caddy, app, PostgreSQL y Gotenberg en red interna; migraciones en contenedor de un solo uso antes de la app; backup diario cifrado con `age` y prueba de restauración; guía paso a paso para preparar la VPS de Hostinger (UFW, SSH por clave, fail2ban, usuario de despliegue).
+- **Acceptance:** Imagen Docker multi-etapa de la app; `docker compose up` en una computadora con Docker levanta app, PostgreSQL y Gotenberg, aplica migraciones en un contenedor de un solo uso antes de la app y carga el seed demo; se abre en `http://localhost:3000` y se entra con un usuario de prueba; guía de instalación local en `docs/` para Windows, macOS y Linux. La publicación en GHCR, Caddy, backups y la VPS de HostGator pasan a la etapa 7.
 - **Evidence:**
-- **Blocker:** Contratar la VPS de Hostinger y el dominio (usuario).
+- **Blocker:** none

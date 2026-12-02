@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-02 · **Estado:** propuesta, con las decisiones del 02/12/2026 incorporadas (ver §9)
 - **Parte de:** [ADR-001](./adr/ADR-001-arquitectura-vps-sin-ia.md), [ADR-002](./adr/ADR-002-backend-ts-prisma-vs-python.md), [ADR-003](./adr/ADR-003-ambientes-y-estrategia-datos.md) (aprobados) y la maqueta validada con el médico ([docs/09](./09-plan-observaciones-ingreso.md)).
-- **Nuevas decisiones:** [ADR-004](./adr/ADR-004-modelo-datos-esquema-declarativo.md) (cómo se guarda la ficha clínica) y [ADR-005](./adr/ADR-005-hostinger-acceso-externo.md) (VPS en Hostinger con acceso desde internet).
+- **Nuevas decisiones:** [ADR-004](./adr/ADR-004-modelo-datos-esquema-declarativo.md) (cómo se guarda la ficha clínica) y [ADR-005](./adr/ADR-005-vps-acceso-externo.md) (VPS en HostGator, San Pablo, con acceso desde internet).
 
 Este documento no cambia el stack aprobado. Lo baja a algo construible: cómo se organiza el código, cómo se guardan los datos, cómo se pasa de la maqueta al producto y en qué orden se construye.
 
@@ -252,7 +252,7 @@ field("surfactantDR", {
 
 ## 5. Seguridad
 
-Lo exigido en docs/01 y docs/04 §2, más estos detalles de implementación. Como el sistema **se usa desde internet** (también desde fuera del hospital), el login es la única puerta y se refuerza ([ADR-005](./adr/ADR-005-hostinger-acceso-externo.md)).
+Lo exigido en docs/01 y docs/04 §2, más estos detalles de implementación. Como el sistema **se usa desde internet** (también desde fuera del hospital), el login es la única puerta y se refuerza ([ADR-005](./adr/ADR-005-vps-acceso-externo.md)).
 
 | Tema | Cómo |
 | :--- | :--- |
@@ -266,7 +266,7 @@ Lo exigido en docs/01 y docs/04 §2, más estos detalles de implementación. Com
 | Datos en logs | Prohibidos. Los errores se registran con ID de entidad, nunca con nombre, DNI o HC. |
 | Base | Solo en la red interna de Docker. Dos usuarios: uno para migraciones y otro, con menos permisos, para la app. |
 | Validación (firma) | Validar un ingreso o una epicrisis es una **firma dentro del sistema**: se pide de nuevo la contraseña y el código 2FA, y se guardan usuario, matrícula, fecha y hora, y el hash SHA-256 del texto validado. El PDF muestra esos datos y el hash. No se usa firma digital con certificado (decisión del 02/12/2026). |
-| Backups | `pg_dump` diario cifrado con `age` antes de salir de la VPS (docs/04 §2), y **prueba de restauración automática semanal** en un contenedor descartable. Los backups del panel de Hostinger son un extra, no reemplazan a estos. |
+| Backups | `pg_dump` diario cifrado con `age` antes de salir de la VPS (docs/04 §2), y **prueba de restauración automática semanal** en un contenedor descartable. Los backups del panel del proveedor son un extra, no reemplazan a estos. |
 | Exportaciones | Cada descarga queda en auditoría con usuario, filtros y tipo (identificada o pseudonimizada). |
 
 ---
@@ -289,18 +289,18 @@ flowchart LR
 - **Dev local:** `docker compose up` levanta PostgreSQL y Gotenberg; la app corre con `pnpm dev`. Seed con la cohorte de 30 pacientes de la maqueta (`maqueta/cohort.js`, `maqueta/data.js`).
 - **Recomendado:** preprod y prod en **VPS separadas**. Si al principio se comparte una VPS, como mínimo bases, volúmenes, redes y secretos separados (docs/04 §5).
 
-### 6.1 Hostinger
+### 6.1 VPS en HostGator (al final)
 
-Decisión del 02/12/2026: VPS comercial de **Hostinger** (detalle en [ADR-005](./adr/ADR-005-hostinger-acceso-externo.md)).
+Decisión del 02/12/2026: VPS comercial de **HostGator** en **San Pablo** (detalle en [ADR-005](./adr/ADR-005-vps-acceso-externo.md)).
 
 | Tema | Propuesta |
 | :--- | :--- |
 | Plan | VPS KVM con **al menos 2 vCPU y 8 GB de RAM** para prod (PostgreSQL + app + Gotenberg + Caddy entran con margen). Preprod puede ir en un plan más chico. |
-| Ubicación | Hostinger no tiene centro de datos en Argentina. Opciones a evaluar en el panel al contratar: **San Pablo (Brasil)**, la más cercana (menos demora en pantalla), o un centro de datos de la **Unión Europea**, región que la normativa argentina considera con protección adecuada para transferir datos personales. Conviene que el hospital confirme cuál acepta antes de cargar datos reales. |
-| Sistema | Ubuntu 24.04 LTS limpio, sin el panel ni las plantillas preinstaladas de Hostinger. |
-| Firewall | Firewall del panel de Hostinger **y** `UFW` en la VPS: solo 80, 443 y SSH. SSH solo con clave, en un puerto no estándar. |
+| Ubicación | **San Pablo (Brasil)**, la más cercana. Antes de cargar datos reales, el hospital da su conformidad con alojar los datos en Brasil. |
+| Sistema | Ubuntu 24.04 LTS limpio, sin paneles ni plantillas preinstaladas (cPanel, etc.). Hace falta acceso root por SSH para instalar Docker. |
+| Firewall | Firewall del panel del proveedor (si lo ofrece) **y** `UFW` en la VPS: solo 80, 443 y SSH. SSH solo con clave, en un puerto no estándar. |
 | Disco | Cifrado del volumen de datos (LUKS) o, si el plan no lo permite, cifrado de los backups y de los PDF guardados. A revisar al contratar. |
-| Backups externos | Fuera de Hostinger (por ejemplo, Backblaze B2 u otro almacenamiento S3), para no depender de un solo proveedor. |
+| Backups externos | Fuera de HostGator (por ejemplo, Backblaze B2 u otro almacenamiento S3), para no depender de un solo proveedor. |
 | Dominio | Subdominios `neosalud.<dominio>` (prod) y `preprod.neosalud.<dominio>`, con HTTPS de Let's Encrypt por Caddy. |
 
 ---
@@ -325,20 +325,22 @@ La maqueta **sigue viva** para mostrarle al médico secciones nuevas antes de co
 
 ## 8. Etapas
 
-Cada etapa termina en algo que se puede usar en preprod. Ninguna sube a producción con datos reales hasta cerrar la etapa 7.
+Cada etapa termina en algo que se puede **correr y probar en una computadora local** (`docker compose up`, con datos ficticios). La VPS se prepara recién en la etapa 7 (decisión del 02/12/2026). Ninguna etapa sube a producción con datos reales hasta cerrarla.
+
+**Contraste con la maqueta:** `maqueta/` se conserva en el repositorio como documentación viva. Cada etapa se da por cerrada cuando sus recorridos y funciones coinciden con los de la maqueta; las diferencias se anotan en la tarea con su motivo.
 
 | # | Etapa | Contenido | Se termina cuando |
 | :---: | :--- | :--- | :--- |
-| 0 | **Fundaciones** | Monorepo, CI, Docker Compose, Caddy, Prisma inicial, login + sesiones + roles, auditoría, esqueleto de navegación con el estilo de la maqueta, preprod en la VPS | Se entra a preprod con usuario y contraseña, cada rol ve su menú, el login queda auditado |
+| 0 | **Fundaciones** | Proyecto, CI, Docker Compose local, Prisma inicial, login + sesiones + 2FA + roles, auditoría, esqueleto de navegación con el estilo de la maqueta | Con `docker compose up` en una computadora se entra con usuario, contraseña y 2FA; cada rol ve su menú; el login queda auditado |
 | 1 | **Motor y esquema** | `clinical-engine` y `clinical-schema` en TypeScript, coeficientes oficiales de Fenton, Intergrowth y CRIB II | Tests contra casos oficiales en verde (Kaiser 40 casos, Fenton e Intergrowth en extremos, CRIB II contra la tabla) |
 | 2 | **Padrón y censo** | Alta rápida, ID correlativo, estados, sectores y camas, pases, Inicio con KPIs y alertas | Recorrido 1 de docs/02 en el producto |
 | 3 | **Ficha de ingreso** | Formulario por esquema, guardado por sección con conflictos, calculadoras, diagnósticos CIE-10 + SNOMED, borrador, desfasaje, validación, PDF, plantillas de indicaciones | Recorrido 2 de docs/02 en el producto, con PDF firmado |
 | 4 | **Hospitalización** | 7 cronologías, cobertura, campos por sistema, crecimiento seriado, resúmenes calculados (DBP, días de soporte, días-catéter, peor ROP) | Recorrido 3 de docs/02 |
 | 5 | **Egreso y epicrisis** | Datos de egreso, epicrisis generada, validación, enmiendas, PDF | Recorrido 4 de docs/02 |
 | 6 | **Estadísticas, exportación e importación** | Tasas con tricotomía y filtros, Excel Maestro, CSV pseudonimizado, JSON, diccionario; importación de Excel (`.xlsx`) con 3 identificadores y bandeja | Recorridos 5 y 6 de docs/02 |
-| 7 | **Puesta en producción** | Endurecimiento de la VPS, backups con restauración probada, revisión de seguridad, usuarios reales, capacitación, plan de contingencia (qué hacer si el sistema no está disponible en guardia) | Checklist de docs/04 §2 cumplido y firmado por el servicio |
+| 7 | **Puesta en producción en la VPS** | Imagen publicada, Caddy, preprod y prod en la VPS de HostGator (San Pablo), endurecimiento, backups con restauración probada, revisión de seguridad, usuarios reales, capacitación, plan de contingencia (qué hacer si el sistema no está disponible en guardia) | Checklist de docs/04 §2 cumplido y firmado por el servicio |
 
-**El piloto es el MVP completo** (decisión del 02/12/2026): todo lo proyectado en docs/02 es el recorte de un proyecto más grande, así que sale a producción junto, al cerrar la etapa 7. Mientras tanto, cada etapa se le muestra al médico en preprod con datos ficticios, igual que se hizo con la maqueta.
+**El piloto es el MVP completo** (decisión del 02/12/2026): todo lo proyectado en docs/02 es el recorte de un proyecto más grande, así que sale a producción junto, al cerrar la etapa 7. Mientras tanto, cada etapa se le muestra al médico corriendo en local con datos ficticios, igual que se hizo con la maqueta.
 
 **Con una sola persona construyendo:** se trabaja de a una etapa por vez, en ramas cortas que se integran a `main` apenas pasan el CI. Cada etapa tiene su archivo de tareas en `odd/tasks/` con criterios de aceptación y evidencia, como los cortes de la maqueta.
 
@@ -348,14 +350,14 @@ Cada etapa termina en algo que se puede usar en preprod. Ninguna sube a producci
 
 | Tema | Decisión | Qué cambia en el diseño |
 | :--- | :--- | :--- |
-| Alojamiento | VPS comercial de **Hostinger** | §6.1 y ADR-005. Queda por elegir el centro de datos con el hospital. |
+| Alojamiento | VPS comercial de **HostGator**, centro de datos de **San Pablo**. Se pone en marcha **al final**; hasta entonces todo corre en local | §6.1, §8 y ADR-005. |
 | Firma | **Validación dentro del sistema** (sin firma digital con certificado) | §5: se pide contraseña + 2FA al validar y se guarda el hash del documento. |
 | Piloto | **Todo el MVP proyectado** (docs/02), no solo el Ingreso | §8: producción recién al cerrar la etapa 7. |
 | Acceso | **Desde internet**, también desde fuera del hospital | §5: 2FA obligatorio para todos, `fail2ban`, aviso de dispositivo nuevo, gestión de sesiones. Cambia docs/04 §2, donde el 2FA era opcional. |
 | Importación | **Solo Excel (`.xlsx`)** con plantilla oficial; ni PDF/Word ni CSV | §0, §1 y etapa 6. La exportación sigue incluyendo CSV. |
 | Equipo | **Una sola persona** | §1 y §2.1: un solo paquete en lugar de varios; CI como red de seguridad; `CLAUDE.md` con las convenciones. |
 
-**Queda pendiente:** con el hospital, el centro de datos de Hostinger (San Pablo o Unión Europea) antes de cargar datos reales.
+**Queda pendiente:** la conformidad del hospital con alojar los datos en Brasil, antes de cargar datos reales.
 
 ## 10. Qué sigue
 
