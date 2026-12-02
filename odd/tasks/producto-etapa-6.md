@@ -1,0 +1,66 @@
+# Feature: Producto · Etapa 6 (estadísticas, exportación e importación)
+
+- **Spec:** #especificacion
+- **Design:** #diseno-tecnico
+- **Approval:** approved (el usuario pidió seguir con la etapa 6, 02/12/2026)
+
+## Especificacion
+
+Igual a la maqueta (`maqueta/app.js`: `viewEstadisticas`, `viewExportacion`, `viewImportar`), con las decisiones de docs/10 §9:
+
+- **Estadísticas:** filtros (período de ingreso, desenlace, EG, peso, sector, sexo, procedencia) con chips para quitarlos; pestañas Resumen, Población, Respiratorio, Infecciones, Nutrición, Morbilidad por EG y Pacientes. Cada tasa dice sobre cuántos bebés se calcula y separa caso, «fuera de riesgo» y «dato pendiente». La cohorte se descarga en CSV (sin nombres si el rol no exporta datos identificados).
+- **Exportación:** Excel Maestro `.xlsx` con las 7 hojas de la maqueta (Metadatos, Base maestra, Cómo leer los valores, Diccionario, Resumen estadístico, Tasas de morbilidad, Errores y deuda de registro), CSV de la base maestra, CSV pseudonimizado, JSON completo y diccionario de datos. Vista previa de las hojas.
+- **Importación:** solo Excel `.xlsx` con la plantilla oficial descargable. Validación de cada fila con el esquema; las actualizaciones exigen coincidencia de HC + sexo + fecha de nacimiento (barrera de 3 identificadores); bandeja de revisión con aprobación o rechazo por fila y confirmación del lote.
+
+## Diseno tecnico
+
+- Los agregados de cada pestaña viven en el motor (`src/clinical-engine/stats-tabs.ts`), contrastados con la maqueta. La pantalla los calcula en el servidor con los filtros de la URL.
+- Exportaciones por rutas `GET` con permiso (`exportFull` para lo identificado, `exportPseudonymized` para lo demás) y auditoría con tipo, filtros y cantidad de registros.
+- Seudónimo estable: HMAC-SHA256 del ID de la internación con un secreto del servidor (no reversible sin el secreto); la maqueta numeraba por posición.
+- Importación en el servidor con ExcelJS; el lote y sus filas se guardan en la base hasta confirmarlo o descartarlo. Las altas pasan por el mismo servicio que el ingreso rápido.
+- Diferencias deliberadas con la maqueta:
+  - Importación solo `.xlsx` (docs/10 §9); sin PDF/Word ni CSV.
+  - La maqueta completaba con valores por defecto lo que faltaba en la planilla (EG 37, 3.000 g): acá lo vacío queda vacío («Sin responder») y una fila sin los datos mínimos del ingreso rápido es un error.
+  - Una actualización solo completa campos vacíos o muestra el cambio para que se apruebe; nunca pisa en silencio.
+
+## Tasks
+
+### TASK-001 — Motor: datos de cada pestaña de Estadísticas
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Funciones puras para Población, Respiratorio, Infecciones, Nutrición, Morbilidad por EG y Pacientes; contraste con la maqueta en los 30 pacientes ficticios y en varias combinaciones de filtros.
+- **Evidence:** `src/clinical-engine/stats-tabs.ts` (`populationTab`, `respiratoryTab`, `infectionsTab`, `nutritionTab`, `byGaTab`, `patientRows`, `median`). `tests/contrast/stats-tabs.test.ts`: mismas cifras que la maqueta en 7 combinaciones de filtros (sin filtro, < 28 sem, < 1.500 g, egresados, internados, desde 01/09, femenino intramuros). Se agregó ExcelJS (aprobada en docs/05) para las tareas 3 y 4. `pnpm check` en verde: 376 tests.
+- **Blocker:** none
+
+### TASK-002 — Pantalla de Estadísticas
+- **State:** TODO
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** `/estadisticas` con filtros en la URL, chips, pestañas y tricotomía visual; lista de pacientes que abre Hospitalización; CSV de la cohorte con auditoría (sin nombres para roles sin exportación identificada).
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-003 — Exportación
+- **State:** TODO
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** `/exportar` con vista previa de las 7 hojas y descargas: Excel Maestro `.xlsx`, CSV base maestra, CSV pseudonimizado, JSON y diccionario. Permisos por rol y auditoría de cada descarga; tests de integración que abren el `.xlsx`.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-004 — Importación de Excel
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** `/importar`: plantilla `.xlsx`, carga, validación con el esquema, barrera de 3 identificadores, bandeja con aprobación por fila, confirmación que crea o completa internaciones con auditoría. Tests de integración.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-005 — Recorridos 5 y 6
+- **State:** TODO
+- **Depends on:** TASK-002, TASK-003, TASK-004
+- **Owner:** orchestrator
+- **Acceptance:** Playwright: recorrido 5 (planilla con una alta, una actualización verificada y un bloqueo por 3 identificadores; aprobar y confirmar) y recorrido 6 (filtrar por período y peso, ver «fuera de riesgo» vs «dato pendiente», previsualizar y bajar el Excel Maestro). También contra `docker compose up`. Roadmap y guía local actualizados.
+- **Evidence:**
+- **Blocker:** none
