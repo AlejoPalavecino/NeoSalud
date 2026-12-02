@@ -35,6 +35,12 @@ services:
     image: gotenberg/gotenberg:8
     ports:
       - "127.0.0.1:3001:3000"
+    # La app espera a que el servicio de PDF responda (si no, el primer PDF puede fallar con 503).
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
 
   migrate:
     build: { context: ., target: migrate }
@@ -50,7 +56,7 @@ services:
       - "127.0.0.1:3000:3000"
     depends_on:
       migrate: { condition: service_completed_successfully }
-      gotenberg: { condition: service_started }
+      gotenberg: { condition: service_healthy }
 
 volumes:
   db-data:

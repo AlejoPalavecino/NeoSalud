@@ -77,6 +77,8 @@ La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nomb
 
 La maqueta completa sigue en `maqueta/` y en línea en https://alejopalavecino.github.io/NeoSalud/.
 
+Para probar todo de forma ordenada y anotar lo que falta, seguir la [guía de pruebas (QA / QC)](./guia-pruebas-qa.md).
+
 ### Si algo falla
 
 | Problema | Solución |

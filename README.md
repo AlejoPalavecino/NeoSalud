@@ -2,7 +2,7 @@
 
 Sistema de control clínico y gestión para Servicios de Neonatología / UCIN.
 
-> **Estado:** fase de validación con la clínica mediante una maqueta navegable con **datos ficticios**. No contiene ni debe contener datos reales de pacientes.
+> **Estado (02/12/2026):** producto con las etapas 0 a 6 terminadas, en pruebas en computadoras locales con **datos ficticios** ([roadmap](docs/roadmap.md)). Falta la puesta en producción (etapa 7). No contiene ni debe contener datos reales de pacientes.
 
 ## Maqueta navegable
 
@@ -17,7 +17,7 @@ Sistema de control clínico y gestión para Servicios de Neonatología / UCIN.
 
 Cada push a `main` que modifique `maqueta/` vuelve a publicar el sitio mediante el workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml).
 
-## Producto (en construcción)
+## Producto
 
 Next.js + TypeScript + PostgreSQL ([diseño](docs/10-diseno-implementacion.md), [tareas](odd/tasks/)).
 
@@ -27,7 +27,7 @@ Para verlo en una computadora con Docker:
 docker compose up --build    # http://localhost:3000
 ```
 
-Usuarios de prueba, 2FA de demostración y pasos para desarrollar: [guía de instalación local](docs/guia-instalacion-local.md). Convenciones del proyecto en [`CLAUDE.md`](CLAUDE.md).
+Usuarios de prueba, 2FA de demostración y pasos para desarrollar: [guía de instalación local](docs/guia-instalacion-local.md). Para probarlo a fondo: [guía de pruebas (QA / QC)](docs/guia-pruebas-qa.md). Convenciones del proyecto en [`CLAUDE.md`](CLAUDE.md).
 
 ## Documentación
 
