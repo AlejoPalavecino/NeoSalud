@@ -34,3 +34,25 @@ describe("matriz de permisos (docs/01 §4)", () => {
     expect(full.sort()).toEqual(["HEAD_OF_SERVICE", "STAFF_NEONATOLOGIST"]);
   });
 });
+
+describe("permisos efectivos con ajustes de la jefatura", () => {
+  it("un ajuste agrega o quita permisos", async () => {
+    const { effectiveFrom } = await import("./matrix");
+    const set = effectiveFrom(Role.RESIDENT, [
+      { permission: "signDocuments", granted: true },
+      { permission: "viewStats", granted: false },
+      { permission: "inexistente", granted: true },
+    ]);
+    expect(set.has("signDocuments")).toBe(true);
+    expect(set.has("viewStats")).toBe(false);
+  });
+  it("los permisos fijos no se pueden cambiar", async () => {
+    const { effectiveFrom } = await import("./matrix");
+    expect(
+      effectiveFrom(Role.HEAD_OF_SERVICE, [{ permission: "manageUsers", granted: false }]).has("manageUsers"),
+    ).toBe(true);
+    expect(
+      effectiveFrom(Role.IT_ADMIN, [{ permission: "viewClinical", granted: true }]).has("viewClinical"),
+    ).toBe(false);
+  });
+});

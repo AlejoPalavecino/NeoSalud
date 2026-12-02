@@ -1,19 +1,62 @@
-import { UnderConstruction } from "@/components/ui/under-construction";
-import { requirePagePermission } from "@/server/access";
+import { AdmissionList, type AdmissionListItem } from "@/components/clinical/admission-list";
+import { QuickAdmissionForm } from "@/components/clinical/quick-admission-form";
+import { hasPermission, requirePagePermission } from "@/server/access";
+import { todayAR } from "@/server/clinical/today";
+import { unitOverview } from "@/server/clinical/unit";
+import { prisma } from "@/server/db/client";
 
 export const metadata = { title: "Ingreso · NeoSalud" };
 
-const TITLE = "Ingreso";
-const DESC = "Ficha de ingreso condicional, calculadoras y borrador firmado.";
-const STAGE = "Etapa 3";
-const FEATURES = [
-  "Ficha por secciones con ramas que se abren y cierran sin dejar datos huérfanos",
-  "Fenton 2025 e Intergrowth-21st, Kaiser, CRIB II y Neocosur",
-  "Diagnósticos con SNOMED CT y CIE-10",
-  "Borrador de ingreso con aviso de desfasaje, firma y PDF",
-];
-
-export default async function Page() {
-  await requirePagePermission("viewClinical");
-  return <UnderConstruction title={TITLE} description={DESC} stage={STAGE} features={FEATURES} />;
+export default async function IngresosPage({ searchParams }: { searchParams: Promise<{ sector?: string }> }) {
+  const session = await requirePagePermission("viewClinical");
+  const { sector } = await searchParams;
+  const today = todayAR();
+  const unit = await unitOverview(prisma, today);
+  const canCreate = await hasPermission(session, "createPatient");
+  const items: AdmissionListItem[] = [
+    ...unit.unsignedAdm.map((p) => ({
+      ...p,
+      group: "pending" as const,
+      note: p.status === "ingreso_incompleto" ? "Ingreso incompleto" : "Sin firmar",
+    })),
+    ...unit.active
+      .filter((p) => p.admissionSigned && p.status !== "ingreso_incompleto")
+      .map((p) => ({ ...p, group: "signed" as const, note: "Firmado" })),
+  ];
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Ingreso</h1>
+          <p className="page-desc">
+            El ingreso rápido abre la cuna con lo mínimo; la ficha completa (antecedentes, parto, reanimación
+            y diagnósticos) se termina después y se firma.
+          </p>
+        </div>
+      </div>
+      <div className="ing-grid">
+        {canCreate && (
+          <section className="panel" id="ingreso-rapido">
+            <div className="panel-head">
+              <div>
+                <h2 className="panel-title">Ingreso rápido</h2>
+                <p className="panel-sub">
+                  Solo el nombre es obligatorio. Lo que no completes queda «Sin responder»: la app nunca
+                  inventa datos clínicos
+                </p>
+              </div>
+            </div>
+            <div className="panel-body">
+              <QuickAdmissionForm
+                sectors={unit.sectors.map((s) => ({ id: s.id, name: s.name }))}
+                presetSector={sector}
+                today={today}
+              />
+            </div>
+          </section>
+        )}
+        <AdmissionList items={items} />
+      </div>
+    </>
+  );
 }

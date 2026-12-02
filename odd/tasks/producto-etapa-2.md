@@ -37,39 +37,39 @@ Tablas nuevas (ADR-004): `sectors`, `patients`, `admissions` (con columnas promo
 - **Blocker:** none
 
 ### TASK-003 — Ingreso rápido y fichas de ingreso
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** Pantalla «Ingreso» como la maqueta: formulario rápido (nombre obligatorio, el resto opcional), «Crear y seguir ingresando» / «Crear y completar la ficha», lista de fichas con buscador y datos del ingreso sin responder; solo roles con permiso de ingresar; alta auditada.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `/ingresos`: formulario rápido igual a la maqueta (nombre obligatorio; «Crear y seguir ingresando» vacía el formulario y avisa el código; «Crear y completar la ficha» abre el paciente), lista de fichas por completar o firmar y firmadas con buscador sin tildes y cantidad de datos del ingreso sin responder. Solo con permiso «Ingresar pacientes». Verificado en navegador.
 - **Blocker:** none
 
 ### TASK-004 — Inicio: tablero y mapa de cunas
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Indicadores, «Para resolver», actividad reciente y mapa de cunas como la maqueta, calculados con el motor; cuna libre abre el ingreso rápido en ese sector; buscador por nombre, HC o DNI materno.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `/inicio` con la cohorte: 6 indicadores (19 internados, 3 ingresos sin firmar, 19 con datos por completar…), «Para resolver», actividad reciente de la bitácora y mapa de cunas por sector con buscador; cuna libre abre el ingreso rápido con el sector elegido; cada cuna abre el paso que necesita atención. Lógica portada de la maqueta a `src/clinical-engine/unit.ts`. Hoja de estilos de la maqueta incorporada tal cual (`src/app/maqueta.css`) para que el aspecto coincida. 0 errores de consola.
 - **Blocker:** none
 
 ### TASK-005 — Encabezado del paciente y pase de sector
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Encabezado persistente y pasos de la internación; pase de sector con motivo, historial y auditoría; solo con permiso de cargar datos clínicos.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `/pacientes/[código]/{ingreso,internacion,egreso}`: encabezado como la maqueta (estado, EG, peso, día de vida, sector, ID, HC) y los tres pasos con su estado (firmado, con cambios posteriores, días de internación, cronología abierta, epicrisis); el menú resalta «Ingreso» u «Hospitalización» según el paso. Pase de sector con motivo e historial (con permiso de cargar datos clínicos). Contenido de cada paso: «En construcción · Etapa 3/4/5».
 - **Blocker:** none
 
 ### TASK-006 — Administración: usuarios, roles y auditoría
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Alta de usuario con contraseña temporal (obliga a cambiarla y a configurar 2FA), edición, desactivación, reinicio de contraseña y de 2FA; permisos por rol editables por la jefatura (la jefatura no puede quitarse la administración); bitácora filtrable por usuario, acción y fecha; todo auditado.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `/administracion` con pestañas Usuarios, Roles y permisos, Auditoría. Alta con contraseña temporal mostrada una sola vez (obliga a cambiarla y a configurar 2FA), edición, desactivación (cierra sesiones), nueva contraseña, reinicio de 2FA; permisos por rol editables con permisos fijos (jefatura no se quita la administración; administración TI nunca ve datos clínicos) y que se aplican a menús y acciones; bitácora filtrable por usuario, tipo, registro y fechas, paginada. 5 tests de integración y 2 unitarios.
 - **Blocker:** none
 
 ### TASK-007 — Recorridos y contraste de la etapa
-- **State:** TODO
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-003, TASK-004, TASK-005, TASK-006
 - **Owner:** orchestrator
 - **Acceptance:** Playwright: recorrido 1 de docs/02 (censo y permisos por rol), ingreso rápido, pase de sector, alta de usuario; indicadores del Inicio iguales a los de la maqueta con la cohorte ficticia; corre también contra `docker compose up`.

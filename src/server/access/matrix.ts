@@ -68,3 +68,39 @@ export const ROLE_LABELS: Record<Role, string> = {
 export function can(role: Role, permission: Permission): boolean {
   return ROLE_PERMISSIONS[role].includes(permission);
 }
+
+/** Permisos que no se pueden cambiar desde Administración (maqueta: «fijo»). */
+export const LOCKED: Partial<Record<Role, Partial<Record<Permission, boolean>>>> = {
+  // La jefatura no puede quitarse la administración: dejaría el servicio sin quien administre.
+  HEAD_OF_SERVICE: { manageUsers: true },
+  // Administración TI: sin acceso a datos clínicos (docs/01 §4), siempre administra usuarios.
+  IT_ADMIN: {
+    manageUsers: true,
+    viewClinical: false,
+    createPatient: false,
+    editClinical: false,
+    signDocuments: false,
+    importFiles: false,
+    viewStats: false,
+    exportPseudonymized: false,
+    exportFull: false,
+  },
+};
+
+/** Permisos efectivos: matriz por defecto + ajustes de la jefatura + permisos fijos. */
+export function effectiveFrom(
+  role: Role,
+  overrides: readonly { permission: string; granted: boolean }[],
+): Set<Permission> {
+  const set = new Set<Permission>(ROLE_PERMISSIONS[role]);
+  for (const o of overrides) {
+    if (!(o.permission in PERMISSIONS)) continue;
+    if (o.granted) set.add(o.permission as Permission);
+    else set.delete(o.permission as Permission);
+  }
+  for (const [p, v] of Object.entries(LOCKED[role] ?? {})) {
+    if (v) set.add(p as Permission);
+    else set.delete(p as Permission);
+  }
+  return set;
+}

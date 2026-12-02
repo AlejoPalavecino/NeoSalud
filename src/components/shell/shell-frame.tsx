@@ -11,6 +11,14 @@ import type { NavItem } from "./nav";
 export type ShellUser = { fullName: string; roleLabel: string; initials: string; license: string | null };
 export type EnvInfo = { title: string; detail: string } | null;
 
+// Sección del menú que corresponde a la ruta (maqueta navSection: la ficha de ingreso de un paciente
+// pertenece a «Ingreso»; internación y egreso, a «Hospitalización y epicrisis»).
+function activeHref(pathname: string): string {
+  const patient = /^\/pacientes\/[^/]+\/([^/]+)/.exec(pathname);
+  if (patient) return patient[1] === "ingreso" ? "/ingresos" : "/hospitalizacion";
+  return "/" + (pathname.split("/")[1] ?? "");
+}
+
 export function ShellFrame({
   groups,
   user,
@@ -44,7 +52,7 @@ export function ShellFrame({
             </span>
           </Link>
           <button
-            className="icon-btn lg:hidden"
+            className="icon-btn mobile-only"
             type="button"
             aria-label="Cerrar menú"
             onClick={() => setOpen(false)}
@@ -57,7 +65,7 @@ export function ShellFrame({
             <div className="nav-group" key={g.label}>
               <span className="nav-group-label">{g.label}</span>
               {g.items.map((it) => {
-                const active = pathname === it.href || pathname.startsWith(`${it.href}/`);
+                const active = activeHref(pathname) === it.href;
                 return (
                   <Link
                     key={it.href}
@@ -66,8 +74,10 @@ export function ShellFrame({
                     aria-current={active ? "page" : undefined}
                     onClick={() => setOpen(false)}
                   >
-                    <Icon name={it.icon} />
-                    <span>{it.label}</span>
+                    <span className="nav-item-main">
+                      <Icon name={it.icon} />
+                      <span>{it.label}</span>
+                    </span>
                   </Link>
                 );
               })}
@@ -91,7 +101,7 @@ export function ShellFrame({
         <header className="topbar">
           <div className="flex min-w-0 items-center gap-3">
             <button
-              className="icon-btn lg:hidden"
+              className="icon-btn mobile-only"
               type="button"
               aria-label="Abrir menú"
               aria-controls="rail"

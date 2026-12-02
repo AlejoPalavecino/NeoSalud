@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./maqueta.css" layer(components);
 
 /* Tokens del estilo «sala cálida» de la maqueta (maqueta/styles.css).
    Fondo crema y superficies marfil para guardias largas; acento verde azulado para acción. */
@@ -400,6 +401,15 @@
     justify-content: center;
     cursor: pointer;
   }
+  /* Botones del cajón: solo en pantallas chicas (mismo corte que la maqueta). */
+  .icon-btn.mobile-only {
+    display: none;
+  }
+  @media (max-width: 1040px) {
+    .icon-btn.mobile-only {
+      display: inline-flex;
+    }
+  }
   .main-canvas {
     padding: 28px;
     max-width: 1440px;
@@ -425,26 +435,5 @@
     font-weight: 600;
     background: var(--color-na-bg);
     color: var(--color-na-ink);
-  }
-
-  /* Menú lateral como cajón en pantallas chicas (maqueta: .rail.open + .drawer-scrim). */
-  @media (max-width: 1023px) {
-    .rail {
-      position: fixed;
-      left: 0;
-      top: 0;
-      transform: translateX(-100%);
-      transition: transform 0.2s ease;
-      box-shadow: var(--shadow-float);
-    }
-    .rail[data-open="true"] {
-      transform: translateX(0);
-    }
-    .topbar {
-      padding: 0 16px;
-    }
-    .main-canvas {
-      padding: 18px 16px;
-    }
   }
 }

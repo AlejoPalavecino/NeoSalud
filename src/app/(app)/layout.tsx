@@ -1,6 +1,6 @@
 import { ShellFrame, type EnvInfo } from "@/components/shell/shell-frame";
 import { NAV_GROUPS } from "@/components/shell/nav";
-import { can, ROLE_LABELS } from "@/server/access";
+import { permissionsFor, ROLE_LABELS } from "@/server/access";
 import { requireUser } from "@/server/auth";
 import { env } from "@/server/env";
 
@@ -28,9 +28,10 @@ function envInfo(): EnvInfo {
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const s = await requireUser();
+  const perms = await permissionsFor(s.user.role);
   const groups = NAV_GROUPS.map((g) => ({
     label: g.label,
-    items: g.items.filter((it) => can(s.user.role, it.permission)),
+    items: g.items.filter((it) => perms.has(it.permission)),
   })).filter((g) => g.items.length > 0);
   return (
     <ShellFrame

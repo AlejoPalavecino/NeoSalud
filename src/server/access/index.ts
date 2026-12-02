@@ -1,9 +1,23 @@
 import { notFound } from "next/navigation";
+import { cache } from "react";
+import type { Role } from "@/generated/prisma/enums";
 import { requireUser } from "@/server/auth";
 import type { CurrentSession } from "@/server/auth/service";
-import { can, type Permission } from "./matrix";
+import { prisma } from "@/server/db/client";
+import { effectiveFrom, type Permission } from "./matrix";
 
-export { can, PERMISSIONS, ROLE_LABELS, ROLE_PERMISSIONS, type Permission } from "./matrix";
+export { Role } from "@/generated/prisma/enums";
+export { can, LOCKED, PERMISSIONS, ROLE_LABELS, ROLE_PERMISSIONS, type Permission } from "./matrix";
+
+/** Permisos efectivos del rol (una consulta por pedido). */
+export const permissionsFor = cache(async (role: Role): Promise<Set<Permission>> => {
+  const overrides = await prisma.rolePermission.findMany({ where: { role } });
+  return effectiveFrom(role, overrides);
+});
+
+export async function hasPermission(session: CurrentSession, permission: Permission): Promise<boolean> {
+  return (await permissionsFor(session.user.role)).has(permission);
+}
 
 export class ForbiddenError extends Error {
   constructor(permission: Permission) {
@@ -18,13 +32,13 @@ export class ForbiddenError extends Error {
  */
 export async function requirePermission(permission: Permission): Promise<CurrentSession> {
   const session = await requireUser();
-  if (!can(session.user.role, permission)) throw new ForbiddenError(permission);
+  if (!(await hasPermission(session, permission))) throw new ForbiddenError(permission);
   return session;
 }
 
 /** Igual que requirePermission, pero para páginas: sin permiso muestra «no encontrada». */
 export async function requirePagePermission(permission: Permission): Promise<CurrentSession> {
   const session = await requireUser();
-  if (!can(session.user.role, permission)) notFound();
+  if (!(await hasPermission(session, permission))) notFound();
   return session;
 }

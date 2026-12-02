@@ -26,6 +26,8 @@ const include = {
   sector: true,
   sections: true,
   events: { orderBy: { occurredOn: "asc" as const } },
+  // Documento vigente de cada tipo (los enmendados quedan como historial).
+  documents: { where: { status: { not: "amended" as const } }, orderBy: { createdAt: "desc" as const } },
 };
 
 type AdmissionWithAll = Awaited<ReturnType<typeof fetchAdmissions>>[number];

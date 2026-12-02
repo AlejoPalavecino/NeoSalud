@@ -1,0 +1,86 @@
+import type { Prisma } from "@/generated/prisma/client";
+import type { Db } from "@/server/db/client";
+
+// Consulta de la bitácora (maqueta auditHtml), filtrable por usuario, tipo de acción, registro y fecha.
+
+export const ACTION_LABELS: Record<string, string> = {
+  "auth.password_ok": "Contraseña correcta (falta 2FA)",
+  "auth.login": "Ingreso",
+  "auth.login_recovery_code": "Ingreso con código de recuperación",
+  "auth.new_device": "Ingreso desde un dispositivo nuevo",
+  "auth.locked": "Bloqueo por intentos fallidos",
+  "auth.logout": "Salida",
+  "auth.password_changed": "Cambio de contraseña",
+  "auth.totp_enabled": "Activación de 2FA",
+  "auth.session_revoked": "Cierre de sesión",
+  "admin.user_created": "Alta de usuario",
+  "admin.user_updated": "Edición de usuario",
+  "admin.user_deactivated": "Baja de usuario",
+  "admin.user_reactivated": "Reactivación de usuario",
+  "admin.password_reset": "Reinicio de contraseña",
+  "admin.totp_reset": "Reinicio de 2FA",
+  "admin.permission_changed": "Cambio de permisos",
+  "admission.create": "Ingreso rápido",
+  "admission.sector_changed": "Pase interno de sector",
+  "admission.seed_demo": "Carga de datos de demostración",
+  "record.section_saved": "Cambio en la ficha",
+  "user.seed": "Usuario de demostración",
+};
+
+export const ACTION_GROUPS = [
+  { id: "auth", label: "Acceso" },
+  { id: "admin", label: "Administración" },
+  { id: "admission", label: "Internaciones" },
+  { id: "record", label: "Ficha clínica" },
+] as const;
+
+export type AuditFilters = {
+  userId?: string;
+  group?: string;
+  entityId?: string;
+  from?: string;
+  to?: string;
+  page?: number;
+};
+
+export const AUDIT_PAGE_SIZE = 50;
+
+export async function auditPage(db: Db, f: AuditFilters) {
+  const where: Prisma.AuditLogWhereInput = {};
+  if (f.userId) where.userId = f.userId;
+  if (f.group) where.action = { startsWith: `${f.group}.` };
+  if (f.entityId) where.entityId = { contains: f.entityId.trim(), mode: "insensitive" };
+  if (f.from || f.to)
+    where.at = {
+      ...(f.from ? { gte: new Date(`${f.from}T03:00:00Z`) } : {}),
+      ...(f.to ? { lt: new Date(new Date(`${f.to}T03:00:00Z`).getTime() + 86_400_000) } : {}),
+    };
+  const page = Math.max(1, f.page ?? 1);
+  const [rows, total, users] = await Promise.all([
+    db.auditLog.findMany({
+      where,
+      orderBy: { id: "desc" },
+      skip: (page - 1) * AUDIT_PAGE_SIZE,
+      take: AUDIT_PAGE_SIZE,
+    }),
+    db.auditLog.count({ where }),
+    db.user.findMany({ select: { id: true, fullName: true } }),
+  ]);
+  const nameOf = new Map(users.map((u) => [u.id, u.fullName]));
+  return {
+    total,
+    page,
+    pages: Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE)),
+    rows: rows.map((r) => ({
+      id: r.id.toString(),
+      at: r.at,
+      user: r.userId ? (nameOf.get(r.userId) ?? "Usuario eliminado") : "Sistema",
+      role: r.role,
+      action: ACTION_LABELS[r.action] ?? r.action,
+      entity: r.entity,
+      entityId: r.entity === "user" ? (nameOf.get(r.entityId ?? "") ?? r.entityId) : r.entityId,
+      ip: r.ip,
+      diff: r.diff,
+    })),
+  };
+}
