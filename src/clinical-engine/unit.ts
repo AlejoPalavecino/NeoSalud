@@ -48,20 +48,57 @@ export function admissionMissingCore(rec: ClinicalRecord) {
   );
 }
 
-export const HOSPITALIZATION_TABS = [
-  { id: "respiratorio", label: "Respiratorio" },
-  { id: "cardio", label: "Cardiovascular" },
-  { id: "infeccioso", label: "Infeccioso" },
-  { id: "nutricion", label: "Nutrición y crecimiento" },
-  { id: "prematurez", label: "Prematurez", applies: "preterm" as const },
-  { id: "neuro", label: "Neurológico" },
-  { id: "hemato", label: "Hematología" },
-  { id: "accesos", label: "Accesos vasculares" },
-  { id: "procedimientos", label: "Procedimientos" },
-  { id: "epicrisis", label: "Epicrisis y egreso" },
-] as const;
+/** Registro de una pestaña: una cronología o una tabla seriada. */
+export type TabPanel = {
+  id: "resp" | "nutr" | "iaas" | "cath" | "tx" | "rop" | "surg" | "growth" | "labs";
+  /** Va antes de las preguntas del sistema. */
+  before?: boolean;
+  /** Pregunta que lo habilita: aparece cuando vale «Sí» (como en la referencia). */
+  when?: string;
+};
 
-function tabSections(rec: ClinicalRecord, tabId: string, asOf: string): readonly Section[] {
+export type HospitalizationTab = {
+  id: string;
+  label: string;
+  applies?: ContextFlag;
+  panels?: readonly TabPanel[];
+};
+
+// maqueta/app.js HE_TABS (sin «Resumen», que no tiene preguntas).
+export const HOSPITALIZATION_TABS: readonly HospitalizationTab[] = [
+  { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }] },
+  { id: "cardio", label: "Cardiovascular" },
+  { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }] },
+  {
+    id: "nutricion",
+    label: "Nutrición y crecimiento",
+    panels: [
+      { id: "nutr", before: true },
+      { id: "growth", when: "growthSeries" },
+    ],
+  },
+  {
+    id: "prematurez",
+    label: "Prematurez",
+    applies: "preterm",
+    panels: [
+      { id: "labs", when: "biweeklyLabs" },
+      { id: "rop", when: "ropScreening" },
+    ],
+  },
+  { id: "neuro", label: "Neurológico" },
+  { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded" }] },
+  { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
+  { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
+  { id: "epicrisis", label: "Epicrisis y egreso" },
+];
+
+/** Registros de la pestaña que corresponde mostrar según las respuestas. */
+export function shownPanels(rec: ClinicalRecord, tab: HospitalizationTab): readonly TabPanel[] {
+  return (tab.panels ?? []).filter((x) => !x.when || rec.values[x.when] === "Sí");
+}
+
+export function tabSections(rec: ClinicalRecord, tabId: string, asOf: string): readonly Section[] {
   if (tabId === "epicrisis") return DISCHARGE_SECTIONS;
   return HOSPITALIZATION_SECTIONS.filter((s) => s.tab === tabId && appliesTo(rec, s.applies, asOf));
 }
@@ -79,9 +116,7 @@ export function tabProgress(rec: ClinicalRecord, tabId: string, asOf: string) {
 export function hasHospitalizationPending(rec: ClinicalRecord, asOf: string): boolean {
   return HOSPITALIZATION_TABS.some(
     (t) =>
-      t.id !== "epicrisis" &&
-      appliesTo(rec, "applies" in t ? t.applies : undefined, asOf) &&
-      tabProgress(rec, t.id, asOf).missing > 0,
+      t.id !== "epicrisis" && appliesTo(rec, t.applies, asOf) && tabProgress(rec, t.id, asOf).missing > 0,
   );
 }
 

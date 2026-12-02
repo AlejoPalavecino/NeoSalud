@@ -30,11 +30,11 @@ La internación, igual a la maqueta (`maqueta/app.js`: `viewHE`, `heTabHtml`, `h
 - **Blocker:** none
 
 ### TASK-002 — Pestañas por sistema con sus preguntas
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Pestañas con avance (pendientes, ✓, «no aplica», «al alta») como la maqueta; preguntas por sistema con ramas y guardado automático (mismo componente que Ingreso); secciones de prematuros y DBP solo cuando aplican; cronologías que aparecen cuando su pregunta habilitante es «Sí».
-- **Evidence:**
+- **Evidence:** estado de la ficha extraído a `src/components/record/use-record-state.tsx` (lo usan `AdmissionForm` y `HospitalizationView`); guardado por sección movido a `pacientes/[code]/record-actions.ts`. Pestañas y registros habilitados en `HOSPITALIZATION_TABS`/`shownPanels` (`src/clinical-engine/unit.ts`); resumen por sistema en `src/clinical-engine/summary.ts`. Contraste `tests/contrast/hospitalization-tabs.test.ts`: aplica, avance, registros visibles, datos de cada tarjeta y alertas iguales a la maqueta en los 30 pacientes ficticios. E2E `tests/e2e/internacion.spec.ts` (no aplica en término, contador que baja al responder, transfusiones habilitadas con «Sí», guardado y recarga). `pnpm check` en verde (274 tests) y los 23 e2e en verde.
 - **Blocker:** none
 
 ### TASK-003 — Cronologías en pantalla

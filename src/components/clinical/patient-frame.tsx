@@ -33,29 +33,8 @@ export async function PatientFrame({
   );
 }
 
-export function StepUnderConstruction({ step }: { step: "ingreso" | "internacion" | "egreso" }) {
+export function StepUnderConstruction({ step }: { step: "egreso" }) {
   const info = {
-    ingreso: {
-      title: "Ficha de ingreso",
-      stage: "Etapa 3",
-      description: "La ficha completa del ingreso, sus calculadoras, el borrador y la firma.",
-      features: [
-        "Las 6 secciones de la ficha, con ramas que se abren y cierran sin dejar datos huérfanos",
-        "Kaiser, INTERGROWTH-21st, Neocosur (y Fenton y CRIB II cuando lleguen los datos oficiales)",
-        "Diagnósticos con SNOMED CT y CIE-10, perfil de indicaciones",
-        "Borrador con aviso de desfasaje, firma con contraseña y 2FA, y PDF",
-      ],
-    },
-    internacion: {
-      title: "Internación",
-      stage: "Etapa 4",
-      description: "Datos por sistema y las 7 cronologías, con sus resúmenes calculados.",
-      features: [
-        "Respiratorio, cardiovascular, infeccioso, nutrición, prematurez, neurológico, hematología, accesos y procedimientos",
-        "Cronologías con cobertura (incompleta / completa al corte)",
-        "Resúmenes: días de soporte, DBP, días-catéter, peor ROP",
-      ],
-    },
     egreso: {
       title: "Egreso y epicrisis",
       stage: "Etapa 5",

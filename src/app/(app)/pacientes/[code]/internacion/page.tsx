@@ -1,12 +1,38 @@
-import { PatientFrame, StepUnderConstruction } from "@/components/clinical/patient-frame";
+import { notFound } from "next/navigation";
+import { PatientFrame } from "@/components/clinical/patient-frame";
+import { HospitalizationView } from "@/components/hospitalization/hospitalization-view";
+import { hasPermission, requirePagePermission } from "@/server/access";
+import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
+import { todayAR } from "@/server/clinical/today";
+import { prisma } from "@/server/db/client";
 
-export const metadata = { title: "Paciente · NeoSalud" };
+export const metadata = { title: "Internación · NeoSalud" };
 
-export default async function Page({ params }: { params: Promise<{ code: string }> }) {
-  const { code } = await params;
+export default async function InternacionPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const session = await requirePagePermission("viewClinical");
+  const code = decodeURIComponent((await params).code);
+  const { tab } = await searchParams;
+  const [a] = await loadAdmissions(prisma, { code });
+  if (!a) notFound();
+  const versions = Object.fromEntries(a.raw.sections.map((s) => [s.section, s.version]));
+  const meta = (a.raw.sections.find((s) => s.section === META_SECTION)?.data ?? {}) as MetaData;
   return (
     <PatientFrame code={code} current="internacion">
-      <StepUnderConstruction step="internacion" />
+      <HospitalizationView
+        code={code}
+        base={a.record}
+        versions={versions}
+        meta={meta}
+        asOf={todayAR()}
+        canEdit={await hasPermission(session, "editClinical")}
+        initialTab={tab}
+      />
     </PatientFrame>
   );
 }

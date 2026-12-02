@@ -1,0 +1,220 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { clinicalContext } from "@/clinical-engine/context";
+import type { ClinicalRecord } from "@/clinical-engine/record";
+import { ALL_SECTIONS, type FieldValue } from "@/clinical-schema";
+import {
+  saveMetaAction,
+  saveSectionAction,
+  type SaveResult,
+} from "@/app/(app)/pacientes/[code]/record-actions";
+import type { MetaData } from "@/server/clinical/record";
+
+// Estado de la ficha que comparten Ingreso e Internación: valores, guardado automático por sección
+// con control de versión, avisos de conflicto y de datos descartados por la poda.
+
+type SaveState = "idle" | "pending" | "saving" | "saved" | "error";
+export type Notice = { tone: "warn" | "danger"; text: string; reload?: boolean };
+
+const TYPING_DELAY = 800;
+
+const SECTION_OF = new Map<string, string>();
+for (const s of ALL_SECTIONS) for (const f of s.fields) SECTION_OF.set(f.key, s.id);
+
+export function useRecordState({
+  code,
+  base,
+  versions: initialVersions,
+  meta: initialMeta,
+}: {
+  code: string;
+  base: ClinicalRecord;
+  versions: Record<string, number>;
+  meta: MetaData;
+}) {
+  const [values, setValues] = useState<Record<string, FieldValue>>(base.values as Record<string, FieldValue>);
+  const [raw, setRaw] = useState<Record<string, string>>({});
+  const [meta, setMeta] = useState<MetaData>(initialMeta);
+  const [status, setStatus] = useState<Record<string, SaveState>>({});
+  const [notice, setNotice] = useState<Notice | null>(null);
+
+  const versions = useRef<Record<string, number>>({ ...initialVersions });
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const queue = useRef<Record<string, Promise<void>>>({});
+  const editSeq = useRef<Record<string, number>>({});
+  const seq = useRef(0);
+  const latest = useRef(values);
+  useEffect(() => {
+    latest.current = values;
+  }, [values]);
+
+  const ctx = useMemo(() => clinicalContext(values), [values]);
+  const rec: ClinicalRecord = useMemo(
+    () => ({
+      ...base,
+      values,
+      diagnoses: meta.diagnoses ?? [],
+      dxSnomed: meta.dxSnomed ?? {},
+      dxCustom: meta.dxCustom ?? {},
+      indicationProfile: meta.indicationProfile ?? null,
+      neocosurMort: meta.neocosurMort ?? null,
+      neocosurHic: meta.neocosurHic ?? null,
+    }),
+    [base, values, meta],
+  );
+
+  /** Aplica la respuesta del servidor (autoridad) sin pisar lo que se siguió escribiendo. */
+  const applyServer = useCallback((r: Extract<SaveResult, { ok: true }>, sentAt: number) => {
+    versions.current = { ...versions.current, ...r.versions };
+    setValues((cur) => {
+      const next: Record<string, FieldValue> = {};
+      const keys = new Set([...Object.keys(cur), ...Object.keys(r.values)]);
+      for (const k of keys) {
+        const editedAfter = (editSeq.current[k] ?? 0) > sentAt;
+        const v = editedAfter ? cur[k] : r.values[k];
+        if (v !== undefined && v !== null) next[k] = v;
+      }
+      return next;
+    });
+    setMeta(r.meta);
+    if (r.discarded.length)
+      setNotice({
+        tone: "warn",
+        text: `Se descartó lo que dependía de una respuesta que cambió: ${r.discarded.map((d) => d.label).join(", ")}. Quedó registrado en la auditoría.`,
+      });
+  }, []);
+
+  const saveNow = useCallback(
+    (sectionId: string) => {
+      const run = async () => {
+        const section = ALL_SECTIONS.find((s) => s.id === sectionId)!;
+        const data = Object.fromEntries(section.fields.map((f) => [f.key, latest.current[f.key] ?? null]));
+        const sentAt = ++seq.current;
+        setStatus((s) => ({ ...s, [sectionId]: "saving" }));
+        const r = await saveSectionAction(code, sectionId, data, versions.current[sectionId] ?? 0);
+        if (r.ok) {
+          applyServer(r, sentAt);
+          setStatus((s) => ({ ...s, [sectionId]: "saved" }));
+        } else {
+          setStatus((s) => ({ ...s, [sectionId]: "error" }));
+          setNotice({ tone: "danger", text: r.error, reload: r.conflict });
+        }
+      };
+      queue.current[sectionId] = (queue.current[sectionId] ?? Promise.resolve()).then(run, run);
+    },
+    [applyServer, code],
+  );
+
+  const onChange = useCallback(
+    (key: string, value: FieldValue, opts?: { raw?: string; immediate?: boolean }) => {
+      editSeq.current[key] = ++seq.current;
+      setValues((cur) => {
+        const next = { ...cur };
+        if (value === null) delete next[key];
+        else next[key] = value;
+        latest.current = next;
+        return next;
+      });
+      setRaw((r) => {
+        const n = { ...r };
+        if (opts?.raw === undefined) delete n[key];
+        else n[key] = opts.raw;
+        return n;
+      });
+      const sectionId = SECTION_OF.get(key)!;
+      setStatus((s) => ({ ...s, [sectionId]: "pending" }));
+      clearTimeout(timers.current[sectionId]);
+      timers.current[sectionId] = setTimeout(() => saveNow(sectionId), opts?.immediate ? 0 : TYPING_DELAY);
+    },
+    [saveNow],
+  );
+
+  // Avisa si se cierra la página con cambios sin guardar.
+  useEffect(() => {
+    const t = timers.current;
+    const warn = (e: BeforeUnloadEvent) => {
+      if (Object.values(t).length && Object.values(status).some((s) => s === "pending" || s === "saving"))
+        e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [status]);
+
+  /** Guarda ya todo lo pendiente y espera a que termine (antes de generar el borrador o firmar). */
+  const flush = useCallback(async () => {
+    for (const [sectionId, t] of Object.entries(timers.current)) {
+      clearTimeout(t);
+      delete timers.current[sectionId];
+      if (status[sectionId] === "pending") saveNow(sectionId);
+    }
+    await Promise.all(Object.values(queue.current));
+  }, [saveNow, status]);
+
+  const saveMeta = useCallback(
+    async (patch: Partial<MetaData>) => {
+      const sentAt = ++seq.current;
+      const r = await saveMetaAction(code, patch, versions.current._meta ?? 0);
+      if (r.ok) applyServer(r, sentAt);
+      else setNotice({ tone: "danger", text: r.error, reload: r.conflict });
+      return r;
+    },
+    [applyServer, code],
+  );
+
+  const statusPill = useCallback(
+    (sectionId: string) => {
+      const st = status[sectionId];
+      if (!st || st === "idle") return null;
+      const text = { pending: "Sin guardar", saving: "Guardando…", saved: "Guardado", error: "No se guardó" }[
+        st
+      ];
+      const cls = { pending: "status-na", saving: "status-na", saved: "status-ok", error: "status-danger" }[
+        st
+      ];
+      return (
+        <span className={`status-pill ${cls}`} role="status">
+          {text}
+        </span>
+      );
+    },
+    [status],
+  );
+
+  return { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill };
+}
+
+export function RecordNotices({
+  notice,
+  onClose,
+  canEdit,
+}: {
+  notice: Notice | null;
+  onClose: () => void;
+  canEdit: boolean;
+}) {
+  return (
+    <>
+      {!canEdit && (
+        <div className="banner banner-info" role="note">
+          Tu rol es de solo consulta en la ficha: podés ver los datos pero no modificarlos.
+        </div>
+      )}
+      {notice && (
+        <div className={`banner banner-${notice.tone}`} role="alert">
+          <div>{notice.text}</div>
+          <div className="flex gap-2">
+            {notice.reload && (
+              <button className="btn btn-secondary btn-sm" type="button" onClick={() => location.reload()}>
+                Recargar datos
+              </button>
+            )}
+            <button className="btn btn-ghost btn-sm" type="button" onClick={onClose}>
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

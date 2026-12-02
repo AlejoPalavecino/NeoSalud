@@ -1,11 +1,9 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { FieldValue } from "@/clinical-schema";
 import { requirePermission } from "@/server/access";
 import { auth, currentClient } from "@/server/auth";
 import { userMessage } from "@/server/clinical/actions-support";
-import { saveMeta, saveSection, VersionConflictError, type metaPatchSchema } from "@/server/clinical/census";
 import {
   amendDocument,
   DocumentRuleError,
@@ -13,82 +11,7 @@ import {
   saveDraftBody,
   validateAdmissionDocument,
 } from "@/server/clinical/documents";
-import { loadAdmission, META_SECTION, type MetaData } from "@/server/clinical/record";
 import { prisma } from "@/server/db/client";
-import type { z } from "zod";
-
-export type SaveResult =
-  | {
-      ok: true;
-      values: Record<string, FieldValue>;
-      versions: Record<string, number>;
-      meta: MetaData;
-      discarded: { key: string; label: string }[];
-    }
-  | { ok: false; conflict?: boolean; error: string };
-
-async function snapshot(admissionId: string) {
-  const a = (await loadAdmission(prisma, admissionId))!;
-  const versions = Object.fromEntries(a.raw.sections.map((s) => [s.section, s.version]));
-  const meta = (a.raw.sections.find((s) => s.section === META_SECTION)?.data ?? {}) as MetaData;
-  return { values: a.record.values as Record<string, FieldValue>, versions, meta };
-}
-
-/** Guarda una sección de la ficha (guardado automático del formulario). */
-export async function saveSectionAction(
-  code: string,
-  sectionId: string,
-  data: Record<string, unknown>,
-  version: number,
-): Promise<SaveResult> {
-  const session = await requirePermission("editClinical");
-  const a = await prisma.admission.findUnique({ where: { code } });
-  if (!a) return { ok: false, error: "Internación inexistente" };
-  try {
-    const r = await saveSection(
-      prisma,
-      { userId: session.user.id, role: session.user.role },
-      a.id,
-      sectionId,
-      data,
-      version,
-      await currentClient(),
-    );
-    revalidatePath(`/pacientes/${code}`, "layout");
-    return {
-      ok: true,
-      ...(await snapshot(a.id)),
-      discarded: r.discarded.map((d) => ({ key: d.key, label: d.label })),
-    };
-  } catch (e) {
-    return { ok: false, conflict: e instanceof VersionConflictError, error: userMessage(e) };
-  }
-}
-
-/** Guarda diagnósticos, perfil de indicaciones o resultados oficiales registrados. */
-export async function saveMetaAction(
-  code: string,
-  patch: Partial<MetaData>,
-  version: number,
-): Promise<SaveResult> {
-  const session = await requirePermission("editClinical");
-  const a = await prisma.admission.findUnique({ where: { code } });
-  if (!a) return { ok: false, error: "Internación inexistente" };
-  try {
-    await saveMeta(
-      prisma,
-      { userId: session.user.id, role: session.user.role },
-      a.id,
-      patch as z.input<typeof metaPatchSchema>, // se valida con Zod en saveMeta
-      version,
-      await currentClient(),
-    );
-    revalidatePath(`/pacientes/${code}`, "layout");
-    return { ok: true, ...(await snapshot(a.id)), discarded: [] };
-  } catch (e) {
-    return { ok: false, conflict: e instanceof VersionConflictError, error: userMessage(e) };
-  }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Borrador, firma y enmienda del ingreso.
