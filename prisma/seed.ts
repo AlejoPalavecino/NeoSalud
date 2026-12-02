@@ -6,6 +6,7 @@ import { writeAudit } from "../src/server/audit/audit";
 import { encrypt } from "../src/server/security/crypto";
 import { hashPassword } from "../src/server/security/password";
 import { DEMO_PASSWORD, DEMO_TOTP_SECRET, DEMO_USERS } from "./demo-users";
+import { seedCohort } from "./seed-cohort";
 
 async function main() {
   const envName = process.env.NEOSALUD_ENV ?? "dev";
@@ -49,6 +50,8 @@ async function main() {
   console.log(
     `Seed ${envName}: ${created} usuarios ficticios creados, ${DEMO_USERS.length - created} ya existían (contraseña «${DEMO_PASSWORD}»).`,
   );
+  const cohort = await seedCohort(prisma);
+  console.log(`Cohorte ficticia: ${cohort.created} internaciones creadas de ${cohort.total}.`);
   await prisma.$disconnect();
 }
 

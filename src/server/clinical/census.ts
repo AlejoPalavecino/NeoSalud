@@ -88,7 +88,7 @@ export const quickAdmissionSchema = z.object({
 export type QuickAdmissionInput = z.input<typeof quickAdmissionSchema>;
 
 /** Escribe las copias para listar y filtrar (columnas promovidas) desde los valores de las secciones. */
-async function syncPromoted(tx: Tx, admissionId: string, values: Record<string, FieldValue>) {
+export async function syncPromoted(tx: Tx, admissionId: string, values: Record<string, FieldValue>) {
   const date = (v: FieldValue | undefined) =>
     typeof v === "string" && v ? new Date(`${v}T00:00:00Z`) : null;
   const int = (v: FieldValue | undefined) => {

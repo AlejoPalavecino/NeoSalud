@@ -1,0 +1,173 @@
+// Exporta la cohorte ficticia de la maqueta (30 pacientes) a prisma/demo-cohort.json para el seed de
+// desarrollo. Valida cada sección y cada registro con el esquema del producto y corrige los valores
+// heredados de versiones viejas de la maqueta (sin inventar: lo que no tiene equivalente va a «Otro»
+// con el texto original, o queda sin dato).
+// Uso: pnpm exec tsx scripts/export-demo-cohort.ts
+import { writeFileSync } from "node:fs";
+import { ALL_SECTIONS, isEmpty, sectionSchema, type FieldValue } from "@/clinical-schema";
+import { recordSchema, TIMELINE_IDS, TIMELINES, type TimelineId } from "@/clinical-schema/timelines";
+import { loadMaqueta, toValues } from "../tests/contrast/maqueta";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const LIST: Record<TimelineId, string> = {
+  resp: "respEvents",
+  nutr: "nutrEvents",
+  iaas: "iaasEpisodes",
+  cath: "catheters",
+  tx: "transfusions",
+  rop: "ropExams",
+  surg: "surgeries",
+};
+
+const NUTR_EVENT_MAP: Record<string, { event: string; supplement?: string; milk?: string }> = {
+  "Inicio lípidos": { event: "Inicio de lípidos" },
+  "Suspensión por NEC": { event: "Suspensión de alimentación enteral" },
+  "Reinicio enteral": { event: "Reinicio de alimentación enteral" },
+  "Inicio hierro + Vit D": { event: "Inicio de suplemento", supplement: "Hierro" },
+  "Inicio lactancia": { event: "Inicio de alimentación enteral" },
+  "Inicio NPT": { event: "Inicio de nutrición parenteral" },
+  Fortificación: { event: "Inicio de fortificación" },
+  "Inicio enteral": { event: "Inicio de alimentación enteral" },
+  "Pecho exclusivo": { event: "Cambio de tipo de leche", milk: "Calostro / leche materna" },
+};
+
+// Valores heredados en secciones, con equivalente inequívoco en las listas actuales.
+const SECTION_VALUE_MAP: Record<string, Record<string, string>> = {
+  screenOximetry: { Negativa: "Normal" },
+  screenRedReflex: { Presente: "Normal", "Presente (post láser)": "Normal" },
+  "cardio.dapInvasive": { Quirúrgico: "Ligadura quirúrgica" },
+};
+
+function fixRecord(id: TimelineId, r: Record<string, any>, notes: string[]) {
+  const out = { ...r };
+  if (id === "nutr") {
+    const m = NUTR_EVENT_MAP[out.event];
+    if (m) {
+      notes.push(`nutr: «${out.event}» → «${m.event}»`);
+      out.detail = [out.detail, `(antes: ${out.event})`].filter(Boolean).join(" ");
+      out.event = m.event;
+      if (m.supplement) out.supplement = m.supplement;
+      if (m.milk && !out.milk) out.milk = m.milk;
+    }
+    if (out.milk === "NPO") {
+      notes.push("nutr: leche «NPO» → sin dato");
+      out.milk = null;
+    }
+  }
+  if (
+    id === "tx" &&
+    out.indication &&
+    !(TIMELINES.tx.fields.find((f) => f.key === "indication")!.options as string[]).includes(out.indication)
+  ) {
+    notes.push(`tx: motivo «${out.indication}» → «Otro»`);
+    out.indicationOther = out.indication;
+    out.indication = "Otro";
+  }
+  return out;
+}
+
+const maqueta = loadMaqueta();
+const patients = maqueta.patients().map((p: any) => {
+  p.hosp ??= {};
+  maqueta.timelines.upgradeRecords(p);
+  return p;
+});
+
+const notes: string[] = [];
+const problems: string[] = [];
+const cohort = patients.map((p: any) => {
+  const values = toValues(p);
+  const sections: Record<string, Record<string, FieldValue>> = {};
+  for (const s of ALL_SECTIONS) {
+    const data: Record<string, FieldValue> = {};
+    for (const f of s.fields) {
+      let v = values[f.key];
+      if (isEmpty(v)) continue;
+      if (f.type === "number" && typeof v === "string") v = Number(v);
+      if (typeof v === "number" && Number.isNaN(v)) continue; // número ilegible: sin dato
+      const mapped = typeof v === "string" ? SECTION_VALUE_MAP[f.key]?.[v] : undefined;
+      if (mapped) {
+        notes.push(`${f.key}: «${String(v)}» → «${mapped}»`);
+        v = mapped;
+      }
+      data[f.key] = v as FieldValue;
+    }
+    const res = sectionSchema(s).safeParse(data);
+    if (!res.success)
+      for (const issue of res.error.issues) {
+        const key = String(issue.path[0]);
+        problems.push(`${p.id} ${s.id}.${key} = ${JSON.stringify(data[key])}: ${issue.message}`);
+        delete data[key];
+      }
+    if (Object.keys(data).length) sections[s.id] = data;
+  }
+  const events: { kind: TimelineId; data: Record<string, any> }[] = [];
+  for (const id of TIMELINE_IDS) {
+    const keys = new Set(TIMELINES[id].fields.map((f) => f.key));
+    for (const raw of p.hosp[LIST[id]] ?? []) {
+      const fixed = fixRecord(id, raw, notes);
+      const data: Record<string, any> = {};
+      for (const [k, v] of Object.entries(fixed)) {
+        if (!keys.has(k) || v === "" || v === undefined || v === null) continue;
+        data[k] = TIMELINES[id].fields.find((f) => f.key === k)!.type === "number" ? Number(v) : v;
+      }
+      const res = recordSchema(TIMELINES[id]).safeParse(data);
+      if (!res.success)
+        problems.push(
+          `${p.id} ${id} ${JSON.stringify(data)}: ${res.error.issues.map((i) => i.message).join("; ")}`,
+        );
+      else events.push({ kind: id, data });
+    }
+  }
+  const a = p.admission ?? {};
+  const d = p.discharge ?? {};
+  const doc = (x: any) =>
+    x && (x.text || x.validated)
+      ? {
+          body: x.text || "",
+          validated: !!x.validated,
+          validatedBy: x.validatedBy || null,
+          validatedAt: x.validatedAt || null,
+          snapshot: x.snapshot ?? null,
+        }
+      : null;
+  return {
+    code: p.id,
+    fullName: p.fullName,
+    status: p.status,
+    sector: p.sector || null,
+    dischargeDate: p.dischargeDate || null,
+    sections,
+    meta: {
+      diagnoses: a.diagnoses ?? [],
+      dischargeDiagnoses: d.diagnoses ?? [],
+      dxSnomed: a.dxSnomed ?? {},
+      dxCustom: a.dxCustom ?? {},
+      indicationProfile: a.indicationProfile || null,
+      neocosurMort: a.neocosurMort || null,
+      neocosurHic: a.neocosurHic || null,
+      coverage: {
+        resp: p.hosp.respCoverage || null,
+        nutr: p.hosp.nutrCoverage || null,
+        iaas: p.hosp.iaasCoverage || null,
+      },
+    },
+    events,
+    documents: { admission: doc(p.admissionDraft), epicrisis: doc(p.epicrisisDraft) },
+  };
+});
+
+writeFileSync(
+  "prisma/demo-cohort.json",
+  JSON.stringify(
+    { source: "maqueta (datos ficticios)", exportedAt: "2026-12-02", sectors: maqueta.data.SECTORS, cohort },
+    null,
+    1,
+  ) + "\n",
+);
+console.log(
+  `${cohort.length} pacientes, ${cohort.reduce((n: number, c: any) => n + c.events.length, 0)} registros de cronologías`,
+);
+console.log(`Correcciones (${notes.length}):\n  ` + [...new Set(notes)].join("\n  "));
+console.log(`Datos descartados por no validar (${problems.length}):\n  ` + problems.join("\n  "));
+/* eslint-enable @typescript-eslint/no-explicit-any */

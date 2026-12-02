@@ -1,0 +1,125 @@
+// Carga la cohorte ficticia de la maqueta (prisma/demo-cohort.json) en la base de desarrollo o demo.
+// Idempotente: si una internación ya existe por código, no la toca. Nunca en producción.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import type { FieldValue } from "../src/clinical-schema";
+import { PLACEHOLDER } from "../src/clinical-engine/drafts";
+import { generateAdmissionDraft, generateEpicrisisDraft } from "../src/clinical-engine/drafts";
+import type { PrismaClient } from "../src/generated/prisma/client";
+import { writeAudit } from "../src/server/audit/audit";
+import { syncPromoted } from "../src/server/clinical/census";
+import { loadAdmission, META_SECTION } from "../src/server/clinical/record";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type Cohort = { sectors: { id: string; name: string; capacity: number }[]; cohort: any[] };
+
+// Firmantes de la maqueta → usuarios demo.
+const SIGNERS: Record<string, string> = {
+  "Dra. Carolina Méndez": "jefatura",
+  "Dra. Elena Torres": "planta",
+  "Dr. Lucas Benítez": "guardia",
+};
+
+const parseDateTime = (s: string | null) =>
+  s ? new Date(s.replace(" ", "T") + (s.length > 10 ? ":00Z" : "T12:00:00Z")) : null;
+const dateOf = (s: unknown) =>
+  typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
+
+export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
+  const { sectors, cohort } = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")) as Cohort;
+  for (const [i, s] of sectors.entries())
+    await prisma.sector.upsert({
+      where: { id: s.id },
+      update: {},
+      create: { id: s.id, name: s.name, capacity: s.capacity, sortOrder: i },
+    });
+  // Incidencia local de sepsis precoz de la maqueta (0,5 / 1.000, «A confirmar» con el servicio).
+  await prisma.institutionSettings.updateMany({
+    where: { id: 1, eosIncidence: null },
+    data: { eosIncidence: 0.5 },
+  });
+
+  const users = await prisma.user.findMany({ select: { id: true, username: true } });
+  const userId = (username: string) => users.find((u) => u.username === username)?.id ?? null;
+  let created = 0;
+
+  for (const c of cohort) {
+    if (await prisma.admission.findUnique({ where: { code: c.code } })) continue;
+    await prisma.$transaction(async (tx) => {
+      const values: Record<string, FieldValue> = Object.assign({}, ...Object.values(c.sections));
+      const patient = await tx.patient.create({ data: { fullName: c.fullName } });
+      const admission = await tx.admission.create({
+        data: {
+          code: c.code,
+          patientId: patient.id,
+          status: c.status,
+          sectorId: c.sector,
+          dischargeDate: dateOf(c.dischargeDate),
+        },
+      });
+      for (const [section, data] of Object.entries(c.sections))
+        await tx.recordSection.create({ data: { admissionId: admission.id, section, data: data as object } });
+      await tx.recordSection.create({
+        data: { admissionId: admission.id, section: META_SECTION, data: c.meta },
+      });
+      for (const e of c.events)
+        await tx.clinicalEvent.create({
+          data: {
+            admissionId: admission.id,
+            kind: e.kind,
+            data: e.data,
+            occurredOn: dateOf(e.data.date ?? e.data.insertDate),
+          },
+        });
+      if (c.sector)
+        await tx.sectorStay.create({
+          data: {
+            admissionId: admission.id,
+            sectorId: c.sector,
+            startAt: dateOf(values.admitDate) ?? new Date(),
+          },
+        });
+      await syncPromoted(tx, admission.id, values);
+
+      // Borradores y firmados de la maqueta. Si la maqueta marcaba firmado sin texto, se genera con el
+      // motor y los marcadores se completan con una leyenda de demostración (sin afirmar hallazgos).
+      const loaded = (await loadAdmission(tx, admission.id))!;
+      for (const kind of ["admission", "epicrisis"] as const) {
+        const d = c.documents[kind];
+        if (!d) continue;
+        let body: string = d.body;
+        if (!body)
+          body = (
+            kind === "admission"
+              ? generateAdmissionDraft(loaded.record, {
+                  templates: [],
+                  institution: { kaiserVersion: "2024", eosIncidence: 0.5 },
+                })
+              : generateEpicrisisDraft(loaded.record, asOf)
+          ).replaceAll(PLACEHOLDER, "[completado en la demostración]");
+        const validated = d.validated && !body.includes(PLACEHOLDER);
+        await tx.clinicalDocument.create({
+          data: {
+            admissionId: admission.id,
+            kind,
+            status: validated ? "validated" : "draft",
+            body,
+            snapshot: d.snapshot ?? undefined,
+            validatedById: validated ? userId(SIGNERS[d.validatedBy] ?? "jefatura") : null,
+            validatedAt: validated ? parseDateTime(d.validatedAt) : null,
+            contentSha256: validated ? createHash("sha256").update(body).digest("hex") : null,
+          },
+        });
+      }
+      await writeAudit(tx, { action: "admission.seed_demo", entity: "admission", entityId: c.code });
+    });
+    created++;
+  }
+  // El correlativo sigue después del último código cargado.
+  const year = 2026;
+  const max = Math.max(0, ...cohort.map((c) => Number(String(c.code).slice(-6))));
+  await prisma.$executeRaw`INSERT INTO "admission_counters" ("year", "last") VALUES (${year}, ${max})
+    ON CONFLICT ("year") DO UPDATE SET "last" = GREATEST("admission_counters"."last", ${max})`;
+  return { created, total: cohort.length };
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */

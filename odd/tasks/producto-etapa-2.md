@@ -29,15 +29,15 @@ Tablas nuevas (ADR-004): `sectors`, `patients`, `admissions` (con columnas promo
 - **Blocker:** none
 
 ### TASK-002 — Cohorte ficticia en la base local
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** El seed de dev carga los 4 sectores y los 30 pacientes de la maqueta (secciones, cronologías y borradores), mapeando los 13 valores heredados; el motor calcula sobre la base lo mismo que la maqueta (estadísticas idénticas); bloqueado en prod.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `scripts/export-demo-cohort.ts` exporta la cohorte de la maqueta a `prisma/demo-cohort.json` (30 internaciones, 177 registros de cronologías), validando cada sección y registro con el esquema: 27 correcciones de valores heredados con equivalente inequívoco (eventos nutricionales viejos, motivos de transfusión libres → «Otro» con el texto original, oximetría «Negativa» → «Normal», reflejo rojo «Presente» → «Normal», «Quirúrgico» → «Ligadura quirúrgica»), 0 datos descartados. `prisma/seed-cohort.ts` (desde el seed de dev, bloqueado en prod): 4 sectores, incidencia local 0,5 (A confirmar), internaciones con secciones, cronologías, pases y documentos; firmados de la maqueta sin texto se generan con el motor y sus marcadores llevan «[completado en la demostración]»; el correlativo sigue en 30. Tests de integración: idempotente; estadísticas leídas desde la base iguales a la maqueta en 4 filtros; firmados sin marcadores e inmodificables (trigger).
 - **Blocker:** none
 
 ### TASK-003 — Ingreso rápido y fichas de ingreso
-- **State:** TODO
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** Pantalla «Ingreso» como la maqueta: formulario rápido (nombre obligatorio, el resto opcional), «Crear y seguir ingresando» / «Crear y completar la ficha», lista de fichas con buscador y datos del ingreso sin responder; solo roles con permiso de ingresar; alta auditada.
