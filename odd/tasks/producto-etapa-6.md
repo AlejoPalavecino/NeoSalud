@@ -42,11 +42,11 @@ Igual a la maqueta (`maqueta/app.js`: `viewEstadisticas`, `viewExportacion`, `vi
 - **Blocker:** none
 
 ### TASK-003 — Exportación
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** `/exportar` con vista previa de las 7 hojas y descargas: Excel Maestro `.xlsx`, CSV base maestra, CSV pseudonimizado, JSON y diccionario. Permisos por rol y auditoría de cada descarga; tests de integración que abren el `.xlsx`.
-- **Evidence:**
+- **Evidence:** Motor: `src/clinical-engine/export-rows.ts` (`masterRow`, `debtRows`), contrastado con la maqueta en los 30 pacientes (`tests/contrast/export-rows.test.ts`). Servidor: `src/server/exports/` (`dataset.ts`, `excel.ts` con ExcelJS, `dictionary.ts` versionado `neosalud-dict-v2.0`, `pseudonym.ts`). `/api/exportar/[tipo]`: `excel`, `base-csv` y `json` exigen exportación identificada; `seudonimizado-csv`, `diccionario-csv` y `diccionario-json`, sin identificación; auditoría `export.<tipo>` con registros y si es identificada. Página `/exportar` con descargas por rol y vista previa de las 7 hojas. `tests/integration/exports.test.ts`: el `.xlsx` se vuelve a abrir con sus 7 hojas, la base y las tasas iguales a la maqueta; el CSV pseudonimizado sin nombre, código ni HC. Fenton 2025 figura «pendiente de datos oficiales» (bloqueado); se agregó la columna INTERGROWTH-21st. Las 6 descargas probadas contra el servidor. `pnpm check` en verde: 415 tests.
 - **Blocker:** none
 
 ### TASK-004 — Importación de Excel
