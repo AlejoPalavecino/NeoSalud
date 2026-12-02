@@ -5,6 +5,7 @@ import { hasPermission, requirePagePermission } from "@/server/access";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
 import { documentHistory } from "@/server/clinical/documents";
 import { financiersByKind, getSettings, listTemplates } from "@/server/config/settings";
+import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 
 export const metadata = { title: "Ficha de ingreso · NeoSalud" };
@@ -41,6 +42,7 @@ export default async function IngresoPage({ params }: { params: Promise<{ code: 
         signed={current?.status === "validated"}
         draft={{
           fullName: a.record.fullName,
+          today: todayAR(),
           current: current ? toDoc(current) : null,
           history: history.filter((d) => d.status === "amended").map(toDoc),
           templates: templates.map((t) => ({ id: t.id, name: t.name, example: t.example })),

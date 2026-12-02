@@ -1,5 +1,4 @@
 import { notFound } from "next/navigation";
-import { UnderConstruction } from "@/components/ui/under-construction";
 import { hasPermission, requirePagePermission } from "@/server/access";
 import { patientHeader } from "@/server/clinical/patient";
 import { todayAR } from "@/server/clinical/today";
@@ -31,20 +30,4 @@ export async function PatientFrame({
       <div className="px-4 pt-6 sm:px-7">{children}</div>
     </div>
   );
-}
-
-export function StepUnderConstruction({ step }: { step: "egreso" }) {
-  const info = {
-    egreso: {
-      title: "Egreso y epicrisis",
-      stage: "Etapa 5",
-      description: "Datos de egreso, epicrisis generada, firma, enmiendas y PDF.",
-      features: [
-        "Condición al egreso o fallecimiento",
-        "Pesquisas y vacunas",
-        "Epicrisis generada desde las cronologías",
-      ],
-    },
-  }[step];
-  return <UnderConstruction {...info} />;
 }

@@ -33,6 +33,7 @@ export function HospitalizationView({
   initialTab,
   eventVersions,
   series: initialSeries,
+  epicrisisSigned,
 }: {
   code: string;
   base: ClinicalRecord;
@@ -46,6 +47,8 @@ export function HospitalizationView({
   eventVersions: Record<string, number>;
   /** Tablas seriadas (sección `_series`) y su versión. */
   series: { data: SeriesData; version: number };
+  /** La epicrisis vigente está firmada (resumen y alertas). */
+  epicrisisSigned: boolean;
 }) {
   const { values, raw, ctx, rec, notice, setNotice, onChange, saveMeta, statusPill } = useRecordState({
     code,
@@ -114,7 +117,13 @@ export function HospitalizationView({
 
       <div className="he-body" role="tabpanel">
         {!tab ? (
-          <HospitalizationSummary rec={rec} asOf={asOf} onTab={choose} code={code} />
+          <HospitalizationSummary
+            rec={rec}
+            asOf={asOf}
+            onTab={choose}
+            code={code}
+            epicrisisSigned={epicrisisSigned}
+          />
         ) : !appliesTo(rec, tab.applies, asOf) ? (
           <div className="empty-state">
             <strong>No aplica a este paciente</strong>

@@ -31,11 +31,11 @@ El egreso, igual a la maqueta (`maqueta/app.js`: `viewEpicrisis`, `epicrisisMiss
 - **Blocker:** none
 
 ### TASK-002 — Pantalla de Egreso
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** `/pacientes/[code]/egreso` con las secciones de egreso, lo que falta para firmar, las variables sin responder con enlace al campo, el borrador con desfasaje, la firma, la enmienda, el historial y el PDF (mismo componente que el ingreso).
-- **Evidence:**
+- **Evidence:** `DischargeForm` (`src/components/discharge/`) con las 5 secciones de egreso y guardado automático; `DraftPanel` pasó a `src/components/record/` y sirve a los dos documentos por `kind` (textos de la maqueta; el perfil de indicaciones solo en el ingreso); acciones comunes en `pacientes/[code]/document-actions.ts`. El motor suma `epicrisisAsOf`, `currentSnapshot`, `epicrisisMissingItems` y `epicrisisUnanswered`: `tests/contrast/epicrisis-checks.test.ts` las contrasta con la maqueta en los 30 pacientes. El resumen de internación usa el estado real de la epicrisis firmada. `pnpm check` en verde: 27 archivos, 368 tests.
 - **Blocker:** none
 
 ### TASK-003 — Recorrido 4 y contraste

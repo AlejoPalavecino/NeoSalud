@@ -22,6 +22,7 @@ import {
   type StayInput,
 } from "./hospitalization";
 import { calcKaiser } from "./kaiser";
+import { clinicalContext } from "./context";
 import { dec, fieldIs, fieldText, sexLabel, valOrMissing, type ClinicalRecord } from "./record";
 import { birthSizeLines, calcCrib2, calcNeocosur, hypertensiveDisorders } from "./scores";
 
@@ -590,4 +591,50 @@ export function pendingPlaceholders(text: string): string[] {
     .split("\n")
     .filter((l) => l.includes(PLACEHOLDER))
     .map((l) => l.split(":")[0]!.trim());
+}
+
+/**
+ * Fecha a la que se calcula la epicrisis: la del egreso efectivo o, mientras se prepara el alta, la
+ * fecha de egreso cargada (la maqueta usaba hoy hasta firmar). Sin fecha cargada, hoy.
+ */
+export function epicrisisAsOf(rec: ClinicalRecord, today: string): string {
+  const d = rec.values.date;
+  return rec.dischargeDate ?? (typeof d === "string" && d ? d : today);
+}
+
+/** Foto actual de los datos que resume cada documento (para el aviso de desfasaje). */
+export function currentSnapshot(
+  kind: "admission" | "epicrisis",
+  rec: ClinicalRecord,
+  today: string,
+): Snapshot {
+  return kind === "epicrisis" ? epicrisisSnapshot(rec, epicrisisAsOf(rec, today)) : admissionSnapshot(rec);
+}
+
+/** Lo que impide firmar la epicrisis (maqueta epicrisisMissingItems). */
+export function epicrisisMissingItems(rec: ClinicalRecord, text: string): string[] {
+  const missing: string[] = [];
+  if (isEmpty(rec.values.date)) missing.push("fecha de egreso");
+  if (isEmpty(rec.values.condition)) missing.push("condición al egreso");
+  if (text.includes(PLACEHOLDER)) missing.push("completar los espacios _____ del texto");
+  return missing;
+}
+
+/**
+ * Variables núcleo del egreso que siguen sin respuesta (no impiden firmar; quedan como deuda de
+ * registro). Como la maqueta, solo una vez cerrada la internación.
+ */
+export function epicrisisUnanswered(rec: ClinicalRecord): { key: string; label: string }[] {
+  if (rec.status === "hospitalizado" || rec.status === "ingreso_incompleto") return [];
+  const ctx = clinicalContext(rec.values);
+  return DISCHARGE_SECTIONS.flatMap((sec) => sec.fields)
+    .filter(
+      (f) =>
+        f.core &&
+        fieldVisible(rec.values, f, ctx) &&
+        isEmpty(rec.values[f.key]) &&
+        f.key !== "date" &&
+        f.key !== "condition",
+    )
+    .map((f) => ({ key: f.key, label: f.label }));
 }

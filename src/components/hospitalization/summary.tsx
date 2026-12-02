@@ -10,14 +10,15 @@ export function HospitalizationSummary({
   asOf,
   code,
   onTab,
+  epicrisisSigned,
 }: {
   rec: ClinicalRecord;
   asOf: string;
   code: string;
   onTab: (id: string) => void;
+  epicrisisSigned: boolean;
 }) {
-  // La epicrisis se firma en la etapa 5; hasta entonces figura como sin firmar.
-  const { cards, alerts } = hospitalizationSummary(rec, asOf, null);
+  const { cards, alerts } = hospitalizationSummary(rec, asOf, { validated: epicrisisSigned });
   const egreso = `/pacientes/${encodeURIComponent(code)}/egreso`;
   return (
     <>

@@ -3,7 +3,9 @@ import {
   admissionSnapshot,
   carryOverCompletedFields,
   computeDraftDiff,
+  currentSnapshot,
   dxMissingSnomed,
+  epicrisisAsOf,
   epicrisisSnapshot,
   generateAdmissionDraft,
   generateEpicrisisDraft,
@@ -36,15 +38,6 @@ async function currentDoc(db: Db, admissionId: string, kind: DocumentKind) {
 
 const LABEL: Record<DocumentKind, string> = { admission: "El ingreso", epicrisis: "La epicrisis" };
 
-/**
- * Fecha a la que se calcula la epicrisis: la del egreso efectivo o, mientras se prepara el alta, la
- * fecha de egreso cargada (la maqueta usaba hoy hasta firmar). Sin fecha cargada, hoy.
- */
-export function epicrisisAsOf(rec: ClinicalRecord, today: string): string {
-  const d = rec.values.date;
-  return rec.dischargeDate ?? (typeof d === "string" && d ? d : today);
-}
-
 /** Texto y foto de los datos (para el aviso de desfasaje) que genera el motor para cada documento. */
 async function engineDraft(db: Db, kind: DocumentKind, rec: ClinicalRecord, today: string) {
   if (kind === "epicrisis") {
@@ -61,10 +54,7 @@ async function engineDraft(db: Db, kind: DocumentKind, rec: ClinicalRecord, toda
   };
 }
 
-/** Foto actual de los datos que resume cada documento. */
-export function currentSnapshot(kind: DocumentKind, rec: ClinicalRecord, today: string): Snapshot {
-  return kind === "epicrisis" ? epicrisisSnapshot(rec, epicrisisAsOf(rec, today)) : admissionSnapshot(rec);
-}
+export { currentSnapshot, epicrisisAsOf };
 
 /** Genera (o regenera) un borrador con el motor, conservando lo completado a mano. */
 export async function generateDocument(

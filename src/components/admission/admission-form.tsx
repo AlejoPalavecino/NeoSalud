@@ -9,7 +9,7 @@ import { RecordNotices, useRecordState } from "@/components/record/use-record-st
 import { fold } from "@/components/clinical/format";
 import { Calculators, EmbarazoReadout, GrowthTable, PartoReadout } from "./after-blocks";
 import { DiagnosesPanel } from "./diagnoses-panel";
-import { DraftPanel } from "./draft-panel";
+import { DraftPanel } from "@/components/record/draft-panel";
 import { SchemaSection } from "./schema-section";
 
 // Ficha de ingreso (maqueta viewIngreso): secciones del esquema, guardado automático por sección con
@@ -32,7 +32,7 @@ export type AdmissionFormProps = {
   /** Borrador y firma (etapa 3, tareas 5 y 6). */
   draft: Omit<
     React.ComponentProps<typeof DraftPanel>,
-    "rec" | "meta" | "saveMeta" | "code" | "canEdit" | "flush"
+    "rec" | "meta" | "saveMeta" | "code" | "canEdit" | "flush" | "kind" | "checks"
   >;
 };
 
@@ -131,6 +131,7 @@ export function AdmissionForm({
       )}
       <DraftPanel
         {...draft}
+        kind="admission"
         code={code}
         rec={rec}
         meta={meta}

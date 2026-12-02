@@ -120,6 +120,9 @@ export default async function Page({
           canEdit={canEdit}
           initialTab={tab}
           eventVersions={Object.fromEntries(chosen.raw.events.map((e) => [e.id, e.version]))}
+          epicrisisSigned={chosen.raw.documents.some(
+            (d) => d.kind === "epicrisis" && d.status === "validated",
+          )}
           series={{ data: (series?.data ?? {}) as SeriesData, version: series?.version ?? 0 }}
         />
       </section>

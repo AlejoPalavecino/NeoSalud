@@ -7,14 +7,15 @@ import { userMessage } from "@/server/clinical/actions-support";
 import {
   amendDocument,
   DocumentRuleError,
-  generateAdmissionDocument,
+  generateDocument,
   saveDraftBody,
-  validateAdmissionDocument,
+  validateDocument,
 } from "@/server/clinical/documents";
+type DocumentKind = "admission" | "epicrisis";
 import { prisma } from "@/server/db/client";
 
 // ---------------------------------------------------------------------------------------------
-// Borrador, firma y enmienda del ingreso.
+// Borrador, firma y enmienda de los documentos (ingreso y epicrisis).
 
 export type DocResult = { ok: true; version?: number } | { ok: false; error: string };
 
@@ -23,19 +24,30 @@ function docError(e: unknown): DocResult {
   return { ok: false, error: userMessage(e) };
 }
 
+const KINDS: readonly DocumentKind[] = ["admission", "epicrisis"];
+
 async function admissionOf(code: string) {
   return prisma.admission.findUnique({ where: { code } });
 }
 
-export async function generateDraftAction(code: string): Promise<DocResult> {
+/** Lo que cambia al firmar o enmendar: el paso del paciente, Inicio y la lista de internación. */
+function revalidateAll(code: string) {
+  revalidatePath(`/pacientes/${code}`, "layout");
+  revalidatePath("/inicio");
+  revalidatePath("/hospitalizacion");
+}
+
+export async function generateDraftAction(code: string, kind: DocumentKind): Promise<DocResult> {
   const session = await requirePermission("editClinical");
+  if (!KINDS.includes(kind)) return { ok: false, error: "Documento inexistente" };
   const a = await admissionOf(code);
   if (!a) return { ok: false, error: "Internación inexistente" };
   try {
-    const d = await generateAdmissionDocument(
+    const d = await generateDocument(
       prisma,
       { userId: session.user.id, role: session.user.role },
       a.id,
+      kind,
       await currentClient(),
     );
     revalidatePath(`/pacientes/${code}`, "layout");
@@ -67,33 +79,40 @@ export async function saveDraftAction(
   }
 }
 
-export async function validateAdmissionAction(
+export async function validateDocumentAction(
   code: string,
+  kind: DocumentKind,
   password: string,
   totp: string,
 ): Promise<DocResult> {
   const session = await requirePermission("signDocuments");
+  if (!KINDS.includes(kind)) return { ok: false, error: "Documento inexistente" };
   const a = await admissionOf(code);
   if (!a) return { ok: false, error: "Internación inexistente" };
   try {
-    await validateAdmissionDocument(
+    await validateDocument(
       prisma,
       auth,
       { userId: session.user.id, role: session.user.role },
       a.id,
+      kind,
       { password, code: totp },
       await currentClient(),
     );
-    revalidatePath(`/pacientes/${code}`, "layout");
-    revalidatePath("/inicio");
+    revalidateAll(code);
     return { ok: true };
   } catch (e) {
     return docError(e);
   }
 }
 
-export async function amendAdmissionAction(code: string, reason: string): Promise<DocResult> {
+export async function amendDocumentAction(
+  code: string,
+  kind: DocumentKind,
+  reason: string,
+): Promise<DocResult> {
   const session = await requirePermission("signDocuments");
+  if (!KINDS.includes(kind)) return { ok: false, error: "Documento inexistente" };
   const a = await admissionOf(code);
   if (!a) return { ok: false, error: "Internación inexistente" };
   try {
@@ -101,11 +120,11 @@ export async function amendAdmissionAction(code: string, reason: string): Promis
       prisma,
       { userId: session.user.id, role: session.user.role },
       a.id,
-      "admission",
+      kind,
       reason,
       await currentClient(),
     );
-    revalidatePath(`/pacientes/${code}`, "layout");
+    revalidateAll(code);
     return { ok: true };
   } catch (e) {
     return docError(e);

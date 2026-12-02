@@ -2,17 +2,69 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { admissionSnapshot, computeDraftDiff, PLACEHOLDER, type Snapshot } from "@/clinical-engine/drafts";
+import { computeDraftDiff, currentSnapshot, PLACEHOLDER, type Snapshot } from "@/clinical-engine/drafts";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import {
-  amendAdmissionAction,
+  amendDocumentAction,
   generateDraftAction,
   saveDraftAction,
-  validateAdmissionAction,
-} from "@/app/(app)/pacientes/[code]/ingreso/actions";
+  validateDocumentAction,
+} from "@/app/(app)/pacientes/[code]/document-actions";
 import type { MetaData } from "@/server/clinical/record";
 
-// Borrador de ingreso y firma médica (maqueta viewIngreso: «Generador determinístico de borrador…»).
+// Borrador y firma médica de los documentos (maqueta viewIngreso «Generador determinístico de
+// borrador…» y viewEpicrisis «Borrador de epicrisis por sistemas»).
+
+export type DocKind = "admission" | "epicrisis";
+
+/** Textos de cada documento (los de la maqueta). */
+const TEXT = {
+  admission: {
+    title: "Generador determinístico de borrador de ingreso y firma médica",
+    sub: "Nunca inventa normalidad; conserva ediciones humanas y avisa si cambiás datos estructurados después de generar",
+    generate: "Generar borrador",
+    regenerate: "Regenerar borrador",
+    regenerated: "Borrador regenerado: se conservó lo que completaste a mano.",
+    generated: "Borrador generado.",
+    sign: "Validar ingreso",
+    signedOk: "Ingreso validado y firmado.",
+    staleSigned: "El ingreso firmado no refleja los datos actuales de la ficha.",
+    stale: "Borrador desfasado respecto a los datos de la ficha.",
+    noSign:
+      "Tu rol puede cargar datos y borradores, pero la firma del ingreso está reservada a Medicina / Jefatura.",
+    validatedBy: "Ingreso validado por",
+    sheet: "Documento de ingreso",
+    textLabel: "Texto del documento de ingreso",
+    placeholder:
+      "Hacé clic en «Generar borrador» para construir el ingreso a partir de los datos estructurados...",
+    footLeft: "El texto editado se guarda solo.",
+    footRight: "Validación humana obligatoria (sin IA).",
+    signTitle: "Validar ingreso",
+    amendTitle: "Crear enmienda · Ingreso",
+  },
+  epicrisis: {
+    title: "Borrador de epicrisis por sistemas",
+    sub: "Se completa automáticamente desde las líneas de tiempo respiratoria, nutricional, infecciosa, vascular, ROP y cirugías",
+    generate: "Generar epicrisis",
+    regenerate: "Regenerar epicrisis",
+    regenerated: "Epicrisis regenerada: se conservó lo que completaste a mano.",
+    generated: "Epicrisis generada.",
+    sign: "Validar epicrisis",
+    signedOk: "Epicrisis validada y firmada. La internación quedó cerrada.",
+    staleSigned: "La epicrisis firmada no refleja los datos actuales.",
+    stale: "Epicrisis desfasada.",
+    noSign:
+      "Tu rol puede cargar datos y borradores, pero la firma de la epicrisis está reservada a Medicina / Jefatura.",
+    validatedBy: "Epicrisis validada por",
+    sheet: "Epicrisis neonatal",
+    textLabel: "Texto de la epicrisis",
+    placeholder: "Hacé clic en «Generar epicrisis» para armar el resumen completo por sistemas...",
+    footLeft: "Generación determinística sin IA.",
+    footRight: "Al validar, el paciente pasa a Egresado (o Fallecido).",
+    signTitle: "Validar epicrisis",
+    amendTitle: "Crear enmienda · Epicrisis",
+  },
+} as const;
 
 export type DraftDoc = {
   id: string;
@@ -66,10 +118,12 @@ function Modal({
 }
 
 export function DraftPanel({
+  kind,
   code,
   fullName,
   rec,
   meta,
+  today,
   current,
   history,
   templates,
@@ -77,21 +131,29 @@ export function DraftPanel({
   canSign,
   saveMeta,
   flush,
+  checks,
 }: {
+  kind: DocKind;
   code: string;
   fullName: string;
   rec: ClinicalRecord;
   meta: MetaData;
+  /** Fecha de hoy (Argentina), para calcular la epicrisis de un internado sin fecha de egreso. */
+  today: string;
   current: DraftDoc | null;
   history: DraftDoc[];
-  templates: { id: string; name: string; example: boolean }[];
+  /** Plantillas de indicaciones (solo el ingreso). */
+  templates?: { id: string; name: string; example: boolean }[];
   canEdit: boolean;
   canSign: boolean;
   saveMeta: (patch: Partial<MetaData>) => Promise<unknown>;
   /** Guarda lo pendiente de la ficha antes de generar o firmar. */
   flush: () => Promise<void>;
+  /** Lo que falta para firmar y lo sin responder (epicrisis), calculado con el texto actual. */
+  checks?: (text: string) => React.ReactNode;
 }) {
   const router = useRouter();
+  const T = TEXT[kind];
   const signed = current?.status === "validated";
   const [text, setText] = useState(current?.body ?? "");
   const [busy, setBusy] = useState<null | "generate" | "sign" | "amend">(null);
@@ -113,7 +175,7 @@ export function DraftPanel({
     version.current = current?.version ?? 0;
   }, [current?.version]);
 
-  const diffs = current ? computeDraftDiff(current.snapshot, admissionSnapshot(rec)) : [];
+  const diffs = current ? computeDraftDiff(current.snapshot, currentSnapshot(kind, rec, today)) : [];
   const hasPlaceholders = text.includes(PLACEHOLDER);
   const editable = canEdit && !signed && Boolean(current);
 
@@ -136,12 +198,10 @@ export function DraftPanel({
     setError(null);
     clearTimeout(timer.current);
     await flush();
-    const r = await generateDraftAction(code);
+    const r = await generateDraftAction(code, kind);
     setBusy(null);
     if (!r.ok) return setError(r.error);
-    setMessage(
-      current ? "Borrador regenerado: se conservó lo que completaste a mano." : "Borrador generado.",
-    );
+    setMessage(current ? T.regenerated : T.generated);
     router.refresh();
   };
 
@@ -149,16 +209,13 @@ export function DraftPanel({
     <section className="panel" id="borrador">
       <div className="panel-head">
         <div>
-          <h2 className="panel-title">Generador determinístico de borrador de ingreso y firma médica</h2>
-          <p className="panel-sub">
-            Nunca inventa normalidad; conserva ediciones humanas y avisa si cambiás datos estructurados
-            después de generar
-          </p>
+          <h2 className="panel-title">{T.title}</h2>
+          <p className="panel-sub">{T.sub}</p>
         </div>
         <div className="page-actions">
           {canEdit && !signed && (
             <button className="btn btn-secondary" type="button" onClick={generate} disabled={busy !== null}>
-              {busy === "generate" ? "Generando..." : current ? "Regenerar borrador" : "Generar borrador"}
+              {busy === "generate" ? "Generando..." : current ? T.regenerate : T.generate}
             </button>
           )}
           {current && (
@@ -189,7 +246,7 @@ export function DraftPanel({
                 setModal("sign");
               }}
             >
-              Validar ingreso
+              {T.sign}
             </button>
           )}
         </div>
@@ -208,12 +265,8 @@ export function DraftPanel({
         {diffs.length > 0 && (
           <div className="banner banner-warn" role="alert">
             <div>
-              <strong>
-                {signed
-                  ? "El ingreso firmado no refleja los datos actuales de la ficha."
-                  : "Borrador desfasado respecto a los datos de la ficha."}
-              </strong>{" "}
-              Cambió: {diffs.map((d) => `${d.label} (${d.prev} → ${d.curr})`).join(" · ")}.{" "}
+              <strong>{signed ? T.staleSigned : T.stale}</strong> Cambió:{" "}
+              {diffs.map((d) => `${d.label} (${d.prev} → ${d.curr})`).join(" · ")}.{" "}
               {signed &&
                 "El documento firmado no se modifica: creá una enmienda para incorporar los cambios."}
             </div>
@@ -224,21 +277,16 @@ export function DraftPanel({
                 onClick={generate}
                 disabled={busy !== null}
               >
-                Regenerar borrador
+                {T.regenerate}
               </button>
             )}
           </div>
         )}
-        {!canSign && (
-          <div className="banner banner-info">
-            Tu rol puede cargar datos y borradores, pero la firma del ingreso está reservada a Medicina /
-            Jefatura.
-          </div>
-        )}
+        {!canSign && <div className="banner banner-info">{T.noSign}</div>}
         {signed && current && (
           <div className="banner banner-ok">
             <div>
-              Ingreso validado por <strong>{current.validatedBy?.fullName}</strong>
+              {T.validatedBy} <strong>{current.validatedBy?.fullName}</strong>
               {current.validatedBy?.license ? ` (${current.validatedBy.license})` : ""} el{" "}
               <span className="mono">{fmt(current.validatedAt)}</span>. Documento de solo lectura.{" "}
               <span className="field-hint mono">SHA-256 {current.contentSha256?.slice(0, 16)}…</span>
@@ -254,28 +302,30 @@ export function DraftPanel({
           </div>
         )}
 
-        <div className="field profile-field">
-          <label htmlFor="ind-profile">Perfil de indicaciones</label>
-          <select
-            className="select"
-            id="ind-profile"
-            disabled={!canEdit || signed}
-            value={meta.indicationProfile ?? ""}
-            onChange={(e) => void saveMeta({ indicationProfile: e.target.value || null })}
-          >
-            <option value="">Sin plantilla (indicaciones generales)</option>
-            {templates.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-                {t.example ? " · ejemplo" : ""}
-              </option>
-            ))}
-          </select>
-          <span className="field-hint">
-            Carga la sección 6 del borrador con la plantilla (editable) al generarlo. Las plantillas se
-            administran en Configuración.
-          </span>
-        </div>
+        {kind === "admission" && (
+          <div className="field profile-field">
+            <label htmlFor="ind-profile">Perfil de indicaciones</label>
+            <select
+              className="select"
+              id="ind-profile"
+              disabled={!canEdit || signed}
+              value={meta.indicationProfile ?? ""}
+              onChange={(e) => void saveMeta({ indicationProfile: e.target.value || null })}
+            >
+              <option value="">Sin plantilla (indicaciones generales)</option>
+              {(templates ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                  {t.example ? " · ejemplo" : ""}
+                </option>
+              ))}
+            </select>
+            <span className="field-hint">
+              Carga la sección 6 del borrador con la plantilla (editable) al generarlo. Las plantillas se
+              administran en Configuración.
+            </span>
+          </div>
+        )}
 
         {history.length > 0 && (
           <div className="banner banner-info">
@@ -299,7 +349,9 @@ export function DraftPanel({
           </div>
         )}
 
-        {hasPlaceholders && !signed && (
+        {!signed && checks?.(text)}
+
+        {kind === "admission" && hasPlaceholders && !signed && (
           <div className="banner banner-warn">
             <div>
               Quedan campos pendientes (<span className="mono">_____</span>) en el examen físico. Completalos
@@ -311,7 +363,7 @@ export function DraftPanel({
         <div className="draft-sheet">
           <div className="draft-sheet-head">
             <strong>
-              Documento de ingreso · {fullName} ({code})
+              {T.sheet} · {fullName} ({code})
             </strong>
             <span>
               {signed
@@ -325,25 +377,23 @@ export function DraftPanel({
           </div>
           <textarea
             className="draft-textarea"
-            aria-label="Texto del documento de ingreso"
-            placeholder="Hacé clic en «Generar borrador» para construir el ingreso a partir de los datos estructurados..."
+            aria-label={T.textLabel}
+            placeholder={T.placeholder}
             value={text}
             readOnly={!editable}
             onChange={(e) => onText(e.target.value)}
           />
           <div className="draft-sheet-foot">
             <span>
-              {signed
-                ? "Documento firmado: cualquier cambio requiere una enmienda con motivo."
-                : "El texto editado se guarda solo."}
+              {signed ? "Documento firmado: cualquier cambio requiere una enmienda con motivo." : T.footLeft}
             </span>
-            <span>Validación humana obligatoria (sin IA).</span>
+            <span>{T.footRight}</span>
           </div>
         </div>
       </div>
 
       {modal === "sign" && (
-        <Modal title={`Validar ingreso · ${fullName}`} onClose={() => setModal(null)}>
+        <Modal title={`${T.signTitle} · ${fullName}`} onClose={() => setModal(null)}>
           <form
             // onSubmit (no «action»): así un intento fallido no borra la contraseña escrita.
             onSubmit={async (e) => {
@@ -352,15 +402,16 @@ export function DraftPanel({
               setBusy("sign");
               await flush();
               setError(null);
-              const r = await validateAdmissionAction(
+              const r = await validateDocumentAction(
                 code,
+                kind,
                 String(f.get("password") ?? ""),
                 String(f.get("totp") ?? ""),
               );
               setBusy(null);
               if (!r.ok) return setError(r.error);
               setModal(null);
-              setMessage("Ingreso validado y firmado.");
+              setMessage(T.signedOk);
               router.refresh();
             }}
           >
@@ -414,14 +465,14 @@ export function DraftPanel({
       )}
 
       {modal === "amend" && (
-        <Modal title="Crear enmienda · Ingreso" onClose={() => setModal(null)}>
+        <Modal title={T.amendTitle} onClose={() => setModal(null)}>
           <form
             onSubmit={async (e) => {
               e.preventDefault();
               const f = new FormData(e.currentTarget);
               setBusy("amend");
               setError(null);
-              const r = await amendAdmissionAction(code, String(f.get("reason") ?? ""));
+              const r = await amendDocumentAction(code, kind, String(f.get("reason") ?? ""));
               setBusy(null);
               if (!r.ok) return setError(r.error);
               setModal(null);
