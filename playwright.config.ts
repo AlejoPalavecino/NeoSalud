@@ -3,7 +3,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Recorridos de punta a punta contra la app compilada y la base local con el seed demo.
 // Requiere: `docker compose up -d`, `pnpm db:migrate`, `pnpm db:seed` y `pnpm build`.
-const PORT = 3200;
+// Contra la app de `docker compose up`: E2E_PORT=3000 pnpm e2e (reutiliza el servidor que ya corre).
+const PORT = Number(process.env.E2E_PORT ?? 3200);
 
 export default defineConfig({
   testDir: "tests/e2e",

@@ -1,6 +1,6 @@
 # Roadmap del producto
 
-Estado al 02/12/2026 (actualizado al cerrar la etapa 3). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
+Estado al 02/12/2026 (actualizado al cerrar la etapa 4). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
 
 Cada etapa se cierra cuando corre en una computadora local con datos ficticios y coincide con la maqueta. La VPS (HostGator, San Pablo) se prepara al final.
 
@@ -10,7 +10,7 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | 1 | Motor y esquema | ✅ Terminada (salvo datos oficiales externos) | Cálculos clínicos, ficha, cronologías, borradores y estadísticas en TypeScript, contrastados automáticamente con la maqueta |
 | 2 | Padrón y censo | ✅ Terminada | Inicio con indicadores, pendientes y mapa de cunas; ingreso rápido con ID `NEO-AAAA-NNNNNN`; encabezado del paciente y pase de sector; usuarios, permisos por rol y auditoría; 30 pacientes ficticios en la base local |
 | 3 | Ficha de ingreso | ✅ Terminada | Ficha completa con guardado automático, calculadoras, diagnósticos SNOMED/CIE-10, borrador con desfasaje, firma con 2FA, enmienda, PDF y Configuración del servicio |
-| 4 | Hospitalización | ⏳ Pendiente | 7 cronologías, datos por sistema, resúmenes calculados |
+| 4 | Hospitalización | ✅ Terminada | «Hospitalización y epicrisis» con lista y resumen; pestañas por sistema con avance; las 7 cronologías con tabla, resumen calculado, cobertura, avisos y editor; evaluación nutricional y exámenes quincenales |
 | 5 | Egreso y epicrisis | ⏳ Pendiente | Egreso, epicrisis generada, firma, enmiendas y PDF |
 | 6 | Estadísticas, exportación e importación | ⏳ Pendiente | Tasas con tricotomía, Excel maestro, CSV, diccionario, importación de Excel |
 | 7 | Puesta en producción | ⏳ Al final | VPS HostGator, HTTPS, backups probados, revisión de seguridad, usuarios reales, capacitación |

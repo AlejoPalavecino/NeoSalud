@@ -57,7 +57,7 @@ Si no se puede escanear, cargar a mano la clave `NEOS ALUD DEMO LOCA LNOU SARE N
 
 > Este código existe **solo en la instalación local con datos ficticios**. En producción cada persona configura el suyo y no hay usuarios de prueba.
 
-### Qué se puede probar hoy (etapas 0 a 3)
+### Qué se puede probar hoy (etapas 0 a 4)
 
 La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nombres y datos), así que se puede comparar pantalla por pantalla con la maqueta.
 
@@ -67,7 +67,8 @@ La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nomb
 - **Paciente**: encabezado con los tres pasos (Ingreso, Internación, Egreso) y pase de sector con historial.
 - **Ficha de ingreso** (paso 1): las 6 secciones, ramas que se abren y se descartan, calculadoras (Kaiser, Neocosur; Fenton, INTERGROWTH ≥ 33 semanas y CRIB II esperan datos oficiales), diagnósticos con SNOMED CT, borrador con aviso de desfasaje, **firma con contraseña y código del teléfono**, enmienda y PDF. Se guarda solo.
 - **Configuración**: datos de la institución, incidencia del Kaiser, capacidad de sectores, financiadores y plantillas de indicaciones (usuario `jefatura`).
-- Internación y Egreso (pasos 2 y 3) llegan en las etapas 4 y 5.
+- **Hospitalización y epicrisis** y **Internación** (paso 2): lista de internados y egresados con preguntas sin responder, resumen con una tarjeta por sistema, pestañas con su avance («no aplica», «al alta»), las 7 cronologías (agregar, editar y eliminar registros; totales, días de soporte y DBP calculados; cobertura incompleta / completa al corte; avisos con «Ir al registro») y las tablas de evaluación nutricional y exámenes quincenales. Probar con la prematura extrema de la cohorte (24+2 semanas, 640 g).
+- Egreso y epicrisis (paso 3) llegan en la etapa 5.
 - **Administración** (usuario `jefatura` o `admin`): alta de usuarios con contraseña temporal, reinicio de contraseña y de 2FA, permisos por rol y bitácora de auditoría.
 - El menú de cada rol, igual que en la maqueta, y la vista en el teléfono.
 

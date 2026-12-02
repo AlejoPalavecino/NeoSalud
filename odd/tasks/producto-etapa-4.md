@@ -62,9 +62,9 @@ La internación, igual a la maqueta (`maqueta/app.js`: `viewHE`, `heTabHtml`, `h
 - **Blocker:** none
 
 ### TASK-006 — Recorrido 3 y contraste
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-003, TASK-004, TASK-005
 - **Owner:** orchestrator
 - **Acceptance:** Playwright, recorrido 3 de docs/02: prematuro extremo de la cohorte → cronología respiratoria con DBP calculada igual a la maqueta → agregar un cambio y ver los totales recalculados → nutricional, catéteres, IAAS y ROP → marcar cobertura; también contra `docker compose up`.
-- **Evidence:**
+- **Evidence:** `tests/e2e/recorrido3.spec.ts`: la prematura extrema de la cohorte (24+2, 640 g) desde «Hospitalización y epicrisis» → franja respiratoria (oxígeno, VMC, VAFO, O₂ al día 28 y a las 36 semanas, DBP Jensen y Bancalari) igual a la maqueta cargada en el test → cambio a aire ambiente agregado y totales recalculados iguales a la maqueta → cobertura incompleta y DBP pendiente igual a la maqueta → vuelta a completa → eliminación del cambio y totales restaurados → nutricional con sus 3 vías, días-catéter, episodios de IAAS y peor ROP iguales a la maqueta. `playwright.config.ts` acepta `E2E_PORT` para correr contra otra app. 27 recorridos en verde contra `pnpm start` y contra `docker compose up` desde cero (`docker compose down -v`, imágenes reconstruidas, migración y seed por el contenedor `migrate`). Roadmap y guía local actualizados.
 - **Blocker:** none
