@@ -50,6 +50,7 @@ export async function saveSectionAction(
       await currentClient(),
     );
     revalidatePath(`/pacientes/${code}`, "layout");
+    revalidatePath("/hospitalizacion");
     return {
       ok: true,
       ...(await snapshot(a.id)),
@@ -79,6 +80,7 @@ export async function saveMetaAction(
       await currentClient(),
     );
     revalidatePath(`/pacientes/${code}`, "layout");
+    revalidatePath("/hospitalizacion");
     return { ok: true, ...(await snapshot(a.id)), discarded: [] };
   } catch (e) {
     return { ok: false, conflict: e instanceof VersionConflictError, error: userMessage(e) };

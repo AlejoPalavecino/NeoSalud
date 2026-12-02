@@ -54,11 +54,11 @@ La internación, igual a la maqueta (`maqueta/app.js`: `viewHE`, `heTabHtml`, `h
 - **Blocker:** none
 
 ### TASK-005 — Hospitalización: lista y resumen
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** `/hospitalizacion` con la lista de la maqueta y el paciente elegido; Resumen con una tarjeta por sistema (estado y datos clave) y alertas que llevan a la pestaña.
-- **Evidence:**
+- **Evidence:** `src/app/(app)/hospitalizacion/page.tsx` y `src/components/hospitalization/hospitalization-list.tsx` (internados / egresados / todos con contador, buscador sin tildes, «N sin responder» por paciente con `hospitalizationPending`, un egresado elegido abre con «Todos»); el paciente elegido usa la misma vista por pestañas que `/pacientes/[code]/internacion`. Resumen (`src/clinical-engine/summary.ts`) contrastado con la maqueta en TASK-002. Los guardados revalidan la lista. E2E `tests/e2e/hospitalizacion.spec.ts`. `pnpm check` en verde (335 tests) y 26 e2e en verde.
 - **Blocker:** none
 
 ### TASK-006 — Recorrido 3 y contraste

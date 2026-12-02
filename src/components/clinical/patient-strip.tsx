@@ -3,12 +3,7 @@ import { fmtGa, fmtWeight, num } from "@/clinical-engine/format";
 import type { PatientHeader } from "@/server/clinical/patient";
 import { SectorDialog } from "./sector-dialog";
 
-const STATUS: Record<string, [string, string]> = {
-  ingreso_incompleto: ["Ingreso incompleto", "status-incomp"],
-  hospitalizado: ["Hospitalizado", "status-hosp"],
-  egresado: ["Egresado", "status-egr"],
-  fallecido: ["Fallecido", "status-fall"],
-};
+import { STATUS } from "./format";
 
 // Encabezado persistente del paciente (maqueta renderPatientStrip).
 export function PatientStrip({

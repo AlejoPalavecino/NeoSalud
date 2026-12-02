@@ -14,3 +14,16 @@ export function fold(t: string | null | undefined) {
 }
 
 export { fmtDate };
+
+/** Estado de la internación: texto y clase de la píldora (maqueta statusBadge). */
+export const STATUS: Record<string, [string, string]> = {
+  ingreso_incompleto: ["Ingreso incompleto", "status-incomp"],
+  hospitalizado: ["Hospitalizado", "status-hosp"],
+  egresado: ["Egresado", "status-egr"],
+  fallecido: ["Fallecido", "status-fall"],
+};
+
+export function StatusPill({ status }: { status: string }) {
+  const [label, cls] = STATUS[status] ?? [status, "status-na"];
+  return <span className={`status-pill ${cls}`}>{label}</span>;
+}

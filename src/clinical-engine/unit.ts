@@ -120,6 +120,14 @@ export function hasHospitalizationPending(rec: ClinicalRecord, asOf: string): bo
   );
 }
 
+/** Preguntas sin responder en todas las pestañas que aplican (lista de Hospitalización). */
+export function hospitalizationPending(rec: ClinicalRecord, asOf: string): number {
+  return HOSPITALIZATION_TABS.filter((t) => appliesTo(rec, t.applies, asOf)).reduce(
+    (a, t) => a + tabProgress(rec, t.id, asOf).missing,
+    0,
+  );
+}
+
 export type DocState = { status: "draft" | "validated" | "amended"; snapshot: Snapshot | null } | null;
 
 export type Issue = {

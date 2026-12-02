@@ -44,6 +44,7 @@ export async function saveEventAction(
     return failure(e);
   }
   revalidatePath(`/pacientes/${code}`, "layout");
+  revalidatePath("/hospitalizacion");
   revalidatePath("/inicio");
   return { ok: true };
 }
@@ -64,6 +65,7 @@ export async function deleteEventAction(code: string, eventId: string): Promise<
     return failure(e);
   }
   revalidatePath(`/pacientes/${code}`, "layout");
+  revalidatePath("/hospitalizacion");
   revalidatePath("/inicio");
   return { ok: true };
 }
@@ -94,6 +96,7 @@ export async function saveSeriesAction(
       version,
       await currentClient(),
     );
+    revalidatePath("/hospitalizacion");
     return { ok: true, version: r.version, data: r.data };
   } catch (e) {
     const f = failure(e);

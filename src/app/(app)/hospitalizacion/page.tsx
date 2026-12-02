@@ -1,19 +1,128 @@
-import { UnderConstruction } from "@/components/ui/under-construction";
-import { requirePagePermission } from "@/server/access";
+import Link from "next/link";
+import type { SeriesData } from "@/clinical-engine/series";
+import { fmtGa, fmtWeight } from "@/clinical-engine/format";
+import { hospitalizationDays } from "@/clinical-engine/summary";
+import { dayOfLife, hospitalizationPending, isActive } from "@/clinical-engine/unit";
+import { StatusPill } from "@/components/clinical/format";
+import {
+  HospitalizationList,
+  type HospitalizationListItem,
+  type ListFilter,
+} from "@/components/hospitalization/hospitalization-list";
+import { HospitalizationView } from "@/components/hospitalization/hospitalization-view";
+import { hasPermission, requirePagePermission } from "@/server/access";
+import { SERIES_SECTION } from "@/server/clinical/events";
+import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
+import { todayAR } from "@/server/clinical/today";
+import { prisma } from "@/server/db/client";
 
 export const metadata = { title: "Hospitalización y epicrisis · NeoSalud" };
 
-const TITLE = "Hospitalización y epicrisis";
-const DESC = "Cronologías por sistema, resúmenes calculados, egreso y epicrisis.";
-const STAGE = "Etapas 4 y 5";
-const FEATURES = [
-  "Cronologías: respiratoria, nutricional, IAAS, catéteres, transfusiones, ROP y cirugías",
-  "Cobertura de cada cronología (incompleta / completa al corte)",
-  "Resúmenes calculados: días de soporte, DBP, días-catéter, peor ROP",
-  "Egreso, epicrisis generada, firma, enmiendas y PDF",
-];
+// Hospitalización y epicrisis (maqueta viewHE): lista de pacientes y el elegido, con sus pestañas.
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ p?: string; f?: string; tab?: string }>;
+}) {
+  const session = await requirePagePermission("viewClinical");
+  const { p, f, tab } = await searchParams;
+  const asOf = todayAR();
+  const [all, sectors] = await Promise.all([
+    loadAdmissions(prisma),
+    prisma.sector.findMany({ select: { id: true, name: true } }),
+  ]);
+  const sorted = [...all].sort(
+    (a, b) =>
+      Number(isActive(b.record)) - Number(isActive(a.record)) ||
+      a.record.fullName.localeCompare(b.record.fullName, "es"),
+  );
+  const items: HospitalizationListItem[] = sorted.map(({ record: r }) => ({
+    code: r.code,
+    fullName: r.fullName,
+    hc: (r.values.hc as string) ?? null,
+    gaWeeks: r.values.gaWeeks ?? null,
+    gaDays: r.values.gaDays ?? null,
+    birthWeight: r.values.birthWeight ?? null,
+    status: r.status,
+    active: isActive(r),
+    dayOfLife: dayOfLife(r, asOf),
+    pending: hospitalizationPending(r, asOf),
+  }));
 
-export default async function Page() {
-  await requirePagePermission("viewClinical");
-  return <UnderConstruction title={TITLE} description={DESC} stage={STAGE} features={FEATURES} />;
+  const chosen =
+    (p && sorted.find((a) => a.record.code === p)) || sorted.find((a) => isActive(a.record)) || null;
+  // Un egresado elegido no queda oculto por el filtro de internados.
+  const filter: ListFilter =
+    f === "egresados" || f === "todos" ? f : chosen && !isActive(chosen.record) ? "todos" : "activos";
+  const [canEdit, canCreate] = await Promise.all([
+    hasPermission(session, "editClinical"),
+    hasPermission(session, "createPatient"),
+  ]);
+
+  const list = (
+    <HospitalizationList
+      key={filter}
+      items={items}
+      selected={chosen?.record.code ?? null}
+      initialFilter={filter}
+      canCreate={canCreate}
+    />
+  );
+  if (!chosen)
+    return (
+      <div className="he">
+        {list}
+        <section className="he-main">
+          <div className="empty-state">
+            <strong>Elegí un paciente</strong>
+          </div>
+        </section>
+      </div>
+    );
+
+  const r = chosen.record;
+  const active = isActive(r);
+  const dol = dayOfLife(r, asOf);
+  const facts = [
+    `${fmtGa(r.values.gaWeeks, r.values.gaDays)} semanas`,
+    fmtWeight(r.values.birthWeight, "peso sin dato"),
+    dol === null ? null : active ? `día ${dol} de vida` : `${hospitalizationDays(r, asOf)} días internado`,
+    active && r.sector ? (sectors.find((s) => s.id === r.sector)?.name ?? null) : null,
+  ].filter(Boolean);
+  const series = chosen.raw.sections.find((s) => s.section === SERIES_SECTION);
+  const meta = (chosen.raw.sections.find((s) => s.section === META_SECTION)?.data ?? {}) as MetaData;
+
+  return (
+    <div className="he">
+      {list}
+      <section className="he-main">
+        <header className="he-head">
+          <div className="he-head-id">
+            <h1 className="he-title">{r.fullName}</h1>
+            <StatusPill status={r.status} />
+          </div>
+          <p className="he-facts">
+            {facts.join(" · ")} <span className="mono">{(r.values.hc as string) || r.code}</span>
+          </p>
+          <div className="he-head-actions">
+            <Link className="btn btn-ghost btn-sm" href={`/pacientes/${encodeURIComponent(r.code)}/ingreso`}>
+              Ficha de ingreso
+            </Link>
+          </div>
+        </header>
+        <HospitalizationView
+          key={r.code}
+          code={r.code}
+          base={r}
+          versions={Object.fromEntries(chosen.raw.sections.map((s) => [s.section, s.version]))}
+          meta={meta}
+          asOf={asOf}
+          canEdit={canEdit}
+          initialTab={tab}
+          eventVersions={Object.fromEntries(chosen.raw.events.map((e) => [e.id, e.version]))}
+          series={{ data: (series?.data ?? {}) as SeriesData, version: series?.version ?? 0 }}
+        />
+      </section>
+    </div>
+  );
 }
