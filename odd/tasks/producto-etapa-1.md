@@ -60,11 +60,11 @@ Contraste con la maqueta: cada función portada da el mismo resultado que la maq
 - **Blocker:** none
 
 ### TASK-006 — Borradores de ingreso y epicrisis
-- **State:** TODO
-- **Depends on:** TASK-002, TASK-004, TASK-005
+- **State:** DONE
+- **Depends on:** TASK-004, TASK-005 (TASK-002 y 003 completan solo las líneas de tamaño y CRIB II)
 - **Owner:** orchestrator
 - **Acceptance:** Texto de ingreso y epicrisis como en la maqueta (docs/09 §9), «Sin responder» en lo no registrado, snapshot y desfasaje por campo, conservación de lo completado a mano.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `src/clinical-engine/drafts.ts` (ingreso, epicrisis, snapshot, desfasaje, conservación de lo completado, marcadores pendientes), `record.ts` (registro clínico que consume el motor), `scores.ts` (Neocosur, trastornos hipertensivos, CRIB II, tamaño al nacer) y catálogo de 39 diagnósticos con SNOMED CT en `reference-data`. **Contraste con la maqueta**: ingreso y epicrisis de los 30 pacientes ficticios idénticos línea por línea, salvo las líneas que difieren a propósito (Fenton e Intergrowth, CRIB II: «pendiente de datos oficiales» en lugar de valores aproximados). Prueba de mutación: cambiar una palabra hace fallar los 30. Tests unitarios: borrador sin datos no afirma normalidad, 6 marcadores de examen físico que impiden firmar, desfasaje con valor anterior y nuevo, regeneración que conserva lo completado.
 - **Blocker:** none
 
 ### TASK-007 — Estadísticas con tricotomía
