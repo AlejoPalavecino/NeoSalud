@@ -17,7 +17,7 @@ La clínica no tiene confirmada integración inicial con un HIS/LIS externo, por
    - `test` (QA/CI automatizado, base efímera con casos borde clínicos).
    - `preprod` (VPS aislada, réplica de producción para validar despliegues y realizar demos con casos ficticios y banner visible).
    - `prod` (VPS productiva, arranque **100% limpio**: únicamente catálogos normalizados y cuenta Admin inicial; scripts de seed demo bloqueados por variable de entorno).
-2. **Importación estructurada de Excel (`.xlsx`) y CSV en 3 pasos:**
+2. **Importación estructurada de Excel (`.xlsx`) en 3 pasos** (el 02/12/2026 se decidió importar solo `.xlsx`, sin CSV ni PDF/Word; ver [docs/10 §9](../10-diseno-implementacion.md)):
    - **Plantillas oficiales versionadas** descargables desde la app para evitar planillas ambiguas.
    - **Validación previa + Barrera de 3 identificadores (`HC + Sexo + Fecha de nacimiento`)** obligatoria al actualizar fichas existentes.
    - **Bandeja de Revisión Humana** antes de confirmar el lote en PostgreSQL, registrando auditoría del importador y permitiendo identificar todo lo cargado por `batch_id`.

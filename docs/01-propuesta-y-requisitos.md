@@ -12,7 +12,7 @@ NeoSalud es un sistema web de registro clínico, control evolutivo y estadístic
 | Ficha de ingreso condicional + calculadoras determinísticas (`Fenton 2025`, `Kaiser 2024`, `CRIB II`) + catálogo CIE-10. | Integración en tiempo real con HIS, LIS o PACS (HL7 / FHIR). |
 | Líneas de tiempo por eventos (respiratoria, nutricional, IAAS, catéteres, transfusiones), tablas (ROP, cirugías) y crecimiento. | OCR con servicios cloud externos sobre fotos manuscritas. |
 | Generadores determinísticos de borrador de **Ingreso** y **Epicrisis** con detector de desfasaje, validación médica y PDF. | Prescripción electrónica de farmacia o facturación hospitalaria. |
-| Importación estructurada de **Excel (`.xlsx`) y CSV** con plantilla oficial, barrera de 3 identificadores y bandeja de revisión humana. | App móvil nativa (se cubre con web responsive). |
+| Importación estructurada de **Excel (`.xlsx`)** con plantilla oficial, barrera de 3 identificadores y bandeja de revisión humana. | App móvil nativa (se cubre con web responsive). |
 | Estadísticas con filtros, tricotomía (*Dato / No aplica / Sin dato*) y tasas por 1.000 días-dispositivo. | |
 | Exportación de Excel Maestro (5 hojas), CSV pseudonimizado, JSON y diccionario de datos versionado. | |
 | Autenticación propia, RBAC, auditoría inmutable y despliegue contenedorizado en VPS con 4 ambientes. | |
@@ -35,7 +35,7 @@ NeoSalud es un sistema web de registro clínico, control evolutivo y estadístic
 | **RF-10** | Timelines | Registrar eventos nutricionales en 3 vías simultáneas (enteral, parenteral, suplementos) derivando días NPT, inicio enteral, 100 cc/kg y fortificación. | Alta |
 | **RF-11** | Episodios | Registrar IAAS (germen/ATB de catálogo), catéteres centrales (días-catéter), transfusiones, controles ROP (peor estadio automático) y cirugías. | Alta |
 | **RF-12** | Cronología | Exigir estado explícito de cobertura de cronología (`Incompleta` vs. `Completa al corte`) antes de deducir ausencias («No») en resúmenes y tasas. | Alta |
-| **RF-13** | Importación | Importar planillas `.xlsx`/`.csv` con validación previa, barrera de 3 identificadores (HC + Sexo + Fecha nacimiento) para actualizaciones y bandeja de revisión humana. | Media-Alta |
+| **RF-13** | Importación | Importar planillas `.xlsx` con validación previa, barrera de 3 identificadores (HC + Sexo + Fecha nacimiento) para actualizaciones y bandeja de revisión humana. | Media-Alta |
 | **RF-14** | Estadísticas | Calcular tasas con denominador explícito (*Dato / No aplica / Sin dato*) y filtros por fecha, sector, EG y peso al nacer, incluyendo tasas por 1.000 días-dispositivo. | Alta |
 | **RF-15** | Exportación | Exportar Excel Maestro de 5 hojas, CSV demográfico/pseudonimizado, JSON completo y diccionario de datos versionado. | Alta |
 | **RF-16** | Auditoría | Registrar en bitácora inmutable toda creación, edición, validación, enmienda, importación y exportación (usuario, rol, fecha/hora y diff). | Alta |

@@ -1,8 +1,8 @@
 # 10 · Diseño de implementación del producto
 
-- **Fecha:** 2026-12-02 · **Estado:** propuesta para revisar
+- **Fecha:** 2026-12-02 · **Estado:** propuesta, con las decisiones del 02/12/2026 incorporadas (ver §9)
 - **Parte de:** [ADR-001](./adr/ADR-001-arquitectura-vps-sin-ia.md), [ADR-002](./adr/ADR-002-backend-ts-prisma-vs-python.md), [ADR-003](./adr/ADR-003-ambientes-y-estrategia-datos.md) (aprobados) y la maqueta validada con el médico ([docs/09](./09-plan-observaciones-ingreso.md)).
-- **Nueva decisión que propone:** [ADR-004](./adr/ADR-004-modelo-datos-esquema-declarativo.md) (cómo se guarda la ficha clínica).
+- **Nuevas decisiones:** [ADR-004](./adr/ADR-004-modelo-datos-esquema-declarativo.md) (cómo se guarda la ficha clínica, propuesto) y [ADR-005](./adr/ADR-005-hostinger-acceso-externo.md) (VPS en Hostinger con acceso desde internet).
 
 Este documento no cambia el stack aprobado. Lo baja a algo construible: cómo se organiza el código, cómo se guardan los datos, cómo se pasa de la maqueta al producto y en qué orden se construye.
 
@@ -17,7 +17,7 @@ Este documento no cambia el stack aprobado. Lo baja a algo construible: cómo se
 | El motor (`maqueta/engine.js`) ya es puro y se prueba en Node (Kaiser contra 40 casos de la página oficial). | Se porta casi directo a TypeScript como paquete aislado, con esos casos como tests. |
 | Fenton, Intergrowth y CRIB II son **aproximados** en la maqueta. | Antes de producción hay que cargar coeficientes oficiales y validarlos con casos (§7, etapa 1). No es solo «portar». |
 | Neocosur no tiene fórmula pública: se registra el resultado de la página oficial. | Se mantiene así. Sin fórmula inventada. |
-| La maqueta simula importar **PDF/Word** «con reglas de texto fijas». | Eso queda **fuera de la primera versión**: sin IA, extraer datos de texto libre es frágil. Primera versión: solo Excel/CSV con plantilla (ADR-003). Ver pregunta 5. |
+| La maqueta simula importar **PDF/Word** «con reglas de texto fijas». | **Decidido:** queda fuera. Sin IA, extraer datos de texto libre es frágil. Se importa solo **Excel (`.xlsx`) con la plantilla oficial**. |
 | `app.js` tiene 4.100 líneas de render de HTML con estado en `localStorage`. | No se porta: se reescribe en React. Lo que se reutiliza es el esquema, el motor, los textos y los estilos. |
 
 ---
@@ -29,7 +29,7 @@ Se mantiene lo aprobado. Se suman las piezas que faltaban definir.
 | Capa | Elección | Por qué |
 | :--- | :--- | :--- |
 | Runtime | **Node.js 24 LTS** | LTS vigente; es el que ya usa el workflow de Pages. |
-| Gestor de paquetes | **pnpm** con *workspaces* | Permite separar el motor clínico en un paquete que no puede importar React ni Prisma. |
+| Gestor de paquetes | **pnpm**, un solo paquete | Lo construye una sola persona: un solo `package.json` es más simple. La separación del motor se controla por carpetas y con dependency-cruiser. |
 | Web + API | **Next.js (App Router) + React + TypeScript estricto** | Aprobado (ADR-002). |
 | Mutaciones | **Server Actions** para formularios; **Route Handlers** solo para descargas (PDF, Excel, CSV) e importación de archivos | Un solo camino para validar, autorizar y auditar. |
 | Formularios | **React Hook Form + Zod**, con un renderizador propio que lee el esquema declarativo | El esquema genera el formulario, la validación Zod y el diccionario de datos. |
@@ -39,11 +39,11 @@ Se mantiene lo aprobado. Se suman las piezas que faltaban definir.
 | Sesiones | **Implementación propia** siguiendo la guía de Lucia: tabla `sessions`, token aleatorio guardado como hash SHA-256, cookie `HttpOnly; Secure; SameSite=Lax` | Son ~300 líneas auditables. Necesitamos de todas formas timeout por inactividad, RBAC propio y auditoría de cada login. Alternativa si se prefiere una librería: Better Auth. |
 | Contraseñas / 2FA | **Argon2id** (`@node-rs/argon2`) · **TOTP** (`otplib`) | Aprobado. |
 | PDF | **Gotenberg** (contenedor con Chromium que convierte HTML en PDF), en la red interna | Saca Chromium de la imagen de la app (más chica y más segura) y da PDF idénticos en todos los ambientes. El HTML del PDF se arma con los mismos componentes React. |
-| Excel / CSV | **ExcelJS + csv-parse** | Aprobado. |
+| Excel | **ExcelJS** | Importación solo `.xlsx`. Las exportaciones CSV y JSON no necesitan librería. |
 | Tareas en segundo plano | **Ninguna al inicio** | Un servicio genera cientos de pacientes por año: exportar o importar es cuestión de segundos. Si hiciera falta, `pg-boss` (cola sobre PostgreSQL, sin Redis). |
 | Logs | **pino** a la salida estándar, rotados por Docker | **Nunca** se escriben datos de pacientes en logs. Sin servicios de monitoreo externos que reciban datos clínicos. |
 | Tests | **Vitest** (motor, esquema, servicios con PostgreSQL real) + **Playwright** (recorridos) | Aprobado. |
-| Calidad | ESLint + Prettier + `tsc --noEmit` + **dependency-cruiser** | dependency-cruiser hace fallar el CI si el motor importa React, Next o Prisma. |
+| Calidad | ESLint + Prettier + `tsc --noEmit` + **dependency-cruiser** | dependency-cruiser hace fallar el CI si el motor importa React, Next o Prisma. Sin otra persona que revise el código, el CI es la red de seguridad. |
 | CI/CD | **GitHub Actions** → imagen en **GHCR** → despliegue por SSH en la VPS | Ver §6. |
 | Proxy | **Caddy** | Aprobado. HTTPS automático. |
 
@@ -53,14 +53,14 @@ Se mantiene lo aprobado. Se suman las piezas que faltaban definir.
 
 ### 2.1 Repositorio
 
+Un solo proyecto Next.js. El motor y el esquema viven en carpetas propias que no pueden depender del resto.
+
 ```text
 NeoSalud/
-├── apps/
-│   └── web/                      # Next.js: pantallas, Server Actions, Route Handlers
-│       ├── app/                  # Rutas (ver docs/02 §1)
-│       ├── components/           # UI: sistema de diseño + componentes clínicos
-│       └── server/               # Módulos de dominio (ver 2.2). Solo corre en el servidor
-├── packages/
+├── src/
+│   ├── app/                      # Rutas (ver docs/02 §1), Server Actions, Route Handlers
+│   ├── components/               # UI: sistema de diseño + componentes clínicos
+│   ├── server/                   # Módulos de dominio (ver 2.2). Solo corre en el servidor
 │   ├── clinical-engine/          # Motor puro: Fenton, Intergrowth, Kaiser, CRIB II, DBP,
 │   │                             # resúmenes por sistema, borradores, desfasaje, tasas
 │   ├── clinical-schema/          # Esquema declarativo de ficha, cronologías y egreso;
@@ -68,8 +68,10 @@ NeoSalud/
 │   └── reference-data/           # Coeficientes oficiales (Fenton, Intergrowth, CRIB II),
 │                                 # CIE-10, SNOMED CT, catálogos iniciales
 ├── prisma/                       # schema.prisma, migraciones, seeds (dev/test/preprod)
+├── tests/                        # Vitest + Playwright
 ├── docker/                       # Dockerfile, Caddyfile, compose por ambiente, backups
 ├── maqueta/                      # Se conserva para validar secciones nuevas con el médico
+├── CLAUDE.md                     # Convenciones del proyecto para trabajar con Claude Code
 └── docs/
 ```
 
@@ -77,7 +79,7 @@ NeoSalud/
 
 ```mermaid
 flowchart LR
-    UI["apps/web · app + components"] --> Server["apps/web/server · módulos"]
+    UI["app + components"] --> Server["server · módulos"]
     UI --> Engine["clinical-engine"]
     UI --> Schema["clinical-schema"]
     Server --> Engine
@@ -89,6 +91,7 @@ flowchart LR
 
 - `clinical-engine` y `clinical-schema` **no importan** nada de React, Next ni Prisma. Corren igual en el navegador (cálculo instantáneo mientras se carga) y en el servidor (cálculo definitivo que se guarda).
 - Las pantallas **no tocan Prisma**: siempre pasan por un módulo de `server/`.
+- Si más adelante se suma gente o se reutiliza el motor en otro sistema, estas carpetas se pueden pasar a paquetes separados sin reescribir código.
 
 ### 2.2 Módulos del servidor
 
@@ -104,7 +107,7 @@ Cada módulo expone funciones de dominio (`crearPaciente`, `guardarSeccion`, `va
 | `hospitalization` | Eventos de las cronologías, cobertura, campos por sistema, crecimiento seriado | 4 |
 | `discharge` | Datos de egreso | 5 |
 | `documents` | Borradores de ingreso y epicrisis, desfasaje, validación (firma), enmiendas, PDF | 3, 5 |
-| `imports` | Plantillas, lotes, barrera de 3 identificadores, bandeja de revisión | 6 |
+| `imports` | Plantilla `.xlsx`, lotes, barrera de 3 identificadores, bandeja de revisión | 6 |
 | `stats` | Filtros + tasas con tricotomía (el cálculo vive en el motor) | 7 |
 | `exports` | Excel Maestro, CSV pseudonimizado, JSON, diccionario | 8 |
 | `admin` | Usuarios, catálogos, plantillas de indicaciones, parámetros institucionales | 9 |
@@ -249,18 +252,21 @@ field("surfactantDR", {
 
 ## 5. Seguridad
 
-Lo exigido en docs/01 y docs/04 §2, más estos detalles de implementación:
+Lo exigido en docs/01 y docs/04 §2, más estos detalles de implementación. Como el sistema **se usa desde internet** (también desde fuera del hospital), el login es la única puerta y se refuerza ([ADR-005](./adr/ADR-005-hostinger-acceso-externo.md)).
 
 | Tema | Cómo |
 | :--- | :--- |
 | Autorización | Toda función de `server/` llama a `access.require(...)` antes de hacer algo. Un test recorre todas las Server Actions y falla si alguna no lo hace. |
-| Sesión | Expira a los 20–30 min sin actividad (configurable) y a las 12 h como máximo. Cierre de sesión en todas las PC desde Administración. |
-| Login | Límite de intentos por usuario y por IP; bloqueo temporal; todo intento queda en auditoría. |
+| **2FA obligatorio** | **Todos los usuarios** usan un segundo factor (TOTP con una app como Google Authenticator), no solo Jefatura y Admin. Al activarlo se entregan códigos de recuperación de un solo uso. Si alguien pierde el teléfono, el Admin le reinicia el 2FA y queda en auditoría. |
+| Sesión | Expira a los 20–30 min sin actividad (configurable) y a las 12 h como máximo. Cierre de sesión en todas las PC desde Administración. Cada usuario ve sus sesiones abiertas (dispositivo, IP, fecha) y puede cerrarlas. |
+| Aviso de acceso | Login desde un dispositivo nuevo → aviso al usuario y registro en auditoría. |
+| Login | Límite de intentos por usuario y por IP; bloqueo temporal; todo intento queda en auditoría. Además `fail2ban` en la VPS lee los intentos fallidos y bloquea IPs a nivel de firewall. |
 | CSRF | Server Actions verifican el origen; las cookies son `SameSite=Lax`. |
 | Encabezados | CSP estricta, `HSTS`, `X-Frame-Options: DENY`, sin recursos de terceros (fuentes y scripts servidos por la app). |
 | Datos en logs | Prohibidos. Los errores se registran con ID de entidad, nunca con nombre, DNI o HC. |
 | Base | Solo en la red interna de Docker. Dos usuarios: uno para migraciones y otro, con menos permisos, para la app. |
-| Backups | `pg_dump` diario cifrado con `age` antes de salir de la VPS (docs/04 §2), y **prueba de restauración automática semanal** en un contenedor descartable. |
+| Validación (firma) | Validar un ingreso o una epicrisis es una **firma dentro del sistema**: se pide de nuevo la contraseña y el código 2FA, y se guardan usuario, matrícula, fecha y hora, y el hash SHA-256 del texto validado. El PDF muestra esos datos y el hash. No se usa firma digital con certificado (decisión del 02/12/2026). |
+| Backups | `pg_dump` diario cifrado con `age` antes de salir de la VPS (docs/04 §2), y **prueba de restauración automática semanal** en un contenedor descartable. Los backups del panel de Hostinger son un extra, no reemplazan a estos. |
 | Exportaciones | Cada descarga queda en auditoría con usuario, filtros y tipo (identificada o pseudonimizada). |
 
 ---
@@ -282,6 +288,20 @@ flowchart LR
 - `NEOSALUD_ENV=prod` bloquea los seeds demo y muestra un error si alguien intenta correrlos.
 - **Dev local:** `docker compose up` levanta PostgreSQL y Gotenberg; la app corre con `pnpm dev`. Seed con la cohorte de 30 pacientes de la maqueta (`maqueta/cohort.js`, `maqueta/data.js`).
 - **Recomendado:** preprod y prod en **VPS separadas**. Si al principio se comparte una VPS, como mínimo bases, volúmenes, redes y secretos separados (docs/04 §5).
+
+### 6.1 Hostinger
+
+Decisión del 02/12/2026: VPS comercial de **Hostinger** (detalle en [ADR-005](./adr/ADR-005-hostinger-acceso-externo.md)).
+
+| Tema | Propuesta |
+| :--- | :--- |
+| Plan | VPS KVM con **al menos 2 vCPU y 8 GB de RAM** para prod (PostgreSQL + app + Gotenberg + Caddy entran con margen). Preprod puede ir en un plan más chico. |
+| Ubicación | Hostinger no tiene centro de datos en Argentina. Opciones a evaluar en el panel al contratar: **San Pablo (Brasil)**, la más cercana (menos demora en pantalla), o un centro de datos de la **Unión Europea**, región que la normativa argentina considera con protección adecuada para transferir datos personales. Conviene que el hospital confirme cuál acepta antes de cargar datos reales. |
+| Sistema | Ubuntu 24.04 LTS limpio, sin el panel ni las plantillas preinstaladas de Hostinger. |
+| Firewall | Firewall del panel de Hostinger **y** `UFW` en la VPS: solo 80, 443 y SSH. SSH solo con clave, en un puerto no estándar. |
+| Disco | Cifrado del volumen de datos (LUKS) o, si el plan no lo permite, cifrado de los backups y de los PDF guardados. A revisar al contratar. |
+| Backups externos | Fuera de Hostinger (por ejemplo, Backblaze B2 u otro almacenamiento S3), para no depender de un solo proveedor. |
+| Dominio | Subdominios `neosalud.<dominio>` (prod) y `preprod.neosalud.<dominio>`, con HTTPS de Let's Encrypt por Caddy. |
 
 ---
 
@@ -315,25 +335,29 @@ Cada etapa termina en algo que se puede usar en preprod. Ninguna sube a producci
 | 3 | **Ficha de ingreso** | Formulario por esquema, guardado por sección con conflictos, calculadoras, diagnósticos CIE-10 + SNOMED, borrador, desfasaje, validación, PDF, plantillas de indicaciones | Recorrido 2 de docs/02 en el producto, con PDF firmado |
 | 4 | **Hospitalización** | 7 cronologías, cobertura, campos por sistema, crecimiento seriado, resúmenes calculados (DBP, días de soporte, días-catéter, peor ROP) | Recorrido 3 de docs/02 |
 | 5 | **Egreso y epicrisis** | Datos de egreso, epicrisis generada, validación, enmiendas, PDF | Recorrido 4 de docs/02 |
-| 6 | **Estadísticas, exportación e importación** | Tasas con tricotomía y filtros, Excel Maestro, CSV pseudonimizado, JSON, diccionario; importación Excel/CSV con 3 identificadores y bandeja | Recorridos 5 y 6 de docs/02 |
+| 6 | **Estadísticas, exportación e importación** | Tasas con tricotomía y filtros, Excel Maestro, CSV pseudonimizado, JSON, diccionario; importación de Excel (`.xlsx`) con 3 identificadores y bandeja | Recorridos 5 y 6 de docs/02 |
 | 7 | **Puesta en producción** | Endurecimiento de la VPS, backups con restauración probada, revisión de seguridad, usuarios reales, capacitación, plan de contingencia (qué hacer si el sistema no está disponible en guardia) | Checklist de docs/04 §2 cumplido y firmado por el servicio |
 
-**Primer uso real posible:** después de la etapa 3 podría usarse **solo el Ingreso** en producción (piloto), si antes se completa lo de la etapa 7 que corresponde a seguridad y backups. Ver pregunta 3.
+**El piloto es el MVP completo** (decisión del 02/12/2026): todo lo proyectado en docs/02 es el recorte de un proyecto más grande, así que sale a producción junto, al cerrar la etapa 7. Mientras tanto, cada etapa se le muestra al médico en preprod con datos ficticios, igual que se hizo con la maqueta.
+
+**Con una sola persona construyendo:** se trabaja de a una etapa por vez, en ramas cortas que se integran a `main` apenas pasan el CI. Cada etapa tiene su archivo de tareas en `odd/tasks/` con criterios de aceptación y evidencia, como los cortes de la maqueta.
 
 ---
 
-## 9. Preguntas para decidir antes de empezar
+## 9. Decisiones del 02/12/2026
 
-1. **Dónde se aloja.** ¿VPS de un proveedor comercial o servidor del hospital? Si es VPS, ¿el hospital exige que los datos queden en Argentina? Hay que revisarlo con el hospital a la luz de la Ley 25.326 (datos personales, transferencia internacional), la Ley 26.529 (historia clínica) y la Ley 27.706 (historia clínica electrónica). La arquitectura sirve para los dos casos (ADR-001), pero cambia costos y quién mantiene el servidor.
-2. **Firma.** ¿Alcanza con la validación dentro del sistema (usuario, contraseña, fecha y hash del documento) o el hospital exige **firma digital** con certificado (Ley 25.506)? Lo primero entra en el plan; lo segundo suma una integración.
-3. **Piloto.** ¿Arrancamos con un piloto solo de Ingreso después de la etapa 3, o se espera a tener todo hasta la epicrisis?
-4. **Acceso.** ¿Desde dónde se usa? ¿Solo desde la red del hospital (IP fija o VPN) o también desde afuera (médicos de guardia desde su casa)? Define si se restringe por IP, VPN o solo login con 2FA.
-5. **Importar PDF/Word.** La maqueta lo muestra «A confirmar». Propuesta: dejarlo fuera de la primera versión e importar solo Excel/CSV con plantilla. ¿De acuerdo?
-6. **Quién construye.** ¿Una persona con Claude, o hay más desarrolladores? Cambia cuánto conviene invertir en la etapa 0 (revisiones de código, entornos por desarrollador).
+| Tema | Decisión | Qué cambia en el diseño |
+| :--- | :--- | :--- |
+| Alojamiento | VPS comercial de **Hostinger** | §6.1 y ADR-005. Queda por elegir el centro de datos con el hospital. |
+| Firma | **Validación dentro del sistema** (sin firma digital con certificado) | §5: se pide contraseña + 2FA al validar y se guarda el hash del documento. |
+| Piloto | **Todo el MVP proyectado** (docs/02), no solo el Ingreso | §8: producción recién al cerrar la etapa 7. |
+| Acceso | **Desde internet**, también desde fuera del hospital | §5: 2FA obligatorio para todos, `fail2ban`, aviso de dispositivo nuevo, gestión de sesiones. Cambia docs/04 §2, donde el 2FA era opcional. |
+| Importación | **Solo Excel (`.xlsx`)** con plantilla oficial; ni PDF/Word ni CSV | §0, §1 y etapa 6. La exportación sigue incluyendo CSV. |
+| Equipo | **Una sola persona** | §1 y §2.1: un solo paquete en lugar de varios; CI como red de seguridad; `CLAUDE.md` con las convenciones. |
 
----
+**Queda pendiente:** con el hospital, el centro de datos de Hostinger (San Pablo o Unión Europea) antes de cargar datos reales.
 
 ## 10. Qué sigue
 
-1. Revisar este documento y ADR-004; responder las preguntas de §9.
+1. Aprobar ADR-004 (modelo de datos) y ADR-005 (Hostinger y acceso externo).
 2. Con eso, abrir la etapa 0 en una rama propia (`producto/etapa-0`) con su archivo de tareas en `odd/tasks/`, igual que los cortes de la maqueta.

@@ -52,10 +52,10 @@ Al tratarse de información clínica real (criticidad alta), la VPS aplica estas
 
 | Capa | Control obligatorio |
 | :--- | :--- |
-| **Perímetro y red** | Firewall `UFW` permitiendo solo `80/443` y `SSH` exclusivamente por clave privada (sin contraseña) + `fail2ban`. Recomendado restringir acceso web a la IP fija del hospital o mediante VPN (`WireGuard` / `Tailscale`). |
+| **Perímetro y red** | Firewall `UFW` permitiendo solo `80/443` y `SSH` exclusivamente por clave privada (sin contraseña) + `fail2ban`. Decidido (ADR-005): acceso web abierto desde internet, protegido con 2FA obligatorio y bloqueo de IPs por intentos fallidos. |
 | **Base de datos** | PostgreSQL corre exclusivamente en la red privada interna de Docker (`127.0.0.1` / red bridge), **nunca expuesto a internet**. |
 | **Cifrado** | TLS 1.3 en tránsito (Caddy/Let's Encrypt). En reposo: volumen cifrado (LUKS / disco cifrado del proveedor VPS) y backups cifrados con `age` o `GPG` **antes** de enviarse al almacenamiento externo. |
-| **Sesiones y contraseñas** | Hashing con `Argon2id`, cookies `HttpOnly + Secure + SameSite=Lax`, expiración por inactividad (20–30 min, crítico en PCs compartidas de guardia) y 2FA (TOTP) opcional para Jefatura y Admin. |
+| **Sesiones y contraseñas** | Hashing con `Argon2id`, cookies `HttpOnly + Secure + SameSite=Lax`, expiración por inactividad (20–30 min, crítico en PCs compartidas de guardia) y 2FA (TOTP) **obligatorio para todos los usuarios**, porque el sistema se usa desde internet ([ADR-005](./adr/ADR-005-hostinger-acceso-externo.md)). |
 | **Backups y recuperación** | `pg_dump` automático diario (retención 30 días) + semanal (12 semanas) en storage externo cifrado, con prueba documentada de restauración antes del pase a producción. |
 
 ---

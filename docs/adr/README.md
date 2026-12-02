@@ -8,3 +8,4 @@ Este directorio documenta las decisiones estructurales duraderas de NeoSalud, su
 | [ADR-002](./ADR-002-backend-ts-prisma-vs-python.md) | Elección de tecnología de backend: Next.js/TS + Prisma (aprobado sobre Python/FastAPI) | **Aprobado** | 2026-11-22 |
 | [ADR-003](./ADR-003-ambientes-y-estrategia-datos.md) | Estrategia de 4 ambientes (`dev`, `test`, `preprod`, `prod`), arranque limpio e importación Excel/CSV | **Aprobado** | 2026-11-22 |
 | [ADR-004](./ADR-004-modelo-datos-esquema-declarativo.md) | Modelo de datos: núcleo relacional + ficha en JSONB validada por un esquema declarativo | **Propuesto** | 2026-12-02 |
+| [ADR-005](./ADR-005-hostinger-acceso-externo.md) | VPS comercial en Hostinger con acceso desde internet protegido por 2FA obligatorio | **Propuesto** | 2026-12-02 |
