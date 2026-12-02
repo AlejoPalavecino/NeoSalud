@@ -1,6 +1,6 @@
 # ADR-004 · Modelo de datos: núcleo relacional + ficha en JSONB validada por un esquema declarativo
 
-- **Estado:** Propuesto
+- **Estado:** Aprobado (02/12/2026)
 - **Fecha:** 2026-12-02
 - **Requisitos afectados:** RF-04 (ramas condicionales), RF-07 (desfasaje), RF-14 (estadísticas), RF-15 (diccionario y exportación), RF-16 (auditoría), RNF Concurrencia
 - **Contexto ampliado:** [docs/10 §3 y §4](../10-diseno-implementacion.md)

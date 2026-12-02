@@ -2,7 +2,7 @@
 
 - **Fecha:** 2026-12-02 · **Estado:** propuesta, con las decisiones del 02/12/2026 incorporadas (ver §9)
 - **Parte de:** [ADR-001](./adr/ADR-001-arquitectura-vps-sin-ia.md), [ADR-002](./adr/ADR-002-backend-ts-prisma-vs-python.md), [ADR-003](./adr/ADR-003-ambientes-y-estrategia-datos.md) (aprobados) y la maqueta validada con el médico ([docs/09](./09-plan-observaciones-ingreso.md)).
-- **Nuevas decisiones:** [ADR-004](./adr/ADR-004-modelo-datos-esquema-declarativo.md) (cómo se guarda la ficha clínica, propuesto) y [ADR-005](./adr/ADR-005-hostinger-acceso-externo.md) (VPS en Hostinger con acceso desde internet).
+- **Nuevas decisiones:** [ADR-004](./adr/ADR-004-modelo-datos-esquema-declarativo.md) (cómo se guarda la ficha clínica) y [ADR-005](./adr/ADR-005-hostinger-acceso-externo.md) (VPS en Hostinger con acceso desde internet).
 
 Este documento no cambia el stack aprobado. Lo baja a algo construible: cómo se organiza el código, cómo se guardan los datos, cómo se pasa de la maqueta al producto y en qué orden se construye.
 
@@ -359,5 +359,5 @@ Cada etapa termina en algo que se puede usar en preprod. Ninguna sube a producci
 
 ## 10. Qué sigue
 
-1. Aprobar ADR-004 (modelo de datos) y ADR-005 (Hostinger y acceso externo).
-2. Con eso, abrir la etapa 0 en una rama propia (`producto/etapa-0`) con su archivo de tareas en `odd/tasks/`, igual que los cortes de la maqueta.
+1. ~~Aprobar ADR-004 y ADR-005.~~ Aprobados el 02/12/2026.
+2. Abrir la etapa 0 con su archivo de tareas en `odd/tasks/`, igual que los cortes de la maqueta.

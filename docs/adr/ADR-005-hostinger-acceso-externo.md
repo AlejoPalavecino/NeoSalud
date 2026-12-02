@@ -1,6 +1,6 @@
 # ADR-005 · VPS comercial en Hostinger con acceso desde internet protegido por 2FA obligatorio
 
-- **Estado:** Propuesto
+- **Estado:** Aprobado (02/12/2026)
 - **Fecha:** 2026-12-02
 - **Requisitos afectados:** RNF Seguridad, RNF Privacidad y Respaldos
 - **Precisa:** [ADR-001](./ADR-001-arquitectura-vps-sin-ia.md) (dónde corre la VPS) y docs/04 §2 (el 2FA era opcional y se recomendaba restringir por IP o VPN)
