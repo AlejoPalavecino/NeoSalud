@@ -14,7 +14,8 @@ datasource db {
 /// Roles de docs/01 §4. Los permisos de cada rol viven en src/server/access.
 enum Role {
   STAFF_NEONATOLOGIST // Neonatólogo/a de planta
-  ON_CALL_PHYSICIAN // Médico/a de guardia / residente
+  ON_CALL_PHYSICIAN // Médico/a de guardia
+  RESIDENT // Residente (carga; no firma)
   NURSING // Enfermería / jefatura de enfermería
   HEAD_OF_SERVICE // Jefatura de Neonatología
   MANAGEMENT // Dirección / Estadística / Comité IAAS (solo lectura)

@@ -45,15 +45,15 @@ Rama de trabajo de la sesión · un commit por tarea, con CI en verde.
 - **Blocker:** none
 
 ### TASK-004 — Permisos por rol y estructura de pantallas
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-003
 - **Owner:** orchestrator
 - **Acceptance:** Matriz de docs/01 §4 en un solo módulo `access`; un test falla si alguna Server Action no llama a `access.require`; barra lateral y barra superior con el estilo de la maqueta; cada rol ve solo sus secciones; páginas vacías para las 9 secciones con estado «En construcción»; banner `PREPRODUCCIÓN · DATOS FICTICIOS` según ambiente; recorrido Playwright de login y menú por rol.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · Matriz única en `src/server/access/matrix.ts` (12 permisos × 7 roles; se suma «Residencia», que ya estaba en la maqueta) con 5 tests: solo planta, guardia y jefatura firman; dirección no modifica; administración TI sin datos clínicos; solo planta y jefatura exportan con identificación. `tests/static/server-actions.test.ts` recorre todos los archivos `"use server"` y falla si una acción exportada no llama a `requirePermission`/`requireUser` (probado con una acción trampa). Estructura igual a la maqueta: menú lateral por grupos (Clínica, Gestión, Sistema) con los mismos nombres e íconos, barra superior con usuario, rol y matrícula, píldora «Entorno local · Datos ficticios · Sin IA» y franja `PREPRODUCCIÓN · DATOS FICTICIOS` en preprod; cajón en pantallas chicas. 8 secciones con «En construcción · Etapa N» y lo que van a tener según la maqueta; sin permiso → 404; administración TI entra directo a Administración. «Mi cuenta»: sesiones abiertas (navegador, sistema, IP, horarios), cerrar una o todas las demás, actividad de seguridad reciente desde la auditoría. Playwright (`pnpm e2e`, 14 recorridos en verde): redirección sin sesión, error genérico, menú exacto de los 7 roles, 404 sin permiso, admin TI, Mi cuenta + salir, píldora de entorno, cajón en Pixel 7 sin desborde horizontal. Corregido en la prueba: el menú del usuario quedaba abierto al cambiar de página. `pnpm check`: 28 tests. CI suma migraciones, seed y Playwright. Diferencia con la maqueta: allí la jefatura edita permisos por rol; acá la matriz es fija hasta la etapa de Administración.
 - **Blocker:** none
 
 ### TASK-005 — Sistema completo corriendo en local con Docker
-- **State:** TODO
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-004
 - **Owner:** orchestrator
 - **Acceptance:** Imagen Docker multi-etapa de la app; `docker compose up` en una computadora con Docker levanta app, PostgreSQL y Gotenberg, aplica migraciones en un contenedor de un solo uso antes de la app y carga el seed demo; se abre en `http://localhost:3000` y se entra con un usuario de prueba; guía de instalación local en `docs/` para Windows, macOS y Linux. La publicación en GHCR, Caddy, backups y la VPS de HostGator pasan a la etapa 7.

@@ -178,4 +178,14 @@ describe.skipIf(!hasDb)("autenticación", () => {
     await auth.revokeSession(await sessionFor(mine.sessionToken), sha256(theirs.sessionToken), client);
     expect(await auth.getSession(theirs.sessionToken)).not.toBeNull();
   });
+
+  it("cerrar las demás sesiones deja solo la actual", async () => {
+    await createUser();
+    const a = await auth.login("medica", PASSWORD, client);
+    const b = await auth.login("medica", PASSWORD, client);
+    if (!a.ok || !b.ok) throw new Error("login");
+    await auth.revokeOtherSessions(await sessionFor(a.sessionToken), client);
+    expect(await auth.getSession(a.sessionToken)).not.toBeNull();
+    expect(await auth.getSession(b.sessionToken)).toBeNull();
+  });
 });

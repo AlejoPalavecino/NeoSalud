@@ -22,7 +22,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17-alpine
@@ -70,3 +70,12 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Base para los recorridos (migraciones + seed demo)
+        run: pnpm exec prisma migrate deploy && pnpm db:seed
+
+      - name: Navegador para Playwright
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Recorridos de punta a punta
+        run: pnpm e2e

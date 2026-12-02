@@ -22,6 +22,12 @@ export const DEMO_USERS: { username: string; fullName: string; role: Role; licen
     role: Role.ON_CALL_PHYSICIAN,
     license: "MN 000002",
   },
+  {
+    username: "residente",
+    fullName: "Dra. Rocío Residente (demo)",
+    role: Role.RESIDENT,
+    license: "MN 000005",
+  },
   { username: "enfermeria", fullName: "Lic. Elena Enfermería (demo)", role: Role.NURSING },
   {
     username: "jefatura",

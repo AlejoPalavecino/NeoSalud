@@ -88,7 +88,7 @@ export async function changePasswordAction(_prev: FormState, form: FormData): Pr
     await currentClient(),
   );
   if (!r.ok) return { error: r.message };
-  redirect("/inicio");
+  redirect(session.user.mustChangePassword ? "/inicio" : "/cuenta?clave=ok");
 }
 
 export async function logoutAction(): Promise<void> {

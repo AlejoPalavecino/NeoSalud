@@ -405,7 +405,27 @@ export function createAuthService(db: Db) {
     });
   }
 
+  /** Cierra todas las sesiones del usuario menos la actual. */
+  async function revokeOtherSessions(session: CurrentSession, client: Client) {
+    await db.$transaction(async (tx) => {
+      const { count } = await tx.session.deleteMany({
+        where: { userId: session.user.id, id: { not: session.id } },
+      });
+      if (count)
+        await writeAudit(tx, {
+          userId: session.user.id,
+          role: session.user.role,
+          action: "auth.session_revoked",
+          entity: "user",
+          entityId: session.user.id,
+          ip: client.ip,
+          diff: { closed: count },
+        });
+    });
+  }
+
   return {
+    revokeOtherSessions,
     login,
     getSession,
     verifySecondFactor,

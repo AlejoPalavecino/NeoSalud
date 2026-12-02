@@ -24,3 +24,5 @@ coverage/
 next-env.d.ts
 *.tsbuildinfo
 src/generated/
+test-results/
+playwright-report/

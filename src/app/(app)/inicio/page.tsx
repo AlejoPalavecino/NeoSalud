@@ -1,25 +1,34 @@
-import { logoutAction } from "@/app/(auth)/ingresar/actions";
+import { UnderConstruction } from "@/components/ui/under-construction";
+import { redirect } from "next/navigation";
+import { can } from "@/server/access";
 import { requireUser } from "@/server/auth";
 
-// Provisoria hasta TASK-004 (estructura de pantallas).
-export default async function InicioPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ dispositivo?: string }>;
-}) {
+export const metadata = { title: "Inicio · NeoSalud" };
+
+const TITLE = "Inicio";
+const DESC = "Tablero de la unidad: quién está internado, qué falta firmar y qué hay que completar.";
+const STAGE = "Etapa 2";
+const FEATURES = [
+  "KPIs: en la unidad, ingresos incompletos, epicrisis pendientes de validación, estadía promedio",
+  "Ocupación por sector (UCIN, Intermedios, Pre-alta, Aislamiento)",
+  "Alertas accionables: ingresos sin firmar, borradores desfasados, cronologías incompletas",
+  "Padrón de pacientes con filtros y alta rápida (ID NEO-AAAA-NNNNNN)",
+];
+
+export default async function Page({ searchParams }: { searchParams: Promise<{ dispositivo?: string }> }) {
   const s = await requireUser();
+  // Administración TI no ve datos clínicos: su inicio es Administración.
+  if (!can(s.user.role, "viewClinical")) redirect("/administracion");
   const { dispositivo } = await searchParams;
   return (
-    <main className="mx-auto max-w-3xl p-8">
+    <>
       {dispositivo === "nuevo" && (
-        <p className="alert alert-info mb-4" role="status">
-          Ingresaste desde un dispositivo nuevo. Si no fuiste vos, cambiá la contraseña y avisá a jefatura.
+        <p className="alert alert-info mb-5" role="status">
+          Ingresaste desde un dispositivo nuevo. Si no fuiste vos, cambiá la contraseña desde «Mi cuenta» y
+          avisá a jefatura.
         </p>
       )}
-      <h1 className="text-2xl font-semibold">Hola, {s.user.fullName}</h1>
-      <form action={logoutAction} className="mt-4">
-        <button className="btn btn-secondary">Salir</button>
-      </form>
-    </main>
+      <UnderConstruction title={TITLE} description={DESC} stage={STAGE} features={FEATURES} />
+    </>
   );
 }
