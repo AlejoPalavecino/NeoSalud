@@ -52,11 +52,11 @@ Contraste con la maqueta: cada función portada da el mismo resultado que la maq
 - **Blocker:** none
 
 ### TASK-005 — Esquema declarativo tipado
-- **State:** TODO
+- **State:** IN_PROGRESS
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Las 6 secciones de ingreso, el egreso y las 7 cronologías en TypeScript; Zod generado; poda de ramas `showIf` que devuelve lo descartado; diccionario de datos generado; tests con ramas anidadas (patologías obstétricas, reanimación).
-- **Evidence:**
+- **Evidence:** 2026-12-02 (parcial) · Ingreso, hospitalización y egreso: 27 secciones y 175 campos generados desde `maqueta/schema.js` a `src/clinical-schema/sections/*.ts` (mismo contenido, tipado); microorganismos pasan a catálogo. `logic.ts`: visibilidad (ramas anidadas, casillas, `anyOf`, contexto del motor para Kaiser/Neocosur/prematuros), poda que devuelve lo descartado sin modificar la entrada, Zod estricto por sección («Sin patología» excluyente, rangos, opciones), variables núcleo faltantes y diccionario de datos generado. 18 tests unitarios. **Contraste con la maqueta** (`tests/contrast/`): se carga la maqueta en Node y, para los 30 pacientes ficticios y cada pregunta padre con cada respuesta posible, la maqueta y el producto descartan exactamente los mismos campos (más de mil comparaciones). Falta: las 7 cronologías.
 - **Blocker:** none
 
 ### TASK-006 — Borradores de ingreso y epicrisis

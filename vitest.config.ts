@@ -14,7 +14,7 @@ export default defineConfig({
         resolve: { alias },
         test: {
           name: "unit",
-          include: ["src/**/*.test.ts", "tests/static/**/*.test.ts"],
+          include: ["src/**/*.test.ts", "tests/static/**/*.test.ts", "tests/contrast/**/*.test.ts"],
           environment: "node",
         },
       },
