@@ -50,11 +50,19 @@ Igual a la maqueta (`maqueta/app.js`: `viewEstadisticas`, `viewExportacion`, `vi
 - **Blocker:** none
 
 ### TASK-004 — Importación de Excel
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** `/importar`: plantilla `.xlsx`, carga, validación con el esquema, barrera de 3 identificadores, bandeja con aprobación por fila, confirmación que crea o completa internaciones con auditoría. Tests de integración.
-- **Evidence:**
+- **Evidence:** Tablas `import_batches` e `import_rows` (migración `importacion_excel`). `src/server/imports/`:
+  - `columns.ts`: columnas de la maqueta más `fecha_ingreso`, `temp_ingreso` y `edad_materna`.
+  - `workbook.ts`: lectura con ExcelJS (solo `.xlsx`, hasta 2 MB y 500 filas; encabezados sin importar mayúsculas ni tildes; fórmulas por su resultado) y plantilla oficial con hoja de instrucciones.
+  - `analyze.ts`: validación con el esquema, fechas dd/mm/aaaa, coma decimal, HC repetida, barrera de 3 identificadores (un identificador vacío en la ficha no verifica), cambios «archivo contra valor actual».
+  - `batch.ts`: lote en revisión; aprobación por fila; al confirmar, altas por el ingreso rápido y actualizaciones por `saveSection`, solo si la ficha sigue como al revisar. Descartar borra las filas leídas. Auditoría `import.batch_uploaded`, `import.batch_committed` e `import.batch_discarded`.
+  - Pantalla `/importar` con pasos, carga, bandeja y lotes en revisión; `/api/importar/plantilla`.
+  - Corrección de paso en `saveSection`: comparaba secciones con `JSON.stringify` y jsonb reordena las claves, así que cada guardado reescribía otras secciones y les subía la versión. Ahora compara sin depender del orden (test de regresión en `tests/integration/imports.test.ts`).
+  - Tests: `src/server/imports/analyze.test.ts` y `tests/integration/imports.test.ts`.
+  - `pnpm check` en verde: 427 tests. 30 e2e en verde contra `pnpm start`. Revisado en el navegador.
 - **Blocker:** none
 
 ### TASK-005 — Recorridos 5 y 6

@@ -353,3 +353,44 @@ model IndicationTemplate {
 
   @@map("indication_templates")
 }
+
+/// Lote de importación de una planilla Excel (docs/02 §2.6): queda en revisión hasta confirmarlo o
+/// descartarlo. No guarda el archivo, solo las filas leídas.
+model ImportBatch {
+  id          String      @id @default(uuid()) @db.Uuid
+  fileName    String
+  /// pending = en la bandeja de revisión · committed = confirmado · discarded = descartado
+  status      String      @default("pending")
+  createdById String      @db.Uuid
+  createdAt   DateTime    @default(now())
+  closedAt    DateTime?
+  rows        ImportRow[]
+
+  @@index([status, createdAt])
+  @@map("import_batches")
+}
+
+/// Fila de un lote: lo leído del archivo, el resultado de la validación y la decisión humana.
+model ImportRow {
+  id         String      @id @default(uuid()) @db.Uuid
+  batchId    String      @db.Uuid
+  /// Número de fila en la planilla (la 1 es el encabezado).
+  rowNumber  Int
+  /// create = alta nueva · update = completa una internación existente · unchanged = nada que cambiar
+  /// · blocked = barrera de 3 identificadores · error = formato inválido
+  kind       String
+  /// Valores normalizados por clave del esquema (vacío = sin dato).
+  data       Json
+  /// Cambios propuestos sobre la internación existente: [{ key, label, current, proposed }].
+  changes    Json        @default("[]")
+  /// Problemas encontrados (errores, bloqueos o avisos), en castellano.
+  issues     Json        @default("[]")
+  /// pending · approved · rejected
+  decision   String      @default("pending")
+  targetId   String?     @db.Uuid
+  resultCode String?
+  batch      ImportBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, rowNumber])
+  @@map("import_rows")
+}

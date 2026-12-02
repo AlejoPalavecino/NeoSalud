@@ -247,3 +247,10 @@
     }
   }
 }
+
+/* Importar: cambios «archivo contra valor actual» de cada fila. */
+.import-changes {
+  margin: 0 0 6px;
+  padding-left: 18px;
+  font-size: 14px;
+}

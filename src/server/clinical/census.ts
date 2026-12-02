@@ -116,6 +116,15 @@ export async function syncPromoted(tx: Tx, admissionId: string, values: Record<s
   });
 }
 
+/** Igualdad de datos de una sección sin depender del orden de las claves (jsonb las reordena). */
+function sameData(a: Record<string, FieldValue>, b: Record<string, FieldValue>): boolean {
+  const ka = Object.keys(a);
+  return (
+    ka.length === Object.keys(b).length &&
+    ka.every((k) => k in b && JSON.stringify(a[k]) === JSON.stringify(b[k]))
+  );
+}
+
 /** Reparte valores por sección del esquema. */
 function splitBySection(values: Record<string, FieldValue>): Map<string, Record<string, FieldValue>> {
   const out = new Map<string, Record<string, FieldValue>>();
@@ -241,7 +250,7 @@ export async function saveSection(
       const prev =
         (rows.find((r) => r.section === s.id)?.data as Record<string, FieldValue> | undefined) ?? {};
       const next = nextBySection.get(s.id) ?? {};
-      if (s.id !== sectionId && JSON.stringify(prev) === JSON.stringify(next)) continue;
+      if (s.id !== sectionId && sameData(prev, next)) continue;
       changed.push(s.id);
       const existing = rows.find((r) => r.section === s.id);
       if (existing) {
