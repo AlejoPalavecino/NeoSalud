@@ -34,11 +34,11 @@ Igual a la maqueta (`maqueta/app.js`: `viewEstadisticas`, `viewExportacion`, `vi
 - **Blocker:** none
 
 ### TASK-002 — Pantalla de Estadísticas
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** `/estadisticas` con filtros en la URL, chips, pestañas y tricotomía visual; lista de pacientes que abre Hospitalización; CSV de la cohorte con auditoría (sin nombres para roles sin exportación identificada).
-- **Evidence:**
+- **Evidence:** Página `/estadisticas` (servidor; filtros leídos y validados en `src/server/stats/query.ts`, cohorte en `cohort.ts`), barra de filtros con chips (`src/components/stats/stats-filters.tsx`), las 7 pestañas (`stats-views.tsx`, `patients-table.tsx`). `/api/estadisticas/cohorte`: CSV con BOM, escape de fórmulas y auditoría `export.cohort_csv`; sin exportación identificada sale con seudónimo HMAC y sin nombre. Tests: `src/server/stats/query.test.ts`, `src/server/exports/csv.test.ts`. Revisado en el navegador (capturas de las 7 pestañas). `pnpm check` en verde: 381 tests. El recorrido 6 en Playwright queda en TASK-005.
 - **Blocker:** none
 
 ### TASK-003 — Exportación
