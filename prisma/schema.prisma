@@ -61,17 +61,19 @@ model RecoveryCode {
 
 /// Sesión. El id es el SHA-256 del token de la cookie: con la base sola no se puede usar una sesión.
 model Session {
-  id          String   @id
-  userId      String   @db.Uuid
+  id                   String   @id
+  userId               String   @db.Uuid
   /// false entre la contraseña correcta y el código 2FA: no da acceso a nada clínico.
-  mfaVerified Boolean  @default(false)
-  createdAt   DateTime @default(now())
-  lastSeenAt  DateTime @default(now())
+  mfaVerified          Boolean  @default(false)
+  /// Secreto TOTP en alta (cifrado), hasta que el usuario confirma el primer código.
+  pendingTotpSecretEnc String?
+  createdAt            DateTime @default(now())
+  lastSeenAt           DateTime @default(now())
   /// Vencimiento absoluto (12 h). La inactividad se mide con lastSeenAt.
-  expiresAt   DateTime
-  ip          String?
-  userAgent   String?
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt            DateTime
+  ip                   String?
+  userAgent            String?
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("sessions")

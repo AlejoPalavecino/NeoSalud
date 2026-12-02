@@ -37,15 +37,15 @@ Rama de trabajo de la sesión · un commit por tarea, con CI en verde.
 - **Blocker:** none
 
 ### TASK-003 — Login, sesiones y 2FA obligatorio
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Login con Argon2id; cookie `HttpOnly; Secure; SameSite=Lax` con token guardado como hash; expiración por inactividad configurable y máximo de 12 h; el primer login obliga a configurar TOTP y entrega códigos de recuperación; sin 2FA no se accede a nada; bloqueo temporal tras intentos fallidos por usuario y por IP; aviso de dispositivo nuevo; listado y cierre de sesiones; todo en auditoría. Tests de integración contra PostgreSQL real.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `src/server/auth/service.ts` + pantallas en `src/app/(auth)/ingresar`. 10 tests de integración contra PostgreSQL (`tests/integration/auth.test.ts`): token guardado como SHA-256; mismo error para usuario inexistente y contraseña incorrecta (con verificación Argon2id ficticia para igualar tiempos); bloqueo tras 5 fallos aunque luego la contraseña sea correcta (auditado); bloqueo por IP con 20 fallos en 15 min; 2FA correcto/incorrecto; dispositivo nuevo y conocido; alta de 2FA con secreto estable al recargar y 10 códigos de recuperación de un solo uso; vencimiento por inactividad y por 12 h; cambio de contraseña (actual, largo mínimo, sin el usuario, distinta) que cierra las otras sesiones; un usuario no puede cerrar sesiones ajenas. Recorrido en Chromium contra `pnpm build && pnpm start`: sin sesión → `/ingresar`; usuario «nuevo» → alta 2FA con QR → 10 códigos → cambio de contraseña → `/inicio`; «planta» → código incorrecto rechazado → código correcto → `/inicio` con aviso de dispositivo nuevo; cookies `HttpOnly; SameSite=Lax` (`Secure` en preprod/prod o con `COOKIE_SECURE=true`); CSP con nonce por pedido (`src/proxy.ts`); 0 errores de consola. Corregido en la prueba: guardar la cookie de dispositivo al activar el 2FA recargaba la página y ocultaba los códigos; ahora se guarda al confirmar «Ya los guardé». Pendiente para TASK-004: la pantalla «Mi cuenta» con el listado y cierre de sesiones (el servicio ya está: `listSessions`, `revokeSession`).
 - **Blocker:** none
 
 ### TASK-004 — Permisos por rol y estructura de pantallas
-- **State:** TODO
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-003
 - **Owner:** orchestrator
 - **Acceptance:** Matriz de docs/01 §4 en un solo módulo `access`; un test falla si alguna Server Action no llama a `access.require`; barra lateral y barra superior con el estilo de la maqueta; cada rol ve solo sus secciones; páginas vacías para las 9 secciones con estado «En construcción»; banner `PREPRODUCCIÓN · DATOS FICTICIOS` según ambiente; recorrido Playwright de login y menú por rol.
