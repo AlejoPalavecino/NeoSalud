@@ -1,0 +1,81 @@
+@import "tailwindcss";
+
+/* Tokens del estilo «sala cálida» de la maqueta (maqueta/styles.css).
+   Fondo crema y superficies marfil para guardias largas; acento verde azulado para acción. */
+@theme {
+  --color-canvas: #f3eee3;
+  --color-surface: #fffcf5;
+  --color-surface-subtle: #f9f5ec;
+  --color-surface-sunken: #efe9dc;
+  --color-surface-clinical: #e3f0ee;
+  --color-surface-info: #e6eef6;
+
+  --color-navy: #1b2b2c;
+  --color-ink: #273534;
+  --color-muted: #5b6764;
+
+  --color-accent: #0f6b6e;
+  --color-accent-dark: #0a5053;
+  --color-accent-soft: #cfe5e2;
+  --color-info: #2d5f8f;
+  --color-on-accent: #fffcf5;
+
+  --color-border: #e4dccb;
+  --color-border-strong: #cfc4ae;
+
+  --color-ok-bg: #e4f1e7;
+  --color-ok-ink: #2a6544;
+  --color-ok-border: #bfdcc8;
+  --color-warn-bg: #fbf0cf;
+  --color-warn-ink: #6f5300;
+  --color-warn-border: #e9d38c;
+  --color-danger-bg: #f8e6e1;
+  --color-danger-ink: #9c3a26;
+  --color-danger-border: #e9c3b8;
+  --color-na-bg: #ece7dc;
+  --color-na-ink: #565f5c;
+  --color-info-border: #c4d5e8;
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  --shadow-soft: 0 1px 2px rgba(60, 45, 20, 0.05), 0 4px 14px rgba(60, 45, 20, 0.05);
+  --shadow-float: 0 10px 30px rgba(40, 30, 10, 0.16);
+
+  /* Escala tipográfica (mínimo 13 px) */
+  --text-xs: 13px;
+  --text-sm: 14px;
+  --text-md: 15px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --text-2xl: 24px;
+
+  --font-sans: "Atkinson Hyperlegible Next Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Lexend Variable", "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+  --font-mono: "Atkinson Hyperlegible Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Altura única de controles (docs/09 §10) */
+  --spacing-control: 40px;
+  --spacing-rail: 248px;
+  --spacing-topbar: 64px;
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    color: var(--color-navy);
+  }
+}

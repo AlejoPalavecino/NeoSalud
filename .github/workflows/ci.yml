@@ -1,0 +1,55 @@
+# Integración continua del producto (docs/10 §6): lint, reglas del motor, tipos, tests y build.
+# Sin revisión de otra persona, este workflow es la red de seguridad: debe estar en verde antes de integrar.
+name: CI
+
+on:
+  push:
+    paths-ignore:
+      - "maqueta/**"
+      - "docs/**"
+      - "odd/**"
+      - "**/*.md"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v7
+
+      - name: Instalar pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Instalar Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint y reglas de dependencia del motor
+        run: pnpm lint
+
+      - name: Tipos
+        run: pnpm typecheck
+
+      - name: Tests
+        run: pnpm test
+
+      - name: Formato
+        run: pnpm format:check
+
+      - name: Build
+        run: pnpm build
