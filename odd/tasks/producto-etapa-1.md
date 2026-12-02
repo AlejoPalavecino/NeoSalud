@@ -1,0 +1,76 @@
+# Feature: Producto · Etapa 1 (motor clínico y esquema)
+
+- **Spec:** #especificacion
+- **Design:** #diseno-tecnico
+- **Approval:** approved (plan de etapas, docs/10 §8)
+
+## Especificacion
+
+Pasar a TypeScript, con tests, la lógica pura de la maqueta (`maqueta/engine.js`, `maqueta/schema.js`, `maqueta/timelines.js`) y reemplazar las tablas aproximadas por fuentes oficiales. Al terminar, las etapas 2 a 6 usan este motor tanto en el navegador como en el servidor.
+
+Contraste con la maqueta: cada función portada da el mismo resultado que la maqueta para los 30 pacientes ficticios de `maqueta/cohort.js`, salvo diferencias deliberadas anotadas en la tarea (por ejemplo, no asumir datos faltantes).
+
+## Diseno tecnico
+
+- `src/reference-data`: coeficientes y catálogos con fuente y fecha de verificación. Sin lógica.
+- `src/clinical-engine`: funciones puras. Tests contra casos oficiales cuando existen.
+- `src/clinical-schema`: esquema declarativo tipado; de él salen Zod, la poda de ramas y el diccionario (ADR-004).
+- Ninguno importa React, Next, Prisma ni Node (dependency-cruiser).
+
+## Tasks
+
+### TASK-001 — Calculadora Kaiser
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Modelos 2017 y 2024 con coeficientes en `reference-data`; los 40 casos de la calculadora oficial (`maqueta/tests/kaiser-casos.json`) coinciden con tolerancia 0,05 por 1.000; recomendaciones por examen; lista de datos faltantes en lugar de asumir.
+- **Evidence:** 2026-12-02 · `src/clinical-engine/kaiser.ts` + `src/reference-data/kaiser.ts`. 46 tests: 40 casos oficiales en verde y 6 de «no inventar datos». Diferencias deliberadas con la maqueta: los días de EG vacíos ya no se toman como 0 (la calculadora oficial los pide) y sin incidencia local no se calcula (la maqueta usaba 0,5 por defecto).
+- **Blocker:** none
+
+### TASK-002 — Tamaño al nacer: Fenton e Intergrowth-21st oficiales
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Peso, talla y PC por sexo y EG con los coeficientes oficiales de cada referencia (fuente y licencia anotadas); Z, percentil y PEG/AEG/GEG; «fuera de rango de la referencia» fuera de su cobertura; aviso de discordancia entre referencias; tests contra las calculadoras oficiales en 24, 32 y 40 semanas.
+- **Evidence:**
+- **Blocker:** Conseguir los coeficientes oficiales (en investigación).
+
+### TASK-003 — CRIB II con la tabla publicada
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Tabla de Parry 2003 (peso × EG × sexo, temperatura, exceso de base) con combinaciones válidas; aplica de 22 a 32 semanas (docs/09 §13.2); tests contra la tabla.
+- **Evidence:**
+- **Blocker:** Conseguir la tabla publicada (en investigación).
+
+### TASK-004 — Resúmenes de las cronologías
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Respiratorio (días por modalidad, FiO₂, O₂ a 28 d y 36 s, DBP Jensen y Bancalari), nutrición (NPT, inicio enteral, 100 cc/kg, fortificación), catéteres (días por tipo), peor ROP, según la cobertura declarada de cada cronología; resultados iguales a la maqueta para la cohorte ficticia.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-005 — Esquema declarativo tipado
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Las 6 secciones de ingreso, el egreso y las 7 cronologías en TypeScript; Zod generado; poda de ramas `showIf` que devuelve lo descartado; diccionario de datos generado; tests con ramas anidadas (patologías obstétricas, reanimación).
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-006 — Borradores de ingreso y epicrisis
+- **State:** TODO
+- **Depends on:** TASK-002, TASK-004, TASK-005
+- **Owner:** orchestrator
+- **Acceptance:** Texto de ingreso y epicrisis como en la maqueta (docs/09 §9), «Sin responder» en lo no registrado, snapshot y desfasaje por campo, conservación de lo completado a mano.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-007 — Estadísticas con tricotomía
+- **State:** TODO
+- **Depends on:** TASK-004, TASK-005
+- **Owner:** orchestrator
+- **Acceptance:** Cada tasa separa dato, no aplica y sin dato; densidades por 1.000 días-dispositivo; resultados iguales a la maqueta para la cohorte ficticia.
+- **Evidence:**
+- **Blocker:** none

@@ -5,3 +5,4 @@ pnpm-lock.yaml
 .next/
 src/generated/
 prisma/migrations/
+src/reference-data/kaiser.ts
