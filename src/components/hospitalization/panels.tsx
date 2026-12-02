@@ -3,6 +3,7 @@
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import type { TabPanel } from "@/clinical-engine/unit";
 import type { MetaData } from "@/server/clinical/record";
+import { SeriesPanel, type SeriesState } from "./series-panel";
 import { TimelinePanel } from "./timeline-panel";
 
 export type PanelContext = {
@@ -11,6 +12,7 @@ export type PanelContext = {
   canEdit: boolean;
   eventVersions: Record<string, number>;
   saveMeta: (patch: Partial<MetaData>) => Promise<unknown>;
+  series: SeriesState;
 };
 
 // Cronología o tabla seriada de una pestaña.
@@ -23,18 +25,9 @@ export function HospitalizationPanel({
   rec: ClinicalRecord;
   ctx: PanelContext;
 }) {
-  if (panel.id === "growth" || panel.id === "labs") {
-    const title =
-      panel.id === "growth" ? "Evaluación nutricional seriada" : "Exámenes quincenales del prematuro";
+  if (panel.id === "growth" || panel.id === "labs")
     return (
-      <section className="panel" data-panel={panel.id}>
-        <div className="panel-head">
-          <div>
-            <h2 className="panel-title">{title}</h2>
-          </div>
-        </div>
-      </section>
+      <SeriesPanel which={panel.id} rec={rec} asOf={ctx.asOf} canEdit={ctx.canEdit} series={ctx.series} />
     );
-  }
   return <TimelinePanel kind={panel.id} rec={rec} {...ctx} />;
 }

@@ -8,6 +8,9 @@ async function quickAdmission(page: import("@playwright/test").Page, weeks: stri
   await page.goto("/ingresos");
   const name = `RN Internación ${Date.now()}`;
   await page.getByLabel(/Nombre o «RN de …»/).fill(name);
+  // Nació hace 10 días (las tablas seriadas y los días de vida necesitan la fecha).
+  const birth = new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel("Fecha de nacimiento").fill(birth);
   await page.getByLabel("EG semanas").fill(weeks);
   await page.getByLabel("Peso al nacer (g)").fill(weight);
   await page.getByRole("button", { name: "Crear y completar la ficha" }).click();
@@ -117,4 +120,43 @@ test("cronologías: agregar, avisos con «Ir al registro», editar, cobertura y 
   await dialog.getByRole("button", { name: "Eliminar" }).click();
   await dialog.getByRole("button", { name: "Confirmar eliminación" }).click();
   await expect(cath.locator(".empty-state")).toContainText("Sin registros");
+});
+
+const expected = async (panel: import("@playwright/test").Locator, row: string, plusDays = 0) => {
+  const hint = await panel.locator(`tr[data-row=${row}] .field-hint`).innerText();
+  const [d, m, y] = hint.replace("esperado ", "").split("/");
+  return new Date(Date.parse(`${y}-${m}-${d}`) + plusDays * 86_400_000).toISOString().slice(0, 10);
+};
+
+test("tablas seriadas: velocidades calculadas y aviso fuera de la ventana", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "planta");
+  const url = await quickAdmission(page, "28", "1000");
+
+  await page.goto(`${url}?tab=nutricion`);
+  await expect(page.locator("[data-panel=growth]")).toHaveCount(0);
+  await yn(page, "growthSeries", "Sí").click();
+  const growth = page.locator("[data-panel=growth]");
+  await expect(growth.locator("tbody tr")).toHaveCount(4); // 7 d, 14 d, 28 d y 36 sem (sin alta)
+  await growth.getByLabel("7 días · fecha").fill(await expected(growth, "d7"));
+  await growth.getByLabel("7 días · Peso").fill("950");
+  await growth.getByLabel("7 días · Peso").blur();
+  // 1000 · ln(950/1000) / 7 = −7,3 g/kg/día; (950 − 1000) / 7 · 7 = −50 g/semana.
+  await expect(growth.locator("tr[data-row=d7] td.calc").nth(0)).toHaveText("-7,3");
+  await expect(growth.locator("tr[data-row=d7] td.calc").nth(1)).toHaveText("-50");
+
+  await page.goto(`${url}?tab=prematurez`);
+  await yn(page, "biweeklyLabs", "Sí").click();
+  const labs = page.locator("[data-panel=labs]");
+  await labs.getByLabel("Día 15 · fecha").fill(await expected(labs, "d15", 7));
+  await labs.getByLabel("Día 15 · Hematocrito").fill("32");
+  await labs.getByLabel("Día 15 · Hematocrito").blur();
+  await expect(labs.locator(".banner-warn")).toContainText("Fuera de la ventana: Día 15");
+  await expect(labs.locator("tr[data-row=d15] .cell-warn")).toContainText("Tomado el día 22");
+
+  // Persistido.
+  await page.reload();
+  await expect(page.locator("[data-panel=labs]").getByLabel("Día 15 · Hematocrito")).toHaveValue("32");
+  await page.goto(`${url}?tab=nutricion`);
+  await expect(page.locator("[data-panel=growth]").getByLabel("7 días · Peso")).toHaveValue("950");
 });

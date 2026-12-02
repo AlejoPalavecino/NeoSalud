@@ -6,7 +6,8 @@ import { requirePermission } from "@/server/access";
 import { currentClient } from "@/server/auth";
 import { userMessage } from "@/server/clinical/actions-support";
 import { VersionConflictError } from "@/server/clinical/census";
-import { deleteEvent, EventRuleError, saveEvent } from "@/server/clinical/events";
+import type { SeriesData } from "@/clinical-engine/series";
+import { deleteEvent, EventRuleError, saveEvent, saveSeriesRow } from "@/server/clinical/events";
 import { prisma } from "@/server/db/client";
 
 // Cronologías de la internación: alta, edición y eliminación de registros.
@@ -65,4 +66,37 @@ export async function deleteEventAction(code: string, eventId: string): Promise<
   revalidatePath(`/pacientes/${code}`, "layout");
   revalidatePath("/inicio");
   return { ok: true };
+}
+
+export type SeriesResult =
+  { ok: true; version: number; data: SeriesData } | { ok: false; error: string; conflict?: boolean };
+
+/** Guarda un control (una fila) de la evaluación nutricional o de los exámenes quincenales. */
+export async function saveSeriesAction(
+  code: string,
+  which: "growth" | "labs",
+  rowId: string,
+  input: Record<string, string>,
+  version: number,
+): Promise<SeriesResult> {
+  const session = await requirePermission("editClinical");
+  if (which !== "growth" && which !== "labs") return { ok: false, error: "Tabla inexistente" };
+  const a = await prisma.admission.findUnique({ where: { code } });
+  if (!a) return { ok: false, error: "Internación inexistente" };
+  try {
+    const r = await saveSeriesRow(
+      prisma,
+      { userId: session.user.id, role: session.user.role },
+      a.id,
+      which,
+      rowId,
+      input,
+      version,
+      await currentClient(),
+    );
+    return { ok: true, version: r.version, data: r.data };
+  } catch (e) {
+    const f = failure(e);
+    return f.ok ? { ok: false, error: "No se pudo guardar" } : f;
+  }
 }

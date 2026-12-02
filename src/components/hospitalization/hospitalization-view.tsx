@@ -15,7 +15,9 @@ import {
 import { SchemaSection } from "@/components/admission/schema-section";
 import { RecordNotices, useRecordState } from "@/components/record/use-record-state";
 import type { MetaData } from "@/server/clinical/record";
+import type { SeriesData } from "@/clinical-engine/series";
 import { HospitalizationPanel, type PanelContext } from "./panels";
+import { useSeries } from "./series-panel";
 import { HospitalizationSummary } from "./summary";
 
 // Internación por sistema (maqueta viewHE / heTabHtml): pestañas con su avance, las preguntas de
@@ -30,6 +32,7 @@ export function HospitalizationView({
   canEdit,
   initialTab,
   eventVersions,
+  series: initialSeries,
 }: {
   code: string;
   base: ClinicalRecord;
@@ -41,6 +44,8 @@ export function HospitalizationView({
   initialTab?: string;
   /** Versión de cada registro de cronología (control de concurrencia al editar). */
   eventVersions: Record<string, number>;
+  /** Tablas seriadas (sección `_series`) y su versión. */
+  series: { data: SeriesData; version: number };
 }) {
   const { values, raw, ctx, rec, notice, setNotice, onChange, saveMeta, statusPill } = useRecordState({
     code,
@@ -48,6 +53,7 @@ export function HospitalizationView({
     versions,
     meta: initialMeta,
   });
+  const series = useSeries(code, initialSeries);
   const [tabId, setTabId] = useState(
     initialTab && HOSPITALIZATION_TABS.some((t) => t.id === initialTab) ? initialTab : "resumen",
   );
@@ -120,7 +126,7 @@ export function HospitalizationView({
           <TabBody
             tab={tab}
             rec={rec}
-            panelCtx={{ code, asOf, canEdit, eventVersions, saveMeta }}
+            panelCtx={{ code, asOf, canEdit, eventVersions, saveMeta, series }}
             questions={tabSections(rec, tab.id, asOf).map((s) => (
               <SchemaSection
                 key={s.id}

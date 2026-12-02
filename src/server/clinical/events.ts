@@ -1,3 +1,4 @@
+import { GROWTH_SERIES, LABS_SERIES, type SeriesData } from "@/clinical-engine/series";
 import { z } from "zod";
 import { pruneRecord, recordSchema, TIMELINES, type TimelineId } from "@/clinical-schema/timelines";
 import { writeAudit } from "@/server/audit/audit";
@@ -122,39 +123,10 @@ export async function deleteEvent(
 
 export const SERIES_SECTION = "_series";
 
-export const GROWTH_ROWS = ["d7", "d14", "d28", "w36", "alta"] as const;
-export const GROWTH_INPUTS = [
-  "weight",
-  "length",
-  "hc",
-  "zWeight",
-  "zLength",
-  "zHc",
-  "milk",
-  "formula",
-] as const;
-export const LABS_ROWS = [15, 30, 45, 60, 75, 90, 105, 120].map((d) => `d${d}`);
-export const LABS_INPUTS = [
-  "hto",
-  "hb",
-  "retic",
-  "ca",
-  "p",
-  "fal",
-  "ggt",
-  "rtp",
-  "vitd",
-  "pth",
-  "ferritin",
-  "na",
-  "k",
-  "cl",
-  "bun",
-  "creat",
-  "alb",
-  "bt",
-  "bd",
-] as const;
+export const GROWTH_ROWS = GROWTH_SERIES.rows.map((r) => r.id);
+export const GROWTH_INPUTS = GROWTH_SERIES.inputs.map(([k]) => k);
+export const LABS_ROWS = LABS_SERIES.rows.map((r) => r.id);
+export const LABS_INPUTS = LABS_SERIES.inputs.map(([k]) => k);
 
 const cell = z
   .union([z.number(), z.string()])
@@ -174,11 +146,6 @@ const rowSchema = (inputs: readonly string[]) =>
       ...Object.fromEntries(inputs.map((k) => [k, cell])),
     })
     .strict();
-
-export type SeriesData = {
-  growth?: Record<string, Record<string, string | number | null>>;
-  labs?: Record<string, Record<string, string | number | null>>;
-};
 
 /** Guarda un control (una fila) de una tabla seriada. Vacíos quedan sin dato. */
 export async function saveSeriesRow(

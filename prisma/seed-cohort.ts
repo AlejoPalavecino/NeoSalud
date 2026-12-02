@@ -8,6 +8,7 @@ import { generateAdmissionDraft, generateEpicrisisDraft } from "../src/clinical-
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { writeAudit } from "../src/server/audit/audit";
 import { syncPromoted } from "../src/server/clinical/census";
+import { SERIES_SECTION } from "../src/server/clinical/events";
 import { loadAdmission, META_SECTION } from "../src/server/clinical/record";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -62,6 +63,26 @@ export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
       await tx.recordSection.create({
         data: { admissionId: admission.id, section: META_SECTION, data: c.meta },
       });
+      // Tablas seriadas de demostración (maqueta seedSeries), sin celdas vacías.
+      const series = Object.fromEntries(
+        Object.entries((c.series ?? {}) as Record<string, Record<string, Record<string, unknown>>>)
+          .map(([which, table]) => [
+            which,
+            Object.fromEntries(
+              Object.entries(table ?? {})
+                .map(([row, cells]) => [
+                  row,
+                  Object.fromEntries(Object.entries(cells).filter(([, v]) => v !== "" && v !== null)),
+                ])
+                .filter(([, cells]) => Object.keys(cells as object).length),
+            ),
+          ])
+          .filter(([, table]) => Object.keys(table as object).length),
+      );
+      if (Object.keys(series).length)
+        await tx.recordSection.create({
+          data: { admissionId: admission.id, section: SERIES_SECTION, data: series },
+        });
       for (const e of c.events)
         await tx.clinicalEvent.create({
           data: {

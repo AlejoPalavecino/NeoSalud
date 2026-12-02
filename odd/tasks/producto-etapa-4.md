@@ -46,11 +46,11 @@ La internación, igual a la maqueta (`maqueta/app.js`: `viewHE`, `heTabHtml`, `h
 - **Blocker:** none
 
 ### TASK-004 — Tablas seriadas
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001, TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Evaluación nutricional (7 d, 14 d, 28 d, 36 sem, alta) con velocidades calculadas iguales a la maqueta; exámenes quincenales (días 15 a 120) con aviso fuera de ventana ± 4 días.
-- **Evidence:**
+- **Evidence:** definiciones, filas, ventana y `growthVelocities` en `src/clinical-engine/series.ts` (el servidor usa las mismas definiciones); pantalla en `src/components/hospitalization/series-panel.tsx` (guardado por fila al salir de la celda, en serie y con versión de `_series`); acción `saveSeriesAction`. La cohorte ficticia ahora siembra sus tablas seriadas (`prisma/seed-cohort.ts`, 15 internaciones). Contraste `tests/contrast/series.test.ts`: filas, día y fecha esperados, filas futuras, aviso de ventana y velocidades iguales a la maqueta en los 30 pacientes, más un caso fuera de ventana. E2E `tests/e2e/internacion.spec.ts` (−7,3 g/kg/día y −50 g/semana calculados; día 22 fuera de ventana; persistencia al recargar). `pnpm check` en verde (335 tests) y 25 e2e en verde.
 - **Blocker:** none
 
 ### TASK-005 — Hospitalización: lista y resumen

@@ -3,6 +3,8 @@ import { PatientFrame } from "@/components/clinical/patient-frame";
 import { HospitalizationView } from "@/components/hospitalization/hospitalization-view";
 import { hasPermission, requirePagePermission } from "@/server/access";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
+import type { SeriesData } from "@/clinical-engine/series";
+import { SERIES_SECTION } from "@/server/clinical/events";
 import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 
@@ -21,6 +23,7 @@ export default async function InternacionPage({
   const [a] = await loadAdmissions(prisma, { code });
   if (!a) notFound();
   const versions = Object.fromEntries(a.raw.sections.map((s) => [s.section, s.version]));
+  const seriesSection = a.raw.sections.find((s) => s.section === SERIES_SECTION);
   const meta = (a.raw.sections.find((s) => s.section === META_SECTION)?.data ?? {}) as MetaData;
   return (
     <PatientFrame code={code} current="internacion">
@@ -32,6 +35,7 @@ export default async function InternacionPage({
         asOf={todayAR()}
         canEdit={await hasPermission(session, "editClinical")}
         initialTab={tab}
+        series={{ data: (seriesSection?.data ?? {}) as SeriesData, version: seriesSection?.version ?? 0 }}
         eventVersions={Object.fromEntries(a.raw.events.map((e) => [e.id, e.version]))}
       />
     </PatientFrame>
