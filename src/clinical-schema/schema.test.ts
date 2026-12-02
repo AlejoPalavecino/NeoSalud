@@ -108,6 +108,8 @@ describe("poda de ramas cerradas (cero huérfanos)", () => {
   it("sin contexto no descarta lo que depende del motor; con contexto sí", () => {
     expect(pruneClosedBranches({ examStatus: "Equívoco" }).discarded).toEqual([]);
     expect(pruneClosedBranches({ examStatus: "Equívoco" }, { kaiser: false }).discarded).toHaveLength(1);
+    // Contexto parcial: lo no definido se conserva.
+    expect(pruneClosedBranches({ examStatus: "Equívoco" }, { preterm: true }).discarded).toEqual([]);
   });
   it("no modifica los valores recibidos", () => {
     const input = { resuscitation: "No", vppi: "Sí" };

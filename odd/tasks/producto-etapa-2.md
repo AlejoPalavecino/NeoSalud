@@ -1,0 +1,77 @@
+# Feature: Producto · Etapa 2 (padrón y censo)
+
+- **Spec:** #especificacion
+- **Design:** #diseno-tecnico
+- **Approval:** approved (el usuario pidió seguir con la etapa 2, 02/12/2026)
+
+## Especificacion
+
+Primeras pantallas clínicas reales, iguales a la maqueta (`maqueta/app.js`: `viewInicio`, `viewIngresos`, `renderPatientStrip`, `viewAdmin`):
+
+- **Inicio**: saludo, 6 indicadores, «Para resolver», actividad reciente y mapa de cunas por sector con buscador.
+- **Ingreso**: ingreso rápido (solo el nombre es obligatorio; lo demás queda «Sin responder») con ID correlativo `NEO-AAAA-NNNNNN`, y lista de fichas por completar o firmar y firmadas.
+- **Paciente**: encabezado con nombre, estado, EG, peso, día de vida, sector, ID y HC; los tres pasos (Ingreso, Internación, Egreso); pase de sector con historial.
+- **Administración**: usuarios, roles y permisos editables por la jefatura, y bitácora de auditoría.
+- La base local trae los 30 pacientes ficticios de la maqueta, para probar con datos.
+
+## Diseno tecnico
+
+Tablas nuevas (ADR-004): `sectors`, `patients`, `admissions` (con columnas promovidas y contador por año), `sector_stays`, `record_sections` (JSONB por sección del esquema), `clinical_events` (cronologías) y `clinical_documents` (borradores y firmados). El servidor arma el `ClinicalRecord` del motor desde esas tablas: Inicio, Ingreso y las etapas siguientes usan el mismo motor que ya está contrastado con la maqueta.
+
+## Tasks
+
+### TASK-001 — Modelo de datos de la internación
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Migración con las tablas de arriba; correlativo `NEO-AAAA-NNNNNN` sin saltos ni duplicados con altas concurrentes (test con 20 altas en paralelo); `loadClinicalRecord` devuelve el registro del motor; guardado de sección con control de versión (conflicto si otra persona guardó antes) y poda de ramas auditada.
+- **Evidence:** 2026-12-02 · Migración `internacion`: `sectors`, `patients`, `admission_counters`, `admissions` (columnas promovidas), `sector_stays`, `record_sections`, `clinical_events`, `clinical_documents` (trigger: un firmado no se modifica ni se borra; solo puede pasar a «enmendado»), `institution_settings` (una fila) y `role_permissions`. `src/server/clinical/record.ts` arma el `ClinicalRecord` del motor desde las tablas; `census.ts`: correlativo con UPSERT atómico, ingreso rápido, guardado de sección con versión y poda de ramas sobre toda la ficha (incluye otras secciones), pase de sector. 7 tests de integración: 20 altas simultáneas → NEO-2026-000001 a 000020 sin saltos ni duplicados; ingreso rápido con solo el nombre; conflicto de versión; cerrar reanimación descarta 3 subcampos y queda en auditoría; Chagas que deja de ser reactiva poda el seguimiento de hospitalización; rangos inválidos rechazados; pase de sector con historial. Ajuste en la poda: el contexto que el motor no puede definir (falta EG o peso) cuenta como «aplica», para no borrar datos por falta de otro dato.
+- **Blocker:** none
+
+### TASK-002 — Cohorte ficticia en la base local
+- **State:** IN_PROGRESS
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** El seed de dev carga los 4 sectores y los 30 pacientes de la maqueta (secciones, cronologías y borradores), mapeando los 13 valores heredados; el motor calcula sobre la base lo mismo que la maqueta (estadísticas idénticas); bloqueado en prod.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-003 — Ingreso rápido y fichas de ingreso
+- **State:** TODO
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** Pantalla «Ingreso» como la maqueta: formulario rápido (nombre obligatorio, el resto opcional), «Crear y seguir ingresando» / «Crear y completar la ficha», lista de fichas con buscador y datos del ingreso sin responder; solo roles con permiso de ingresar; alta auditada.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-004 — Inicio: tablero y mapa de cunas
+- **State:** TODO
+- **Depends on:** TASK-002
+- **Owner:** orchestrator
+- **Acceptance:** Indicadores, «Para resolver», actividad reciente y mapa de cunas como la maqueta, calculados con el motor; cuna libre abre el ingreso rápido en ese sector; buscador por nombre, HC o DNI materno.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-005 — Encabezado del paciente y pase de sector
+- **State:** TODO
+- **Depends on:** TASK-002
+- **Owner:** orchestrator
+- **Acceptance:** Encabezado persistente y pasos de la internación; pase de sector con motivo, historial y auditoría; solo con permiso de cargar datos clínicos.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-006 — Administración: usuarios, roles y auditoría
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Alta de usuario con contraseña temporal (obliga a cambiarla y a configurar 2FA), edición, desactivación, reinicio de contraseña y de 2FA; permisos por rol editables por la jefatura (la jefatura no puede quitarse la administración); bitácora filtrable por usuario, acción y fecha; todo auditado.
+- **Evidence:**
+- **Blocker:** none
+
+### TASK-007 — Recorridos y contraste de la etapa
+- **State:** TODO
+- **Depends on:** TASK-003, TASK-004, TASK-005, TASK-006
+- **Owner:** orchestrator
+- **Acceptance:** Playwright: recorrido 1 de docs/02 (censo y permisos por rol), ingreso rápido, pase de sector, alta de usuario; indicadores del Inicio iguales a los de la maqueta con la cohorte ficticia; corre también contra `docker compose up`.
+- **Evidence:**
+- **Blocker:** none

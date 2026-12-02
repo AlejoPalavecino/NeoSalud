@@ -9,6 +9,6 @@ export function testPrisma() {
 /** Vacía las tablas entre tests. audit_logs no se puede vaciar (es inmutable): los tests no dependen de su tamaño. */
 export async function resetDb(prisma: ReturnType<typeof testPrisma>) {
   await prisma.$executeRawUnsafe(
-    'TRUNCATE "sessions", "recovery_codes", "known_devices", "login_attempts", "users" CASCADE',
+    'TRUNCATE "sessions", "recovery_codes", "known_devices", "login_attempts", "users", "sector_stays", "record_sections", "clinical_events", "admissions", "patients", "admission_counters", "sectors", "role_permissions" CASCADE',
   );
 }

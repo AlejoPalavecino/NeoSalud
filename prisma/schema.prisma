@@ -128,3 +128,199 @@ model AuditLog {
   @@index([action, at])
   @@map("audit_logs")
 }
+
+// ---------------------------------------------------------------------------------------------
+// Internación (etapa 2). La fuente de verdad de los datos clínicos son las secciones (JSONB validado
+// por el esquema, ADR-004); las columnas de patients y admissions son copias para filtrar y listar,
+// que el servidor actualiza en la misma transacción.
+
+/// Estados de la internación (mismos nombres que el motor y la maqueta).
+enum AdmissionStatus {
+  ingreso_incompleto
+  hospitalizado
+  egresado
+  fallecido
+}
+
+model Sector {
+  /// Código corto: UCIN, Intermedios, Pre-alta, Aislamiento.
+  id        String  @id
+  name      String
+  /// Cantidad de cunas.
+  capacity  Int
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+
+  admissions Admission[]
+  stays      SectorStay[]
+
+  @@map("sectors")
+}
+
+model Patient {
+  id         String    @id @default(uuid()) @db.Uuid
+  /// Nombre o «RN de …».
+  fullName   String
+  hc         String?
+  sex        String?
+  birthDate  DateTime? @db.Date
+  motherName String?
+  motherDni  String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  admissions Admission[]
+
+  @@index([hc])
+  @@index([motherDni])
+  @@map("patients")
+}
+
+/// Correlativo de internaciones por año (NEO-AAAA-NNNNNN).
+model AdmissionCounter {
+  year Int @id
+  last Int
+
+  @@map("admission_counters")
+}
+
+model Admission {
+  id            String          @id @default(uuid()) @db.Uuid
+  /// NEO-AAAA-NNNNNN
+  code          String          @unique
+  patientId     String          @db.Uuid
+  status        AdmissionStatus @default(ingreso_incompleto)
+  sectorId      String?
+  admitDate     DateTime?       @db.Date
+  dischargeDate DateTime?       @db.Date
+  // Columnas promovidas desde las secciones, para filtros e índices.
+  gaWeeks       Int?
+  gaDays        Int?
+  birthWeight   Int?
+  createdById   String?         @db.Uuid
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  patient   Patient            @relation(fields: [patientId], references: [id])
+  sector    Sector?            @relation(fields: [sectorId], references: [id])
+  sections  RecordSection[]
+  events    ClinicalEvent[]
+  stays     SectorStay[]
+  documents ClinicalDocument[]
+
+  @@index([status])
+  @@index([admitDate])
+  @@map("admissions")
+}
+
+/// Historial de sectores (pases internos).
+model SectorStay {
+  id          String    @id @default(uuid()) @db.Uuid
+  admissionId String    @db.Uuid
+  sectorId    String
+  startAt     DateTime  @default(now())
+  endAt       DateTime?
+  reason      String?
+  byUserId    String?   @db.Uuid
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+  sector    Sector    @relation(fields: [sectorId], references: [id])
+
+  @@index([admissionId])
+  @@map("sector_stays")
+}
+
+/// Una sección de la ficha (id del esquema) o «_meta» (diagnósticos, perfil de indicaciones,
+/// Neocosur, cobertura de cronologías).
+model RecordSection {
+  admissionId   String   @db.Uuid
+  section       String
+  data          Json
+  schemaVersion Int      @default(1)
+  /// Control de concurrencia optimista: se incrementa en cada guardado.
+  version       Int      @default(1)
+  updatedAt     DateTime @updatedAt
+  updatedById   String?  @db.Uuid
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@id([admissionId, section])
+  @@map("record_sections")
+}
+
+/// Registro de una cronología (resp, nutr, iaas, cath, tx, rop, surg).
+model ClinicalEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  admissionId String    @db.Uuid
+  kind        String
+  data        Json
+  occurredOn  DateTime? @db.Date
+  version     Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdById String?   @db.Uuid
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@index([admissionId, kind])
+  @@map("clinical_events")
+}
+
+enum DocumentKind {
+  admission
+  epicrisis
+}
+
+enum DocumentStatus {
+  draft
+  validated
+  amended
+}
+
+/// Borradores y documentos firmados. Un documento validado no se modifica (trigger): se enmienda
+/// con una fila nueva que apunta a la anterior.
+model ClinicalDocument {
+  id            String         @id @default(uuid()) @db.Uuid
+  admissionId   String         @db.Uuid
+  kind          DocumentKind
+  status        DocumentStatus @default(draft)
+  body          String
+  /// Datos de origen al generar el borrador (para el aviso de desfasaje).
+  snapshot      Json?
+  validatedById String?        @db.Uuid
+  validatedAt   DateTime?
+  contentSha256 String?
+  amendReason   String?
+  supersedesId  String?        @db.Uuid
+  version       Int            @default(1)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@index([admissionId, kind])
+  @@map("clinical_documents")
+}
+
+/// Parámetros del servicio (una sola fila): institución, incidencia local para Kaiser, etc.
+model InstitutionSettings {
+  id             Int    @id @default(1)
+  name           String @default("Servicio de Neonatología")
+  kaiserVersion  String @default("2024")
+  /// Incidencia local de sepsis precoz por 1.000 nacidos vivos. Null = sin configurar (Kaiser no calcula).
+  eosIncidence   Float?
+  sessionIdleMin Int    @default(30)
+
+  @@map("institution_settings")
+}
+
+/// Permisos por rol ajustados por la jefatura (si no hay fila, vale la matriz por defecto del código).
+model RolePermission {
+  role       Role
+  permission String
+  granted    Boolean
+  updatedAt  DateTime @updatedAt
+
+  @@id([role, permission])
+  @@map("role_permissions")
+}

@@ -75,8 +75,8 @@ export type Discarded = { key: string; label: string; value: FieldValue };
  * Descarta los valores de campos que quedaron ocultos (rama cerrada, sección o calculadora que dejó
  * de aplicar). Devuelve los valores limpios y lo descartado, para la auditoría. No modifica la entrada.
  *
- * El contexto (kaiser, neocosur, lt36, preterm) lo calcula el motor; si no se pasa, los campos que
- * dependen de él NO se descartan (no se sabe si aplican).
+ * El contexto (kaiser, neocosur, lt36, preterm) lo calcula el motor; si no se pasa o falta una parte,
+ * los campos que dependen de lo desconocido NO se descartan (no se sabe si aplican).
  */
 export function pruneClosedBranches(
   values: Values,
@@ -85,6 +85,13 @@ export function pruneClosedBranches(
   const out: Record<string, FieldValue> = {};
   for (const [k, v] of Object.entries(values)) if (v !== undefined) out[k] = v;
   const discarded: Discarded[] = [];
+  // Lo que el motor no pudo definir (falta el dato) cuenta como «aplica»: no se descarta nada por eso.
+  const pruneCtx: Context = {
+    kaiser: ctx?.kaiser ?? true,
+    neocosur: ctx?.neocosur ?? true,
+    lt36: ctx?.lt36 ?? true,
+    preterm: ctx?.preterm ?? true,
+  };
   // Varias pasadas: descartar un padre puede cerrar a sus hijos.
   let changed = true;
   while (changed) {
@@ -92,9 +99,7 @@ export function pruneClosedBranches(
     for (const f of ALL_FIELDS) {
       const v = out[f.key];
       if (isEmpty(v)) continue;
-      const visible = ctx
-        ? fieldVisible(out, f, ctx)
-        : conditionMet(out, f.showIf, { kaiser: true, neocosur: true, lt36: true, preterm: true });
+      const visible = fieldVisible(out, f, pruneCtx);
       if (!visible) {
         discarded.push({ key: f.key, label: f.label, value: v ?? null });
         delete out[f.key];
