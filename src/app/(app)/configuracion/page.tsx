@@ -1,20 +1,228 @@
-import { UnderConstruction } from "@/components/ui/under-construction";
-import { requirePagePermission } from "@/server/access";
+import { ConfigForm } from "@/components/config/config-form";
+import { hasPermission, requirePagePermission } from "@/server/access";
+import { financiersByKind, getSettings, kaiserIncidences, listTemplates } from "@/server/config/settings";
+import { prisma } from "@/server/db/client";
+import { env } from "@/server/env";
+import { saveFinanciersAction, saveSectorsAction, saveSettingsAction, saveTemplateAction } from "./actions";
 
 export const metadata = { title: "Configuración · NeoSalud" };
 
-const TITLE = "Configuración";
-const DESC = "Parámetros del servicio que usan las calculadoras y los documentos.";
-const STAGE = "Etapas 2 y 3";
-const FEATURES = [
-  "Datos de la institución y logo para los PDF",
-  "Sectores y camas",
-  "Incidencia local de sepsis precoz (Kaiser)",
-  "Catálogos: financiadores, diagnósticos, gérmenes, antibióticos",
-  "Plantillas de indicaciones",
-];
+export default async function ConfigPage() {
+  const session = await requirePagePermission("viewConfig");
+  const canEdit = await hasPermission(session, "manageConfig");
+  const [settings, sectors, financiers, templates, occupancy] = await Promise.all([
+    getSettings(prisma),
+    prisma.sector.findMany({ orderBy: { sortOrder: "asc" } }),
+    financiersByKind(prisma),
+    listTemplates(prisma),
+    prisma.admission.groupBy({
+      by: ["sectorId"],
+      where: { status: { in: ["hospitalizado", "ingreso_incompleto"] } },
+      _count: true,
+    }),
+  ]);
+  const exampleFin = await prisma.financier.count({ where: { example: true, active: true } });
+  const incidences = kaiserIncidences(settings.kaiserVersion);
+  const fmt = (n: number) => n.toLocaleString("es-AR");
 
-export default async function Page() {
-  await requirePagePermission("viewConfig");
-  return <UnderConstruction title={TITLE} description={DESC} stage={STAGE} features={FEATURES} />;
+  return (
+    <>
+      <div className="page-header">
+        <div>
+          <h1 className="page-title">Configuración</h1>
+          <p className="page-desc">
+            Datos de la institución, calculadoras, sectores y camas, catálogos y plantillas. Los usuarios y
+            permisos están en Administración.
+          </p>
+        </div>
+      </div>
+      {!canEdit && (
+        <p className="alert alert-info mb-4" role="note">
+          Solo lectura: la configuración la modifica quien tenga el permiso «Modificar la configuración».
+        </p>
+      )}
+
+      <div className="grid-equal">
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2 className="panel-title">Datos institucionales</h2>
+              <p className="panel-sub">Aparecen en los PDF y alimentan las calculadoras</p>
+            </div>
+          </div>
+          <div className="panel-body">
+            <ConfigForm action={saveSettingsAction} canEdit={canEdit}>
+              <div className="form-grid">
+                <div className="field field-wide">
+                  <label htmlFor="inst-name">Nombre de la institución y servicio</label>
+                  <input className="input" id="inst-name" name="name" defaultValue={settings.name} />
+                </div>
+                <div className="field">
+                  <label htmlFor="inst-kaiser-version">Versión de la calculadora Kaiser</label>
+                  <select
+                    className="select"
+                    id="inst-kaiser-version"
+                    name="kaiserVersion"
+                    defaultValue={settings.kaiserVersion}
+                  >
+                    <option value="2024">Actualización 2024 (tamizaje universal de EGB)</option>
+                    <option value="2017">Original 2017</option>
+                  </select>
+                </div>
+                <div className="field">
+                  <label htmlFor="inst-eos">
+                    Incidencia local de sepsis precoz (/ 1.000 NV){" "}
+                    <span className="badge-confirm">A confirmar</span>
+                  </label>
+                  <select
+                    className="select num"
+                    id="inst-eos"
+                    name="eosIncidence"
+                    defaultValue={settings.eosIncidence ?? ""}
+                  >
+                    <option value="">Sin configurar (el Kaiser no calcula)</option>
+                    {incidences.map((n) => (
+                      <option key={n} value={n}>
+                        {fmt(n)}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="field-hint">Valores que acepta la calculadora oficial</span>
+                </div>
+                <div className="field">
+                  <label>Cierre de sesión por inactividad</label>
+                  <p className="derived-val">{env().SESSION_IDLE_MINUTES} minutos</p>
+                  <span className="field-hint">Se configura en el servidor (seguridad)</span>
+                </div>
+                <div className="field">
+                  <label>Logo para el membrete de los PDF</label>
+                  <p className="derived-val">Pendiente</p>
+                  <span className="field-hint">Se carga al preparar la VPS (etapa 7)</span>
+                </div>
+              </div>
+            </ConfigForm>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h2 className="panel-title">Sectores y camas</h2>
+              <p className="panel-sub">Capacidad y ocupación actual de la unidad</p>
+            </div>
+          </div>
+          <div className="panel-body">
+            <ConfigForm action={saveSectorsAction} canEdit={canEdit}>
+              <div className="form-grid">
+                {sectors.map((s) => (
+                  <div className="field" key={s.id}>
+                    <label htmlFor={`cap-${s.id}`}>{s.name}</label>
+                    <input
+                      className="input num"
+                      id={`cap-${s.id}`}
+                      name={`cap:${s.id}`}
+                      type="number"
+                      min={0}
+                      max={60}
+                      defaultValue={s.capacity}
+                    />
+                    <span className="field-hint">
+                      {occupancy.find((o) => o.sectorId === s.id)?._count ?? 0} internados ahora
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </ConfigForm>
+          </div>
+        </section>
+      </div>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h2 className="panel-title">Catálogos cerrados</h2>
+            <p className="panel-sub">Listas que se eligen en lugar de escribir texto libre</p>
+          </div>
+        </div>
+        <div className="panel-body">
+          {exampleFin > 0 && (
+            <p className="alert alert-warn mb-3" role="note">
+              Lista de ejemplo de la maqueta: reemplazala por la de los financiadores con los que trabaja el
+              servicio.
+            </p>
+          )}
+          <ConfigForm action={saveFinanciersAction} canEdit={canEdit}>
+            <div className="grid-equal">
+              {(["Obra social", "Prepaga"] as const).map((kind) => (
+                <div className="field" key={kind}>
+                  <label htmlFor={`fin-${kind}`}>Financiadores · {kind} (uno por línea)</label>
+                  <textarea
+                    className="textarea"
+                    id={`fin-${kind}`}
+                    name={kind}
+                    rows={8}
+                    defaultValue={(financiers[kind] ?? []).join("\n")}
+                  />
+                </div>
+              ))}
+            </div>
+          </ConfigForm>
+        </div>
+      </section>
+
+      <section className="panel">
+        <div className="panel-head">
+          <div>
+            <h2 className="panel-title">Plantillas de indicaciones</h2>
+            <p className="panel-sub">
+              Se eligen en Ingreso con «Perfil de indicaciones» y llenan la sección 6 del borrador (editable).
+              Una indicación por línea
+            </p>
+          </div>
+        </div>
+        <div className="panel-body flex flex-col gap-4">
+          {[...templates, ...(canEdit ? [null] : [])].map((t) => (
+            <div key={t?.id ?? "nueva"} className="sub-block">
+              <ConfigForm
+                action={saveTemplateAction}
+                canEdit={canEdit}
+                submitLabel={t ? "Guardar plantilla" : "Agregar plantilla"}
+              >
+                <input type="hidden" name="id" value={t?.id ?? ""} />
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor={`tpl-name-${t?.id ?? "nueva"}`}>
+                      {t ? "Nombre" : "Nueva plantilla"}{" "}
+                      {t?.example && <span className="badge-confirm">ejemplo</span>}
+                    </label>
+                    <input
+                      className="input"
+                      id={`tpl-name-${t?.id ?? "nueva"}`}
+                      name="name"
+                      defaultValue={t?.name ?? ""}
+                    />
+                  </div>
+                  <div className="field">
+                    <label className="tpl-active">
+                      <input type="checkbox" name="active" defaultChecked={t ? t.active : true} /> Activa
+                    </label>
+                  </div>
+                  <div className="field field-wide">
+                    <label htmlFor={`tpl-text-${t?.id ?? "nueva"}`}>Indicaciones</label>
+                    <textarea
+                      className="textarea"
+                      id={`tpl-text-${t?.id ?? "nueva"}`}
+                      name="text"
+                      rows={5}
+                      defaultValue={t?.text ?? ""}
+                    />
+                  </div>
+                </div>
+              </ConfigForm>
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
 }

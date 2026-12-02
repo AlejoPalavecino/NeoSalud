@@ -324,3 +324,32 @@ model RolePermission {
   @@id([role, permission])
   @@map("role_permissions")
 }
+
+/// Financiadores (obras sociales y prepagas) para el campo «Financiador» del ingreso.
+model Financier {
+  id        String  @id @default(uuid()) @db.Uuid
+  /// «Obra social» o «Prepaga» (mismas opciones que el campo «Cobertura de salud»).
+  kind      String
+  name      String
+  active    Boolean @default(true)
+  /// true = lista de ejemplo de la maqueta, a reemplazar por la del servicio.
+  example   Boolean @default(false)
+  sortOrder Int     @default(0)
+
+  @@unique([kind, name])
+  @@map("financiers")
+}
+
+/// Plantillas de indicaciones («Perfil de indicaciones» del ingreso, docs/09 §9.3).
+model IndicationTemplate {
+  id        String   @id
+  name      String
+  /// Una indicación por línea.
+  text      String
+  active    Boolean  @default(true)
+  example   Boolean  @default(false)
+  sortOrder Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@map("indication_templates")
+}
