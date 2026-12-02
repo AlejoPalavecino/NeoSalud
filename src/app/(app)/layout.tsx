@@ -18,9 +18,9 @@ function envInfo(): EnvInfo {
     case "dev":
       return { title: "Entorno local", detail: "Datos ficticios · Sin IA" };
     case "test":
-      return { title: "Entorno de pruebas", detail: "Datos ficticios" };
+      return { title: "Entorno de pruebas", detail: "Datos ficticios · Sin IA" };
     case "preprod":
-      return { title: "Preproducción", detail: "Datos ficticios" };
+      return { title: "Preproducción", detail: "Datos ficticios · Sin IA" };
     default:
       return null;
   }

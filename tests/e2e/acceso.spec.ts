@@ -99,7 +99,7 @@ test("Mi cuenta muestra la sesión actual y salir cierra la sesión", async ({ p
   await expect(page).toHaveURL(/\/ingresar$/);
 });
 
-test("el entorno local se identifica como datos ficticios", async ({ page }) => {
+test("fuera de producción el entorno se identifica como datos ficticios", async ({ page }) => {
   await login(page, "planta");
-  await expect(page.getByText("Datos ficticios · Sin IA")).toBeVisible();
+  await expect(page.locator(".env-pill")).toContainText("Datos ficticios");
 });
