@@ -1,6 +1,6 @@
 # Roadmap del producto
 
-Estado al 02/12/2026 (actualizado al cerrar la etapa 5). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
+Estado al 02/12/2026 (actualizado al cerrar la etapa 6). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
 
 Cada etapa se cierra cuando corre en una computadora local con datos ficticios y coincide con la maqueta. La VPS (HostGator, San Pablo) se prepara al final.
 
@@ -12,7 +12,7 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | 3 | Ficha de ingreso | ✅ Terminada | Ficha completa con guardado automático, calculadoras, diagnósticos SNOMED/CIE-10, borrador con desfasaje, firma con 2FA, enmienda, PDF y Configuración del servicio |
 | 4 | Hospitalización | ✅ Terminada | «Hospitalización y epicrisis» con lista y resumen; pestañas por sistema con avance; las 7 cronologías con tabla, resumen calculado, cobertura, avisos y editor; evaluación nutricional y exámenes quincenales |
 | 5 | Egreso y epicrisis | ✅ Terminada | Datos de egreso con ramas; epicrisis generada desde la internación, editable y con desfasaje; lo que falta para firmar y lo sin responder con enlace; firma con 2FA que cierra la internación (Egresado o Fallecido, cuna libre); enmienda, versiones y PDF |
-| 6 | Estadísticas, exportación e importación | ⏳ Pendiente | Tasas con tricotomía, Excel maestro, CSV, diccionario, importación de Excel |
+| 6 | Estadísticas, exportación e importación | ✅ Terminada | Estadísticas con filtros y 7 pestañas, cada tasa con su denominador y separando «fuera de riesgo» de «dato pendiente»; Excel Maestro de 7 hojas, CSV, CSV pseudonimizado, JSON y diccionario; importación de planillas Excel con barrera de 3 identificadores y bandeja de revisión |
 | 7 | Puesta en producción | ⏳ Al final | VPS HostGator, HTTPS, backups probados, revisión de seguridad, usuarios reales, capacitación |
 
 ## Etapa 1 en detalle

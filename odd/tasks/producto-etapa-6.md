@@ -66,9 +66,14 @@ Igual a la maqueta (`maqueta/app.js`: `viewEstadisticas`, `viewExportacion`, `vi
 - **Blocker:** none
 
 ### TASK-005 — Recorridos 5 y 6
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-002, TASK-003, TASK-004
 - **Owner:** orchestrator
 - **Acceptance:** Playwright: recorrido 5 (planilla con una alta, una actualización verificada y un bloqueo por 3 identificadores; aprobar y confirmar) y recorrido 6 (filtrar por período y peso, ver «fuera de riesgo» vs «dato pendiente», previsualizar y bajar el Excel Maestro). También contra `docker compose up`. Roadmap y guía local actualizados.
 - **Evidence:**
+  - `tests/e2e/recorrido5.spec.ts`: baja la plantilla, rechaza un `.csv` y sube una planilla igual al lote de ejemplo de la maqueta (alta nueva, actualización de NEO-2026-000004 verificada por los 3 identificadores, conflicto de sexo con NEO-2026-000002 bloqueado). Aprueba dos filas, confirma, abre el ingreso creado (lo vacío queda vacío) y comprueba la edad materna en la ficha actualizada. Se puede repetir: la HC nueva cambia en cada corrida.
+  - `tests/e2e/recorrido6.spec.ts`: `jefatura` filtra por período (01/09/2026 a 22/11/2026) y peso < 1.500 g. Cada tasa de morbilidad coincide con el motor sobre los pacientes ficticios a la fecha de hoy, con «Dato pendiente» y «Fuera de riesgo» por separado (la DBP tiene los dos). Previsualiza la hoja de tasas y baja el Excel Maestro con sus 7 hojas.
+  - Suite e2e completa: 31 en verde contra `pnpm start` y contra `docker compose up` (imágenes reconstruidas). En una de cinco corridas locales falló una vez el recorrido 4 y no se repitió.
+  - `docs/roadmap.md` (etapa 6 ✅) y `docs/guia-instalacion-local.md` (etapas 0 a 6) actualizados.
+  - `pnpm check` en verde.
 - **Blocker:** none

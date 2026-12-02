@@ -57,7 +57,7 @@ Si no se puede escanear, cargar a mano la clave `NEOS ALUD DEMO LOCA LNOU SARE N
 
 > Este código existe **solo en la instalación local con datos ficticios**. En producción cada persona configura el suyo y no hay usuarios de prueba.
 
-### Qué se puede probar hoy (etapas 0 a 5)
+### Qué se puede probar hoy (etapas 0 a 6)
 
 La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nombres y datos), así que se puede comparar pantalla por pantalla con la maqueta.
 
@@ -69,10 +69,13 @@ La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nomb
 - **Configuración**: datos de la institución, incidencia del Kaiser, capacidad de sectores, financiadores y plantillas de indicaciones (usuario `jefatura`).
 - **Hospitalización y epicrisis** y **Internación** (paso 2): lista de internados y egresados con preguntas sin responder, resumen con una tarjeta por sistema, pestañas con su avance («no aplica», «al alta»), las 7 cronologías (agregar, editar y eliminar registros; totales, días de soporte y DBP calculados; cobertura incompleta / completa al corte; avisos con «Ir al registro») y las tablas de evaluación nutricional y exámenes quincenales. Probar con la prematura extrema de la cohorte (24+2 semanas, 640 g).
 - **Egreso** (paso 3): condición al egreso o fallecimiento, pesquisas, vacunas e indicaciones con guardado automático; la epicrisis se genera sola desde la internación, se edita a mano y avisa si quedó desfasada; antes de firmar muestra lo que falta y las variables sin responder con enlace al campo. Al firmarla con contraseña y código del teléfono el paciente pasa a Egresado (o Fallecido) y la cuna queda libre. Enmienda con motivo, versiones anteriores y PDF. Para probar un alta completa, hacer un ingreso rápido con sector y abrir su paso 3.
+- **Estadísticas** (usuario `jefatura`, `planta` o `direccion`): filtros por período de ingreso, desenlace, edad gestacional, peso, sector, sexo y procedencia, con chips para quitarlos; pestañas Resumen, Población, Respiratorio, Infecciones, Nutrición, Morbilidad por EG y Pacientes. Cada tasa dice sobre cuántos bebés se calcula y separa «fuera de riesgo» de «dato pendiente». La cohorte se baja en CSV (sin nombres para `direccion`).
+- **Exportar**: Excel Maestro con 7 hojas y vista previa de cada una, base maestra en CSV, CSV pseudonimizado, JSON completo y diccionario de datos. `direccion` solo baja lo que no identifica a los pacientes.
+- **Importar datos** (usuario `guardia`, `planta`, `jefatura` o `enfermeria`): bajar la plantilla `.xlsx`, completarla con datos ficticios y subirla. Cada fila se valida; si la HC ya existe, sexo y fecha de nacimiento tienen que coincidir (si no, queda bloqueada). En la bandeja se aprueba o rechaza cada fila y recién al confirmar se crean los ingresos o se completan las fichas. Para probar una actualización: HC `HC-91355`, sexo `M`, nacimiento `22/11/2026` y una edad materna.
 - **Administración** (usuario `jefatura` o `admin`): alta de usuarios con contraseña temporal, reinicio de contraseña y de 2FA, permisos por rol y bitácora de auditoría.
 - El menú de cada rol, igual que en la maqueta, y la vista en el teléfono.
 
-Las secciones todavía no construidas muestran «En construcción · Etapa N» con lo que van a tener. La maqueta completa sigue en `maqueta/` y en línea en https://alejopalavecino.github.io/NeoSalud/.
+La maqueta completa sigue en `maqueta/` y en línea en https://alejopalavecino.github.io/NeoSalud/.
 
 ### Si algo falla
 
