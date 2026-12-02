@@ -32,6 +32,7 @@ export default async function InternacionPage({
         asOf={todayAR()}
         canEdit={await hasPermission(session, "editClinical")}
         initialTab={tab}
+        eventVersions={Object.fromEntries(a.raw.events.map((e) => [e.id, e.version]))}
       />
     </PatientFrame>
   );

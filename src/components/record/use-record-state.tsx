@@ -60,6 +60,11 @@ export function useRecordState({
       indicationProfile: meta.indicationProfile ?? null,
       neocosurMort: meta.neocosurMort ?? null,
       neocosurHic: meta.neocosurHic ?? null,
+      coverage: {
+        resp: meta.coverage?.resp ?? null,
+        nutr: meta.coverage?.nutr ?? null,
+        iaas: meta.coverage?.iaas ?? null,
+      },
     }),
     [base, values, meta],
   );

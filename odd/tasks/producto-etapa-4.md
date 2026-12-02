@@ -38,11 +38,11 @@ La internación, igual a la maqueta (`maqueta/app.js`: `viewHE`, `heTabHtml`, `h
 - **Blocker:** none
 
 ### TASK-003 — Cronologías en pantalla
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001, TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Tabla con las columnas de la maqueta, resumen calculado (soporte actual, días por modalidad, FiO₂, O₂ 28 d y 36 s, DBP; parenteral e hitos; días-catéter; peor ROP; episodios), cobertura con aviso de deuda de registro, avisos con «Ir al registro», editor con campos condicionales y obligatorios, eliminación con confirmación.
-- **Evidence:**
+- **Evidence:** columnas, orden y franja calculada en `src/clinical-engine/timeline-view.ts`; pantalla en `src/components/hospitalization/timeline-panel.tsx`; acciones en `pacientes/[code]/internacion/actions.ts`. Contraste `tests/contrast/timeline-view.test.ts`: encabezados, cada celda de cada registro, orden y franja iguales a la maqueta en los 30 pacientes. Diferencia deliberada y documentada en el test: con la cronología incompleta, «Fortificación» y «Sepsis tardía» muestran «Sin registro» en vez de un «No» deducido. E2E `tests/e2e/internacion.spec.ts` (alta sin modalidad → aviso → «Ir al cambio» → CPAP con PEEP y sin flujo → franja recalculada → cobertura completa persistida → catéter con retiro anterior rechazado → eliminación con confirmación). `pnpm check` en verde (304 tests) y 24 e2e en verde.
 - **Blocker:** none
 
 ### TASK-004 — Tablas seriadas

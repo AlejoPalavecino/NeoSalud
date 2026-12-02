@@ -15,7 +15,7 @@ import {
 import { SchemaSection } from "@/components/admission/schema-section";
 import { RecordNotices, useRecordState } from "@/components/record/use-record-state";
 import type { MetaData } from "@/server/clinical/record";
-import { HospitalizationPanel } from "./panels";
+import { HospitalizationPanel, type PanelContext } from "./panels";
 import { HospitalizationSummary } from "./summary";
 
 // Internación por sistema (maqueta viewHE / heTabHtml): pestañas con su avance, las preguntas de
@@ -29,6 +29,7 @@ export function HospitalizationView({
   asOf,
   canEdit,
   initialTab,
+  eventVersions,
 }: {
   code: string;
   base: ClinicalRecord;
@@ -38,8 +39,10 @@ export function HospitalizationView({
   asOf: string;
   canEdit: boolean;
   initialTab?: string;
+  /** Versión de cada registro de cronología (control de concurrencia al editar). */
+  eventVersions: Record<string, number>;
 }) {
-  const { values, raw, ctx, rec, notice, setNotice, onChange, statusPill } = useRecordState({
+  const { values, raw, ctx, rec, notice, setNotice, onChange, saveMeta, statusPill } = useRecordState({
     code,
     base,
     versions,
@@ -117,7 +120,7 @@ export function HospitalizationView({
           <TabBody
             tab={tab}
             rec={rec}
-            asOf={asOf}
+            panelCtx={{ code, asOf, canEdit, eventVersions, saveMeta }}
             questions={tabSections(rec, tab.id, asOf).map((s) => (
               <SchemaSection
                 key={s.id}
@@ -173,11 +176,12 @@ function TabButton({
 function TabBody({
   tab,
   rec,
+  panelCtx,
   questions,
 }: {
   tab: HospitalizationTab;
   rec: ClinicalRecord;
-  asOf: string;
+  panelCtx: PanelContext;
   questions: React.ReactNode;
 }) {
   // Cada registro aparece cuando la pregunta que lo habilita vale «Sí».
@@ -185,7 +189,7 @@ function TabBody({
   const panels = (before: boolean) =>
     shown
       .filter((x) => Boolean(x.before) === before)
-      .map((x) => <HospitalizationPanel key={x.id} panel={x} rec={rec} />);
+      .map((x) => <HospitalizationPanel key={x.id} panel={x} rec={rec} ctx={panelCtx} />);
   return (
     <>
       {panels(true)}
