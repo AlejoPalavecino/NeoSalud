@@ -319,3 +319,90 @@ export async function changeSector(
     });
   });
 }
+
+// ---------------------------------------------------------------------------------------------
+// Sección «_meta»: diagnósticos, perfil de indicaciones y resultados oficiales registrados.
+
+const snomedCode = z.string().regex(/^\d{6,18}$/, "Código SNOMED CT inválido (solo números, 6 a 18 dígitos)");
+const officialScore = z
+  .string()
+  .trim()
+  .transform((s) => s.replace(",", "."))
+  .refine((s) => s === "" || (Number.isFinite(Number(s)) && Number(s) >= 0), "Resultado inválido")
+  .transform((s) => (s === "" ? null : s))
+  .nullable();
+
+export const metaPatchSchema = z
+  .object({
+    diagnoses: z.array(z.string().max(40)).max(30),
+    dischargeDiagnoses: z.array(z.string().max(40)).max(30),
+    dxSnomed: z.record(z.string(), snomedCode),
+    dxCustom: z.record(z.string(), z.object({ term: z.string().trim().min(3).max(200) })),
+    indicationProfile: z.string().max(60).nullable(),
+    kaiserOfficial: officialScore,
+    neocosurMort: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
+    neocosurHic: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
+    coverage: z.object({
+      resp: z.enum(["completa", "incompleta"]).nullable().optional(),
+      nutr: z.enum(["completa", "incompleta"]).nullable().optional(),
+      iaas: z.enum(["completa", "incompleta"]).nullable().optional(),
+    }),
+  })
+  .partial()
+  .strict();
+
+export async function saveMeta(
+  db: Db,
+  actor: Actor,
+  admissionId: string,
+  patch: z.input<typeof metaPatchSchema>,
+  expectedVersion: number,
+  client: Client,
+) {
+  const data = metaPatchSchema.parse(patch);
+  if (data.diagnoses) {
+    // Diagnósticos solo SNOMED CT: «SCT:<código>» y su término.
+    for (const c of data.diagnoses) if (c.startsWith("SCT:")) snomedCode.parse(c.slice(4));
+  }
+  return db.$transaction(async (tx) => {
+    const row = await tx.recordSection.findUnique({
+      where: { admissionId_section: { admissionId, section: META_SECTION } },
+    });
+    const current = row?.version ?? 0;
+    if (current !== expectedVersion) throw new VersionConflictError("Diagnósticos e indicaciones", current);
+    const before = (row?.data ?? {}) as Record<string, unknown>;
+    const next = {
+      ...before,
+      ...data,
+      coverage: { ...((before.coverage as object) ?? {}), ...(data.coverage ?? {}) },
+    };
+    if (row)
+      await tx.recordSection.update({
+        where: { admissionId_section: { admissionId, section: META_SECTION } },
+        data: { data: next, version: current + 1, updatedById: actor.userId },
+      });
+    else
+      await tx.recordSection.create({
+        data: { admissionId, section: META_SECTION, data: next, updatedById: actor.userId },
+      });
+    const a = await tx.admission.findUniqueOrThrow({ where: { id: admissionId } });
+    const changes = Object.fromEntries(
+      Object.keys(data)
+        .filter(
+          (k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(next[k as keyof typeof next] ?? null),
+        )
+        .map((k) => [k, { from: before[k] ?? null, to: next[k as keyof typeof next] ?? null }]),
+    );
+    if (Object.keys(changes).length)
+      await writeAudit(tx, {
+        userId: actor.userId,
+        role: actor.role,
+        action: "record.meta_saved",
+        entity: "admission",
+        entityId: a.code,
+        ip: client.ip,
+        diff: changes,
+      });
+    return { version: current + 1, meta: next };
+  });
+}

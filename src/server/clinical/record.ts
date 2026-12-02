@@ -16,6 +16,8 @@ export type MetaData = {
   indicationProfile?: string | null;
   neocosurMort?: string | null;
   neocosurHic?: string | null;
+  /** Resultado registrado de la calculadora Kaiser oficial (/1000), para comparar con el calculado. */
+  kaiserOfficial?: string | null;
   coverage?: { resp?: string | null; nutr?: string | null; iaas?: string | null };
 };
 

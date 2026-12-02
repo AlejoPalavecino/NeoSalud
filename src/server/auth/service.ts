@@ -424,7 +424,46 @@ export function createAuthService(db: Db) {
     });
   }
 
+  /**
+   * Vuelve a verificar la identidad antes de firmar (contraseña + código 2FA, docs/10 §5).
+   * Cuenta como intento fallido si no coincide: después de 5 se bloquea el usuario.
+   */
+  async function reauthenticate(
+    userId: string,
+    password: string,
+    code: string,
+    client: Client,
+  ): Promise<boolean> {
+    const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+    const ok =
+      user.active &&
+      Boolean(user.totpSecretEnc) &&
+      (await verifyPassword(user.passwordHash, password)) &&
+      (await checkTotp(decrypt(user.totpSecretEnc!, key()), code));
+    if (ok) {
+      await db.user.update({ where: { id: userId }, data: { failedLogins: 0 } });
+      return true;
+    }
+    const failures = user.failedLogins + 1;
+    const lock = failures >= LOGIN_POLICY.maxUserFailures;
+    await db.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          failedLogins: lock ? 0 : failures,
+          lockedUntil: lock ? new Date(Date.now() + LOGIN_POLICY.userLockMinutes * 60_000) : undefined,
+        },
+      });
+      await tx.loginAttempt.create({
+        data: { username: user.username, ip: client.ip ?? null, success: false, reason: "bad_reauth" },
+      });
+      if (lock) await tx.session.deleteMany({ where: { userId } });
+    });
+    return false;
+  }
+
   return {
+    reauthenticate,
     revokeOtherSessions,
     login,
     getSession,

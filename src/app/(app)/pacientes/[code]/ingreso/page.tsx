@@ -1,12 +1,52 @@
-import { PatientFrame, StepUnderConstruction } from "@/components/clinical/patient-frame";
+import { notFound } from "next/navigation";
+import { AdmissionForm } from "@/components/admission/admission-form";
+import { PatientFrame } from "@/components/clinical/patient-frame";
+import { hasPermission, requirePagePermission } from "@/server/access";
+import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
+import { documentHistory } from "@/server/clinical/documents";
+import { financiersByKind, getSettings, listTemplates } from "@/server/config/settings";
+import { prisma } from "@/server/db/client";
 
-export const metadata = { title: "Paciente · NeoSalud" };
+export const metadata = { title: "Ficha de ingreso · NeoSalud" };
 
-export default async function Page({ params }: { params: Promise<{ code: string }> }) {
-  const { code } = await params;
+export default async function IngresoPage({ params }: { params: Promise<{ code: string }> }) {
+  const session = await requirePagePermission("viewClinical");
+  const code = decodeURIComponent((await params).code);
+  const [a] = await loadAdmissions(prisma, { code });
+  if (!a) notFound();
+  const [settings, financiers, templates, history] = await Promise.all([
+    getSettings(prisma),
+    financiersByKind(prisma),
+    listTemplates(prisma, true),
+    documentHistory(prisma, a.id, "admission"),
+  ]);
+  const toDoc = (d: (typeof history)[number]) => ({
+    ...d,
+    validatedAt: d.validatedAt?.toISOString() ?? null,
+    createdAt: undefined,
+  });
+  const current = history.filter((d) => d.status !== "amended").at(-1) ?? null;
+  const versions = Object.fromEntries(a.raw.sections.map((s) => [s.section, s.version]));
+  const meta = (a.raw.sections.find((s) => s.section === META_SECTION)?.data ?? {}) as MetaData;
   return (
     <PatientFrame code={code} current="ingreso">
-      <StepUnderConstruction step="ingreso" />
+      <AdmissionForm
+        code={code}
+        base={a.record}
+        versions={versions}
+        meta={meta}
+        financiers={financiers}
+        institution={{ kaiserVersion: settings.kaiserVersion, eosIncidence: settings.eosIncidence }}
+        canEdit={await hasPermission(session, "editClinical")}
+        signed={current?.status === "validated"}
+        draft={{
+          fullName: a.record.fullName,
+          current: current ? toDoc(current) : null,
+          history: history.filter((d) => d.status === "amended").map(toDoc),
+          templates: templates.map((t) => ({ id: t.id, name: t.name, example: t.example })),
+          canSign: await hasPermission(session, "signDocuments"),
+        }}
+      />
     </PatientFrame>
   );
 }

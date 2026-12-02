@@ -24,6 +24,17 @@ export const ACTION_LABELS: Record<string, string> = {
   "admission.sector_changed": "Pase interno de sector",
   "admission.seed_demo": "Carga de datos de demostración",
   "record.section_saved": "Cambio en la ficha",
+  "record.meta_saved": "Diagnósticos, indicaciones o resultados oficiales",
+  "document.draft_generated": "Borrador generado",
+  "document.draft_saved": "Borrador editado",
+  "document.validated": "Validación (firma)",
+  "document.amended": "Enmienda",
+  "document.pdf": "Descarga de PDF",
+  "config.settings_saved": "Configuración institucional",
+  "config.sector_saved": "Capacidad de sector",
+  "config.financiers_saved": "Lista de financiadores",
+  "config.template_saved": "Plantilla de indicaciones",
+  "config.template_created": "Plantilla de indicaciones nueva",
   "user.seed": "Usuario de demostración",
 };
 
@@ -32,6 +43,8 @@ export const ACTION_GROUPS = [
   { id: "admin", label: "Administración" },
   { id: "admission", label: "Internaciones" },
   { id: "record", label: "Ficha clínica" },
+  { id: "document", label: "Documentos y firmas" },
+  { id: "config", label: "Configuración" },
 ] as const;
 
 export type AuditFilters = {
