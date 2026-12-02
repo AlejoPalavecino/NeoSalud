@@ -57,15 +57,18 @@ Si no se puede escanear, cargar a mano la clave `NEOS ALUD DEMO LOCA LNOU SARE N
 
 > Este código existe **solo en la instalación local con datos ficticios**. En producción cada persona configura el suyo y no hay usuarios de prueba.
 
-### Qué se puede probar hoy (etapa 0)
+### Qué se puede probar hoy (etapas 0 a 2)
 
-- Ingreso con usuario, contraseña y código del teléfono; bloqueo tras 5 intentos fallidos (15 minutos).
-- Primer ingreso con `nuevo`: QR propio, códigos de recuperación y cambio de contraseña.
-- El menú de cada rol (comparar con la maqueta: mismas secciones y nombres).
-- «Mi cuenta» (menú del usuario, arriba a la derecha): sesiones abiertas y actividad de seguridad.
-- La vista en el teléfono: el menú se abre como cajón.
+La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nombres y datos), así que se puede comparar pantalla por pantalla con la maqueta.
 
-Las secciones clínicas muestran «En construcción · Etapa N» con lo que van a tener. La maqueta completa sigue en `maqueta/` y en línea en https://alejopalavecino.github.io/NeoSalud/.
+- **Ingreso al sistema**: usuario, contraseña y código del teléfono; bloqueo tras 5 intentos fallidos (15 minutos). Primer ingreso con `nuevo`: QR propio, códigos de recuperación y cambio de contraseña.
+- **Inicio**: indicadores, «Para resolver», actividad reciente y mapa de cunas por sector con buscador. Tocar una cuna abre al paciente; una cuna libre abre el ingreso rápido en ese sector.
+- **Ingreso**: ingreso rápido (solo el nombre es obligatorio) y lista de fichas por completar o firmar.
+- **Paciente**: encabezado con los tres pasos (Ingreso, Internación, Egreso) y pase de sector con historial. El contenido de cada paso llega en las etapas 3 a 5.
+- **Administración** (usuario `jefatura` o `admin`): alta de usuarios con contraseña temporal, reinicio de contraseña y de 2FA, permisos por rol y bitácora de auditoría.
+- El menú de cada rol, igual que en la maqueta, y la vista en el teléfono.
+
+Las secciones todavía no construidas muestran «En construcción · Etapa N» con lo que van a tener. La maqueta completa sigue en `maqueta/` y en línea en https://alejopalavecino.github.io/NeoSalud/.
 
 ### Si algo falla
 

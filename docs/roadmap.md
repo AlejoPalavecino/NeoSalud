@@ -1,6 +1,6 @@
 # Roadmap del producto
 
-Estado al 02/12/2026 (actualizado al cerrar la etapa 1). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
+Estado al 02/12/2026 (actualizado al cerrar la etapa 2). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
 
 Cada etapa se cierra cuando corre en una computadora local con datos ficticios y coincide con la maqueta. La VPS (HostGator, San Pablo) se prepara al final.
 
@@ -8,7 +8,7 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | :---: | :--- | :--- | :--- |
 | 0 | Fundaciones | ✅ Terminada | Login con contraseña + 2FA, roles y menús, Mi cuenta, auditoría inmutable, `docker compose up` en local, CI con tests y recorridos en navegador |
 | 1 | Motor y esquema | ✅ Terminada (salvo datos oficiales externos) | Cálculos clínicos, ficha, cronologías, borradores y estadísticas en TypeScript, contrastados automáticamente con la maqueta |
-| 2 | Padrón y censo | ⏳ Pendiente | Alta rápida, ID `NEO-AAAA-NNNNNN`, sectores y camas, pases, Inicio con KPIs y alertas, administración de usuarios |
+| 2 | Padrón y censo | ✅ Terminada | Inicio con indicadores, pendientes y mapa de cunas; ingreso rápido con ID `NEO-AAAA-NNNNNN`; encabezado del paciente y pase de sector; usuarios, permisos por rol y auditoría; 30 pacientes ficticios en la base local |
 | 3 | Ficha de ingreso | ⏳ Pendiente | Ficha completa con calculadoras, diagnósticos SNOMED/CIE-10, borrador, firma y PDF |
 | 4 | Hospitalización | ⏳ Pendiente | 7 cronologías, datos por sistema, resúmenes calculados |
 | 5 | Egreso y epicrisis | ⏳ Pendiente | Egreso, epicrisis generada, firma, enmiendas y PDF |

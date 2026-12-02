@@ -35,14 +35,9 @@ export function ShellFrame({
 
   return (
     <div className="app-shell">
-      {open && (
-        <div
-          className="fixed inset-0 z-[25] bg-navy/30 lg:hidden"
-          aria-hidden="true"
-          onClick={() => setOpen(false)}
-        />
-      )}
-      <aside className="rail" id="rail" aria-label="Navegación principal" data-open={open}>
+      {/* Cajón en pantallas chicas: mismo mecanismo que la maqueta (.rail.open + .drawer-scrim). */}
+      <div className="drawer-scrim" hidden={!open} aria-hidden="true" onClick={() => setOpen(false)} />
+      <aside className={`rail${open ? " open" : ""}`} id="rail" aria-label="Navegación principal">
         <div className="rail-header">
           <Link href="/inicio" className="flex items-center gap-[11px]" aria-label="NeoSalud, ir a Inicio">
             <BrandMark />

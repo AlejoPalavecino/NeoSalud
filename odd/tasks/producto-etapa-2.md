@@ -69,9 +69,9 @@ Tablas nuevas (ADR-004): `sectors`, `patients`, `admissions` (con columnas promo
 - **Blocker:** none
 
 ### TASK-007 — Recorridos y contraste de la etapa
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-003, TASK-004, TASK-005, TASK-006
 - **Owner:** orchestrator
 - **Acceptance:** Playwright: recorrido 1 de docs/02 (censo y permisos por rol), ingreso rápido, pase de sector, alta de usuario; indicadores del Inicio iguales a los de la maqueta con la cohorte ficticia; corre también contra `docker compose up`.
-- **Evidence:**
+- **Evidence:** 2026-12-02 · `tests/e2e/censo.spec.ts` (6 recorridos): indicadores del Inicio contrastados con la maqueta cargándola en el test (internados, ingresos sin firmar, altas pendientes, «N de capacidad» por sector); buscador; ingreso rápido con solo el nombre → aparece en fichas como «Ingreso incompleto» → abre el paciente con «EG sin responder»; pase de sector con motivo e historial; Dirección sin ingreso rápido ni pase; alta de usuario con contraseña temporal y registro en la bitácora. Total 20 recorridos en verde contra `pnpm start` y contra `docker compose up` en un proyecto limpio (migraciones + 8 usuarios + 30 internaciones automáticas). Corregido en la prueba: el cajón del teléfono no abría porque un cambio no se había aplicado al componente; y el CSS propio duplicaba reglas de la maqueta. Nota para pruebas locales: `pnpm e2e` reutiliza un servidor que ya esté corriendo en el puerto 3200; detenerlo antes de probar una compilación nueva.
 - **Blocker:** none
