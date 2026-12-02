@@ -225,7 +225,7 @@ export async function saveSection(
 
     const before: Record<string, FieldValue> = {};
     for (const r of rows)
-      if (r.section !== META_SECTION) Object.assign(before, r.data as Record<string, FieldValue>);
+      if (!r.section.startsWith("_")) Object.assign(before, r.data as Record<string, FieldValue>);
     const merged: Record<string, FieldValue> = { ...before };
     for (const f of section.fields) {
       const v = parsed[f.key];

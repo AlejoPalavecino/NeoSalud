@@ -1,0 +1,166 @@
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { Role } from "@/generated/prisma/enums";
+import { createQuickAdmission, VersionConflictError } from "@/server/clinical/census";
+import { deleteEvent, EventRuleError, saveEvent, saveSeriesRow } from "@/server/clinical/events";
+import { loadAdmission } from "@/server/clinical/record";
+import { hashPassword } from "@/server/security/password";
+import { hasDb, resetDb, testPrisma } from "./db";
+
+const client = { ip: "10.0.0.5", userAgent: "vitest" };
+
+describe.skipIf(!hasDb)("cronologías y tablas seriadas", () => {
+  const db = testPrisma();
+  let actor: { userId: string; role: Role };
+  let admissionId: string;
+  afterAll(() => db.$disconnect());
+  beforeEach(async () => {
+    await resetDb(db);
+    const u = await db.user.create({
+      data: {
+        username: "enf",
+        fullName: "Enfermería",
+        role: Role.NURSING,
+        passwordHash: await hashPassword("x".repeat(12)),
+      },
+    });
+    actor = { userId: u.id, role: u.role };
+    ({ id: admissionId } = await createQuickAdmission(
+      db,
+      actor,
+      { fullName: "RN", birthDate: "2026-11-01", gaWeeks: 27, birthWeight: 900 },
+      client,
+    ));
+  });
+
+  it("alta, edición con versión y eliminación auditadas; el motor normaliza el día de vida", async () => {
+    const e = await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "resp",
+      { date: "2026-11-01", modality: "CPAP", fio2: "35", peep: "6" },
+      null,
+      client,
+    );
+    let rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.timelines.resp[0]).toMatchObject({ day: 0, modality: "CPAP", fio2: 35, peep: 6 });
+
+    const e2 = await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "resp",
+      { date: "2026-11-01", modality: "CN", fio2: "30", flow: "1,5", peep: "6" },
+      { id: e.id, version: 1 },
+      client,
+    );
+    expect(e2.version).toBe(2);
+    rec = (await loadAdmission(db, admissionId))!.record;
+    // PEEP no corresponde a cánula: se descartó.
+    expect(rec.timelines.resp[0]).toMatchObject({ modality: "CN", flow: 1.5 });
+    expect(rec.timelines.resp[0]!.peep).toBeUndefined();
+
+    await expect(
+      saveEvent(
+        db,
+        actor,
+        admissionId,
+        "resp",
+        { date: "2026-11-01", modality: "AA" },
+        { id: e.id, version: 1 },
+        client,
+      ),
+    ).rejects.toBeInstanceOf(VersionConflictError);
+
+    await deleteEvent(db, actor, admissionId, e.id, client);
+    expect((await loadAdmission(db, admissionId))!.record.timelines.resp).toEqual([]);
+    const actions = (
+      await db.auditLog.findMany({
+        where: { action: { startsWith: "event." } },
+        orderBy: { id: "desc" },
+        take: 3,
+      })
+    ).map((a) => a.action);
+    expect(actions).toEqual(["event.deleted", "event.updated", "event.created"]);
+  });
+
+  it("valida obligatorios, opciones y fechas de catéteres", async () => {
+    await expect(
+      saveEvent(db, actor, admissionId, "nutr", { date: "2026-11-02" }, null, client),
+    ).rejects.toThrow(/Falta completar: Evento/);
+    await expect(
+      saveEvent(db, actor, admissionId, "nutr", { date: "2026-11-02", event: "Inventado" }, null, client),
+    ).rejects.toThrow();
+    await expect(
+      saveEvent(
+        db,
+        actor,
+        admissionId,
+        "cath",
+        { type: "PICC", insertDate: "2026-11-10", removeDate: "2026-11-05" },
+        null,
+        client,
+      ),
+    ).rejects.toBeInstanceOf(EventRuleError);
+    const c = await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "cath",
+      { type: "CVU", insertDate: "2026-11-01", removeDate: "2026-11-08", reason: "Fin de uso" },
+      null,
+      client,
+    );
+    expect((await loadAdmission(db, admissionId))!.record.timelines.cath[0]).toMatchObject({
+      insertDay: 0,
+      removeDay: 7,
+    });
+    // Sin fecha de retiro, el motivo de retiro se descarta.
+    await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "cath",
+      { type: "CVU", insertDate: "2026-11-01", reason: "Fin de uso" },
+      { id: c.id, version: 1 },
+      client,
+    );
+    expect((await loadAdmission(db, admissionId))!.record.timelines.cath[0]!.reason).toBeUndefined();
+  });
+
+  it("tablas seriadas: guarda filas, vacía las que quedan sin datos y controla la versión", async () => {
+    const r1 = await saveSeriesRow(
+      db,
+      actor,
+      admissionId,
+      "growth",
+      "d7",
+      { date: "2026-11-08", weight: "850", length: "" },
+      0,
+      client,
+    );
+    expect(r1.data.growth).toEqual({ d7: { date: "2026-11-08", weight: 850 } });
+    await expect(
+      saveSeriesRow(db, actor, admissionId, "growth", "d7", { weight: "860" }, 0, client),
+    ).rejects.toBeInstanceOf(VersionConflictError);
+    const r2 = await saveSeriesRow(
+      db,
+      actor,
+      admissionId,
+      "growth",
+      "d7",
+      { date: "", weight: "" },
+      1,
+      client,
+    );
+    expect(r2.data.growth).toEqual({});
+    await expect(saveSeriesRow(db, actor, admissionId, "labs", "d16", {}, 2, client)).rejects.toBeInstanceOf(
+      EventRuleError,
+    );
+    await expect(
+      saveSeriesRow(db, actor, admissionId, "labs", "d15", { hto: "abc" }, 2, client),
+    ).rejects.toThrow();
+    // No se mezclan con los valores de la ficha.
+    expect(Object.keys((await loadAdmission(db, admissionId))!.record.values)).not.toContain("growth");
+  });
+});

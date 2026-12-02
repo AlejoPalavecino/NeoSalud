@@ -6,7 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { ALL_SECTIONS, isEmpty, sectionSchema, type FieldValue } from "@/clinical-schema";
 import { recordSchema, TIMELINE_IDS, TIMELINES, type TimelineId } from "@/clinical-schema/timelines";
-import { loadMaqueta, toValues } from "../tests/contrast/maqueta";
+import { loadMaqueta, prepareLikeApp, toValues } from "../tests/contrast/maqueta";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const LIST: Record<TimelineId, string> = {
@@ -67,11 +67,8 @@ function fixRecord(id: TimelineId, r: Record<string, any>, notes: string[]) {
 }
 
 const maqueta = loadMaqueta();
-const patients = maqueta.patients().map((p: any) => {
-  p.hosp ??= {};
-  maqueta.timelines.upgradeRecords(p);
-  return p;
-});
+// Como la maqueta al abrirse: respuestas derivadas y tablas seriadas de demostración.
+const patients = maqueta.patients().map((p: any) => prepareLikeApp(maqueta, p));
 
 const notes: string[] = [];
 const problems: string[] = [];
@@ -153,6 +150,10 @@ const cohort = patients.map((p: any) => {
       },
     },
     events,
+    series: {
+      growth: p.hosp.growthControls ?? null,
+      labs: p.hosp.biweeklyControls ?? null,
+    },
     documents: { admission: doc(p.admissionDraft), epicrisis: doc(p.epicrisisDraft) },
   };
 });

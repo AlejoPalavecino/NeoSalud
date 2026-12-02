@@ -57,3 +57,71 @@ export function setMaquetaValue(p: MaquetaPatient, key: string, value: unknown) 
   obj[parts.at(-1)!] = value;
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/**
+ * Prepara un paciente como lo hace la maqueta al abrirse (maqueta/app.js prepareState): migra registros
+ * viejos, genera las tablas seriadas de demostración (seedSeries) y completa las respuestas derivadas de
+ * los datos (fillDerivedAnswers, portado acá tal cual). Solo para la cohorte ficticia.
+ */
+export function prepareLikeApp(m: ReturnType<typeof loadMaqueta>, p: MaquetaPatient): MaquetaPatient {
+  p.hosp ??= {};
+  m.timelines.upgradeRecords(p);
+  m.timelines.seedSeries(p);
+  const h = p.hosp;
+  const d = (p.discharge ??= {});
+  const set = (obj: any, key: string, val: any) => {
+    if (obj[key] === undefined) obj[key] = val;
+  };
+  const yn = (c: unknown) => (c ? "Sí" : "No");
+  const ga = Number(p.gaWeeks);
+  const bw = Number(p.birthWeight);
+  const isActive = p.status === "hospitalizado" || p.status === "ingreso_incompleto";
+  const alive = d.condition && d.condition !== "Fallecido";
+  const caths = (h.catheters || []).map((c: any) => c.type);
+  set(h, "surfactant", h.surfactantDoses ? "Sí" : h.sdr ? "No" : "");
+  set(h, "iaas", yn((h.iaasEpisodes || []).length));
+  set(
+    h,
+    "npt",
+    (h.nutrEvents || []).length ? yn(h.nutrEvents.some((e: any) => e.route === "Parenteral")) : "",
+  );
+  set(h, "transfusionNeeded", yn((h.transfusions || []).length));
+  set(h, "surgeryDuring", yn((h.surgeries || []).length));
+  set(h, "phototherapy", ga ? yn(ga < 35) : "");
+  set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
+  set(h, "thrombocytopenia", yn((h.transfusions || []).some((t: any) => /plaqueta/i.test(t.component))));
+  set(h, "coombs", "Negativo");
+  if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
+  h.access = h.access || {};
+  for (const [k, t] of [
+    ["cvu", "CVU"],
+    ["cau", "CAU"],
+    ["picc", "PICC"],
+    ["cvc", "CVC"],
+  ] as const)
+    set(h.access, k, yn(caths.includes(t)));
+  h.neuro = h.neuro || {};
+  const n = h.neuro;
+  if (n.usDone === undefined && n.cranialUs) {
+    n.usDone = n.cranialUs === "No realizada" ? "No" : "Sí";
+    n.cranialUs =
+      n.cranialUs === "No realizada" ? "" : n.cranialUs === "Normal" ? "Sin hallazgos" : n.cranialUs;
+  }
+  if (n.mriDone === undefined && n.mri) {
+    n.mriDone = n.mri === "No realizada" ? "No" : "Sí";
+    n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
+  }
+  if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo")
+    h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
+  if (ga && ga < 36 && h.dbpEval36 === undefined) {
+    const pma = ga + m.engine.getPatientStayDays(p) / 7;
+    h.dbpEval36 = pma >= 36 ? "Sí" : isActive ? "" : "No evaluable";
+  }
+  if (alive) {
+    set(d, "healthStatus", d.homeO2 === "Sí" || ga < 32 ? "Con patología en seguimiento" : "Sano");
+    set(d, "requiresMeds", yn(d.medications));
+  }
+  return p;
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */

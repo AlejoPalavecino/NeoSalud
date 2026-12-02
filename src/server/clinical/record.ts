@@ -42,8 +42,11 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
   const values: Record<string, FieldValue> = {};
   let meta: MetaData = {};
   for (const s of a.sections) {
-    if (s.section === META_SECTION) meta = s.data as MetaData;
-    else Object.assign(values, s.data as Record<string, FieldValue>);
+    if (s.section.startsWith("_")) {
+      if (s.section === META_SECTION) meta = s.data as MetaData;
+      continue;
+    }
+    Object.assign(values, s.data as Record<string, FieldValue>);
   }
   const birthDate = (values.birthDate as string) || isoDate(a.patient.birthDate);
   const timelines = Object.fromEntries(

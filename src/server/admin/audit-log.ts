@@ -24,6 +24,10 @@ export const ACTION_LABELS: Record<string, string> = {
   "admission.sector_changed": "Pase interno de sector",
   "admission.seed_demo": "Carga de datos de demostración",
   "record.section_saved": "Cambio en la ficha",
+  "event.created": "Registro agregado en una cronología",
+  "event.updated": "Registro editado en una cronología",
+  "event.deleted": "Registro eliminado de una cronología",
+  "series.saved": "Control de tabla seriada",
   "record.meta_saved": "Diagnósticos, indicaciones o resultados oficiales",
   "document.draft_generated": "Borrador generado",
   "document.draft_saved": "Borrador editado",
@@ -43,6 +47,7 @@ export const ACTION_GROUPS = [
   { id: "admin", label: "Administración" },
   { id: "admission", label: "Internaciones" },
   { id: "record", label: "Ficha clínica" },
+  { id: "event", label: "Cronologías" },
   { id: "document", label: "Documentos y firmas" },
   { id: "config", label: "Configuración" },
 ] as const;
