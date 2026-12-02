@@ -28,20 +28,20 @@ Contraste con la maqueta: cada función portada da el mismo resultado que la maq
 - **Blocker:** none
 
 ### TASK-002 — Tamaño al nacer: Fenton e Intergrowth-21st oficiales
-- **State:** TODO
+- **State:** BLOCKED
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Peso, talla y PC por sexo y EG con los coeficientes oficiales de cada referencia (fuente y licencia anotadas); Z, percentil y PEG/AEG/GEG; «fuera de rango de la referencia» fuera de su cobertura; aviso de discordancia entre referencias; tests contra las calculadoras oficiales en 24, 32 y 40 semanas.
-- **Evidence:**
-- **Blocker:** Conseguir los coeficientes oficiales (en investigación).
+- **Evidence:** 2026-12-02 (parcial) · INTERGROWTH-21st muy prematuros (24+0 a 32+6, Villar 2016) implementado en `src/clinical-engine/growth.ts` con las ecuaciones publicadas; 9 filas de las tablas oficiales de z-score (peso varones, talla mujeres, PC varones a 24, 28 y 32 semanas) reproducidas en los 7 valores de z. Fuera de rango, sexo indeterminado y faltantes: no calcula y dice por qué.
+- **Blocker:** (1) **Fenton 2025** (Fenton, Elmrayed, Alshaikh, Paediatr Perinat Epidemiol 2025): las tablas LMS no son públicas; se piden a ucalgary.ca/fenton (gratis para hospitales y uso individual con licencia Creative Commons; uso comercial con licencia aparte). Lo ideal es que las pida el hospital. (2) **INTERGROWTH-21st 33+0 a 42+6** (Villar 2014): modelo Skew-t con una tabla de parámetros por día que no está publicada en el artículo; la única copia accesible es secundaria (paquete gigs, GPL-3). Pedir el archivo oficial a intergrowth21st@tghn.org y confirmar permiso de uso en software.
 
 ### TASK-003 — CRIB II con la tabla publicada
-- **State:** TODO
+- **State:** BLOCKED
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Tabla de Parry 2003 (peso × EG × sexo, temperatura, exceso de base) con combinaciones válidas; aplica de 22 a 32 semanas (docs/09 §13.2); tests contra la tabla.
 - **Evidence:**
-- **Blocker:** Conseguir la tabla publicada (en investigación).
+- **Blocker:** La grilla peso × EG × sexo de CRIB II está en la carta original (Parry, Tucker, Tarnow-Mordi, Lancet 2003;361:1789–91), de pago; no se encontró en ninguna fuente abierta confiable. Las tablas de temperatura y exceso de base y la ecuación de mortalidad sí están en una fuente curada (MDM Portal, Univ. Heidelberg). Falta el artículo original (biblioteca del hospital o universidad).
 
 ### TASK-004 — Resúmenes de las cronologías
 - **State:** DONE

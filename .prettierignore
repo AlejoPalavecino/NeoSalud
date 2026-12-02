@@ -6,3 +6,4 @@ pnpm-lock.yaml
 src/generated/
 prisma/migrations/
 src/reference-data/kaiser.ts
+src/reference-data/intergrowth.ts
