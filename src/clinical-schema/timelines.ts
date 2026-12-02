@@ -1,0 +1,435 @@
+import { z } from "zod";
+import { ANTIBIOTICS, MICROORGANISMS } from "@/reference-data/catalogs";
+import type { Option } from "./types";
+
+// Cronologías de la internación (portadas de maqueta/timelines.js, docs/07 §2).
+// Cada registro es un evento o episodio; se guarda en clinical_events (ADR-004) con su tipo.
+
+export const TIMELINE_IDS = ["resp", "nutr", "iaas", "cath", "tx", "rop", "surg"] as const;
+export type TimelineId = (typeof TIMELINE_IDS)[number];
+
+/** Valor de un campo de registro. Vacío = null. */
+export type RecordValue = string | number | null;
+export type TimelineRecord = Readonly<Record<string, RecordValue | undefined>>;
+
+/** Condición evaluada sobre el mismo registro. */
+export type RecordCondition =
+  | { key: string; eq: string }
+  | { key: string; in: readonly string[] }
+  | { key: string; notIn: readonly string[] }
+  | { key: string; filled: true }
+  | { key: string; matches: string } // expresión regular, sin distinguir mayúsculas
+  | { anyOf: readonly RecordCondition[] };
+
+export type TimelineField = {
+  key: string;
+  label: string;
+  type: "date" | "time" | "number" | "select" | "text" | "tiles";
+  required?: boolean;
+  options?: readonly Option[];
+  showIf?: RecordCondition;
+  min?: number;
+  max?: number;
+  step?: number;
+  wide?: boolean;
+};
+
+export type Timeline = {
+  id: TimelineId;
+  title: string;
+  sub: string;
+  /** Cómo se llama cada registro («cambio», «episodio»…). */
+  item: string;
+  addLabel: string;
+  /** Tiene estado de cobertura (incompleta / completa al corte, RF-12). */
+  hasCoverage: boolean;
+  fields: readonly TimelineField[];
+};
+
+// ---------------------------------------------------------------------------------------------
+// Listas
+
+export const MODALITY_OPTIONS = [
+  ["AA", "Aire ambiente"],
+  ["O2", "Oxígeno libre / halo"],
+  ["CN", "Cánula nasal bajo flujo"],
+  ["CNAF", "Cánula nasal alto flujo"],
+  ["CPAP", "CPAP continuo"],
+  ["NIPPV", "NIPPV / CPAP ciclado"],
+  ["BiPAP", "BiPAP"],
+  ["VMC", "Ventilación mecánica convencional"],
+  ["VAFO", "Ventilación de alta frecuencia"],
+  ["ECMO", "ECMO"],
+] as const;
+
+export const RESP_EVENTS = [
+  "Inicio de soporte",
+  "Escalamiento",
+  "Destete",
+  "Intubación",
+  "Extubación",
+  "Reintubación",
+  "Cambio programado",
+  "Traslado",
+  "Otro",
+] as const;
+
+/** Evento nutricional → vía (la usan los hitos calculados). */
+export const NUTR_EVENT_ROUTE: Readonly<Record<string, "Enteral" | "Parenteral" | "Suplementos">> = {
+  "Régimen cero": "Enteral",
+  "Inicio de alimentación enteral": "Enteral",
+  "Suspensión de alimentación enteral": "Enteral",
+  "Reinicio de alimentación enteral": "Enteral",
+  "Cambio de aporte enteral": "Enteral",
+  "Inicio de fortificación": "Enteral",
+  "Cambio de tipo de leche": "Enteral",
+  "Inicio de nutrición parenteral": "Parenteral",
+  "Suspensión de nutrición parenteral": "Parenteral",
+  "Reinicio de nutrición parenteral": "Parenteral",
+  "Inicio de aminoácidos": "Parenteral",
+  "Inicio de lípidos": "Parenteral",
+  "Inicio de suplemento": "Suplementos",
+  "Suspensión de suplemento": "Suplementos",
+};
+const NUTR_EVENTS = Object.keys(NUTR_EVENT_ROUTE);
+
+export const NUTR_WITH_VOLUME = [
+  "Inicio de alimentación enteral",
+  "Reinicio de alimentación enteral",
+  "Cambio de aporte enteral",
+  "Inicio de fortificación",
+  "Cambio de tipo de leche",
+] as const;
+
+const MILKS = [
+  "Calostro / leche materna",
+  "Leche materna fortificada",
+  "Leche humana de banco",
+  "Fórmula para prematuros",
+  "Fórmula de inicio",
+  "Fórmula especial",
+];
+const SUPPLEMENTS = ["Calcio", "Fósforo", "Proteína (módulo)", "MCT", "Zinc", "Hierro", "Vitamina D"];
+const IAAS_SYNDROMES = [
+  "Sepsis",
+  "Neumonía",
+  "Infección urinaria",
+  "Infección de herida operatoria",
+  "Meningitis",
+  "Enterocolitis",
+  "Conjuntivitis",
+  "Otro",
+];
+const IAAS_FOCUS = [
+  "Torrente sanguíneo",
+  "Asociado a catéter",
+  "Respiratorio",
+  "Urinario",
+  "Piel y partes blandas",
+  "Sistema nervioso central",
+  "Gastrointestinal",
+  "Otro",
+];
+export const CATHETER_TYPES = [
+  ["CVU", "CVU · venoso umbilical"],
+  ["CAU", "CAU · arterial umbilical"],
+  ["PICC", "Silastic / PICC"],
+  ["CVC", "CVC · otro venoso central"],
+  ["Otro", "Otro"],
+] as const;
+const COMPONENTS = [
+  "Glóbulos rojos",
+  "Plaquetas",
+  "Plasma fresco congelado",
+  "Crioprecipitado",
+  "Sangre total (exanguinotransfusión)",
+  "Otro",
+];
+const TX_REASONS = [
+  "Anemia de la prematurez",
+  "Anemia sintomática",
+  "Hemorragia aguda",
+  "Trombocitopenia",
+  "Coagulopatía / sangrado",
+  "Hiperbilirrubinemia (exanguinotransfusión)",
+  "Perioperatorio",
+  "Otro",
+];
+export const ROP_STAGES = [
+  ["0", "Sin ROP"],
+  ["1", "Estadio 1"],
+  ["2", "Estadio 2"],
+  ["3", "Estadio 3"],
+  ["4", "Estadio 4"],
+  ["5", "Estadio 5"],
+] as const;
+const ROP_TX = [
+  "Ninguno · control",
+  "Fotocoagulación láser",
+  "Antiangiogénico intravítreo (anti-VEGF)",
+  "Cirugía",
+];
+
+const OTHER = "Otro (detallar)";
+const ROP_WITH_STAGE: RecordCondition = { key: "stage", in: ["1", "2", "3", "4", "5"] };
+
+// ---------------------------------------------------------------------------------------------
+// Definiciones
+
+export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
+  resp: {
+    id: "resp",
+    title: "Línea de tiempo respiratoria",
+    sub: "Registrá solo los cambios de soporte; días, totales y clasificación de DBP se calculan solos",
+    item: "cambio",
+    addLabel: "Agregar cambio",
+    hasCoverage: true,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true },
+      {
+        key: "precision",
+        label: "Precisión temporal",
+        type: "select",
+        options: ["Solo fecha", "Fecha y hora"],
+      },
+      { key: "time", label: "Hora", type: "time", showIf: { key: "precision", eq: "Fecha y hora" } },
+      { key: "event", label: "Evento", type: "select", options: RESP_EVENTS },
+      { key: "modality", label: "Modalidad", type: "tiles", options: MODALITY_OPTIONS, wide: true },
+      { key: "fio2", label: "FiO₂ (%)", type: "number", min: 21, max: 100 },
+      {
+        key: "flow",
+        label: "Flujo (L/min)",
+        type: "number",
+        step: 0.1,
+        min: 0,
+        showIf: { key: "modality", in: ["CN", "CNAF"] },
+      },
+      {
+        key: "peep",
+        label: "PEEP (cm H₂O)",
+        type: "number",
+        min: 0,
+        max: 20,
+        showIf: { key: "modality", in: ["CPAP", "NIPPV", "BiPAP", "VMC"] },
+      },
+      { key: "note", label: "Motivo / observaciones", type: "text", wide: true },
+    ],
+  },
+  nutr: {
+    id: "nutr",
+    title: "Línea de tiempo nutricional",
+    sub: "Enteral, parenteral y suplementos conviven en paralelo; hitos y días de parenteral se calculan solos",
+    item: "evento",
+    addLabel: "Agregar evento",
+    hasCoverage: true,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true },
+      { key: "time", label: "Hora (opcional)", type: "time" },
+      { key: "event", label: "Evento", type: "select", options: NUTR_EVENTS, required: true },
+      {
+        key: "milk",
+        label: "Tipo de leche",
+        type: "select",
+        options: MILKS,
+        showIf: { key: "event", in: NUTR_WITH_VOLUME },
+      },
+      {
+        key: "ccKg",
+        label: "Aporte enteral (cc/kg/día)",
+        type: "number",
+        min: 0,
+        max: 250,
+        showIf: { key: "event", in: NUTR_WITH_VOLUME },
+      },
+      {
+        key: "supplement",
+        label: "Suplemento",
+        type: "select",
+        options: SUPPLEMENTS,
+        showIf: { key: "event", matches: "suplemento" },
+      },
+      { key: "detail", label: "Motivo / observaciones", type: "text", wide: true },
+    ],
+  },
+  iaas: {
+    id: "iaas",
+    title: "IAAS · infecciones asociadas a la atención en salud",
+    sub: "Gérmenes y antibióticos de lista cerrada; la sepsis tardía es un episodio con cuadro «Sepsis»",
+    item: "episodio",
+    addLabel: "Agregar episodio",
+    hasCoverage: true,
+    fields: [
+      { key: "date", label: "Fecha del diagnóstico", type: "date", required: true },
+      { key: "syndrome", label: "Cuadro clínico", type: "select", options: IAAS_SYNDROMES, required: true },
+      {
+        key: "cultureConfirmed",
+        label: "Confirmada por cultivo",
+        type: "select",
+        options: ["Sí", "No", "Desconocido"],
+      },
+      { key: "focus", label: "Foco / sitio", type: "select", options: IAAS_FOCUS },
+      { key: "germ", label: "Microorganismo", type: "select", options: MICROORGANISMS },
+      {
+        key: "germOther",
+        label: "Microorganismo (si es «otro»)",
+        type: "text",
+        showIf: { key: "germ", eq: OTHER },
+      },
+      { key: "abx1", label: "Antibiótico 1", type: "select", options: ANTIBIOTICS },
+      { key: "abx2", label: "Antibiótico 2", type: "select", options: ANTIBIOTICS },
+      {
+        key: "abxOther",
+        label: "Antibiótico (si es «otro»)",
+        type: "text",
+        showIf: {
+          anyOf: [
+            { key: "abx1", eq: OTHER },
+            { key: "abx2", eq: OTHER },
+          ],
+        },
+      },
+      { key: "days", label: "Días de tratamiento", type: "number", min: 0, max: 60 },
+    ],
+  },
+  cath: {
+    id: "cath",
+    title: "Catéteres centrales",
+    sub: "CVU, CAU, PICC y CVC en una sola serie; los días-catéter se calculan solos",
+    item: "catéter",
+    addLabel: "Agregar catéter",
+    hasCoverage: false,
+    fields: [
+      { key: "type", label: "Tipo de catéter", type: "select", options: CATHETER_TYPES, required: true },
+      { key: "typeOther", label: "Tipo (si es «otro»)", type: "text", showIf: { key: "type", eq: "Otro" } },
+      { key: "insertDate", label: "Fecha de instalación", type: "date", required: true },
+      { key: "removeDate", label: "Fecha de retiro (vacío si sigue)", type: "date" },
+      { key: "site", label: "Sitio de inserción", type: "text" },
+      { key: "reason", label: "Motivo de retiro", type: "text", showIf: { key: "removeDate", filled: true } },
+      { key: "complication", label: "Complicaciones", type: "text", wide: true },
+    ],
+  },
+  tx: {
+    id: "tx",
+    title: "Transfusiones",
+    sub: "El número de transfusiones se calcula solo",
+    item: "transfusión",
+    addLabel: "Agregar transfusión",
+    hasCoverage: false,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true },
+      { key: "component", label: "Hemocomponente", type: "select", options: COMPONENTS, required: true },
+      {
+        key: "componentOther",
+        label: "Hemocomponente (si es «otro»)",
+        type: "text",
+        showIf: { key: "component", eq: "Otro" },
+      },
+      { key: "indication", label: "Motivo", type: "select", options: TX_REASONS },
+      {
+        key: "indicationOther",
+        label: "Motivo (si es «otro»)",
+        type: "text",
+        showIf: { key: "indication", eq: "Otro" },
+      },
+      { key: "mlKg", label: "Volumen (cc/kg)", type: "number", min: 0, max: 40 },
+      { key: "ml", label: "Volumen (mL)", type: "number", min: 0 },
+      {
+        key: "reaction",
+        label: "Reacción transfusional",
+        type: "select",
+        options: ["No", "Sí", "Desconocido"],
+      },
+      { key: "note", label: "Observaciones", type: "text", wide: true },
+    ],
+  },
+  rop: {
+    id: "rop",
+    title: "Controles de retinopatía del prematuro",
+    sub: "El peor estadio, la zona y el tratamiento se resumen solos",
+    item: "control",
+    addLabel: "Agregar control",
+    hasCoverage: false,
+    fields: [
+      { key: "date", label: "Fecha del fondo de ojo", type: "date", required: true },
+      { key: "stage", label: "Mayor estadio", type: "select", options: ROP_STAGES, required: true },
+      { key: "zone", label: "Zona", type: "select", options: ["I", "II", "III"], showIf: ROP_WITH_STAGE },
+      {
+        key: "plus",
+        label: "Enfermedad plus",
+        type: "select",
+        options: ["No", "Sí"],
+        showIf: ROP_WITH_STAGE,
+      },
+      { key: "treatment", label: "Tratamiento", type: "select", options: ROP_TX },
+      { key: "note", label: "Observaciones", type: "text", wide: true },
+    ],
+  },
+  surg: {
+    id: "surg",
+    title: "Procedimientos quirúrgicos",
+    sub: "El número de cirugías se calcula solo",
+    item: "cirugía",
+    addLabel: "Agregar cirugía",
+    hasCoverage: false,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true },
+      { key: "procedure", label: "Tipo de cirugía", type: "text", required: true, wide: true },
+      { key: "outcome", label: "Observaciones", type: "text", wide: true },
+    ],
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Lógica por registro
+
+const empty = (v: RecordValue | undefined) => v === null || v === undefined || v === "";
+
+export function recordConditionMet(r: TimelineRecord, c: RecordCondition | undefined): boolean {
+  if (!c) return true;
+  if ("anyOf" in c) return c.anyOf.some((x) => recordConditionMet(r, x));
+  const v = r[c.key];
+  if ("filled" in c) return !empty(v);
+  if ("matches" in c) return new RegExp(c.matches, "i").test(empty(v) ? "" : String(v));
+  const s = empty(v) ? "" : String(v);
+  if ("notIn" in c) return !c.notIn.includes(s);
+  if ("in" in c) return c.in.includes(s);
+  return s === c.eq;
+}
+
+/** Descarta campos del registro cuya condición dejó de cumplirse; devuelve lo descartado. */
+export function pruneRecord(t: Timeline, r: TimelineRecord) {
+  const out: Record<string, RecordValue> = {};
+  for (const [k, v] of Object.entries(r)) if (v !== undefined) out[k] = v;
+  const discarded: { key: string; label: string; value: RecordValue }[] = [];
+  for (const f of t.fields) {
+    if (!empty(out[f.key]) && !recordConditionMet(out, f.showIf)) {
+      discarded.push({ key: f.key, label: f.label, value: out[f.key] ?? null });
+      delete out[f.key];
+    }
+  }
+  return { record: out, discarded };
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Zod del registro: obligatorios, rangos y opciones. Solo acepta los campos de la cronología. */
+export function recordSchema(t: Timeline) {
+  const shape: Record<string, z.ZodType> = {};
+  for (const f of t.fields) {
+    let s: z.ZodType;
+    if (f.type === "number") {
+      let n = z.number({ error: `${f.label}: tiene que ser un número` });
+      if (f.min !== undefined) n = n.min(f.min, `${f.label}: mínimo ${f.min}`);
+      if (f.max !== undefined) n = n.max(f.max, `${f.label}: máximo ${f.max}`);
+      s = n;
+    } else if (f.type === "date") s = z.string().regex(ISO_DATE, `${f.label}: fecha inválida`);
+    else if (f.type === "time")
+      s = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, `${f.label}: hora inválida`);
+    else if (f.options) {
+      const values = f.options.map((o) => (typeof o === "string" ? o : o[0]));
+      s = z.enum(values as [string, ...string[]], { error: `${f.label}: opción inválida` });
+    } else s = z.string().max(500);
+    shape[f.key] = f.required ? s : s.nullable().optional();
+  }
+  return z.strictObject(shape);
+}
