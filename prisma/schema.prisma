@@ -142,14 +142,21 @@ enum AdmissionStatus {
   fallecido
 }
 
+/// Nivel de cuidados (no sector físico): UCI, UTI1, UTI2, CE. El modelo conserva el nombre «Sector»
+/// por compatibilidad. El aislamiento no es un nivel: es una condición de la internación.
 model Sector {
-  /// Código corto: UCIN, Intermedios, Pre-alta, Aislamiento.
-  id        String  @id
-  name      String
-  /// Cantidad de cunas.
-  capacity  Int
-  sortOrder Int     @default(0)
-  active    Boolean @default(true)
+  /// Código corto: UCI, UTI1, UTI2, CE.
+  id          String  @id
+  /// Nombre corto: «UCI», «UTI 1», «UTI 2», «Cuidados especiales».
+  name        String
+  /// Nombre completo: «Terapia intermedia de alto requerimiento».
+  description String?
+  /// Complejidad: 1 = mayor (UCI). Un pase a un rank menor es escalada; a uno mayor, descenso.
+  rank        Int     @default(99)
+  /// Cantidad de cunas (provisoria, a confirmar con el servicio).
+  capacity    Int
+  sortOrder   Int     @default(0)
+  active      Boolean @default(true)
 
   admissions Admission[]
   stays      SectorStay[]
@@ -185,21 +192,26 @@ model AdmissionCounter {
 }
 
 model Admission {
-  id            String          @id @default(uuid()) @db.Uuid
+  id              String          @id @default(uuid()) @db.Uuid
   /// NEO-AAAA-NNNNNN
-  code          String          @unique
-  patientId     String          @db.Uuid
-  status        AdmissionStatus @default(ingreso_incompleto)
-  sectorId      String?
-  admitDate     DateTime?       @db.Date
-  dischargeDate DateTime?       @db.Date
+  code            String          @unique
+  patientId       String          @db.Uuid
+  status          AdmissionStatus @default(ingreso_incompleto)
+  sectorId        String?
+  admitDate       DateTime?       @db.Date
+  dischargeDate   DateTime?       @db.Date
   // Columnas promovidas desde las secciones, para filtros e índices.
-  gaWeeks       Int?
-  gaDays        Int?
-  birthWeight   Int?
-  createdById   String?         @db.Uuid
-  createdAt     DateTime        @default(now())
-  updatedAt     DateTime        @updatedAt
+  gaWeeks         Int?
+  gaDays          Int?
+  birthWeight     Int?
+  /// Aislamiento: transversal al nivel de cuidados (tipo, motivo o germen, fecha de inicio).
+  isolationActive Boolean         @default(false)
+  isolationType   String?
+  isolationReason String?
+  isolationSince  DateTime?       @db.Date
+  createdById     String?         @db.Uuid
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
 
   patient   Patient            @relation(fields: [patientId], references: [id])
   sector    Sector?            @relation(fields: [sectorId], references: [id])
@@ -213,7 +225,8 @@ model Admission {
   @@map("admissions")
 }
 
-/// Historial de sectores (pases internos).
+/// Recorrido por niveles de cuidado: una fila por período en un nivel. El cambio de nivel cierra la
+/// fila abierta y abre otra con la fecha y el motivo (obligatorio); el nivel anterior es la fila previa.
 model SectorStay {
   id          String    @id @default(uuid()) @db.Uuid
   admissionId String    @db.Uuid
