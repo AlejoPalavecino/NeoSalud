@@ -133,6 +133,19 @@ const cohort = patients.map((p: any) => {
     fullName: p.fullName,
     status: p.status,
     sector: p.sector || null,
+    // Recorrido por niveles (fecha, nivel, motivo) y aislamiento, como la maqueta (ensureCareFields).
+    levelHistory: (p.levelHistory ?? []).map((h: any) => ({
+      date: h.date,
+      level: h.level,
+      reason: h.reason || null,
+    })),
+    isolation: p.isolation?.active
+      ? {
+          type: p.isolation.type || null,
+          reason: p.isolation.reason || null,
+          since: p.isolation.since || null,
+        }
+      : null,
     dischargeDate: p.dischargeDate || null,
     sections,
     meta: {
@@ -161,7 +174,18 @@ const cohort = patients.map((p: any) => {
 writeFileSync(
   "prisma/demo-cohort.json",
   JSON.stringify(
-    { source: "maqueta (datos ficticios)", exportedAt: "2026-12-02", sectors: maqueta.data.SECTORS, cohort },
+    {
+      source: "maqueta (datos ficticios)",
+      exportedAt: "2026-12-03",
+      levels: maqueta.data.SECTORS.map((s: any) => ({
+        id: s.id,
+        name: s.name,
+        description: s.full,
+        rank: s.rank,
+        capacity: s.capacity,
+      })),
+      cohort,
+    },
     null,
     1,
   ) + "\n",

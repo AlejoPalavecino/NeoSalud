@@ -4,15 +4,18 @@ import type { SheetRow } from "./workbook";
 
 // Casos ficticios.
 const TODAY = "2026-12-02";
-const SECTORS = [{ id: "INT", name: "Cuidados Intermedios" }];
+const SECTORS = [
+  { id: "UCI", name: "UCI" },
+  { id: "UTI2", name: "UTI 2" },
+];
 const row = (n: number, cells: SheetRow["cells"]): SheetRow => ({ rowNumber: n, cells });
 const existing = (over: Partial<ExistingAdmission> = {}): ExistingAdmission => ({
   patientId: "p1",
   admissionId: "a1",
   code: "NEO-2026-000004",
   fullName: "RN Ficticio Uno",
-  sectorId: "INT",
-  sectorName: "Cuidados Intermedios",
+  sectorId: "UTI2",
+  sectorName: "UTI 2",
   active: true,
   values: { hc: "HC-1", sex: "M", birthDate: "2026-11-22", tempC: 36.5 },
   ...over,
@@ -105,7 +108,7 @@ describe("analyzeRows", () => {
           eg_sem: 36,
           eg_dias: 4,
           peso_g: 2640,
-          sector: "int",
+          nivel_cuidados: "intermedios", // sector viejo: se lee como UTI 2
         }),
         row(3, {
           hc: "HC-1",
@@ -113,7 +116,7 @@ describe("analyzeRows", () => {
           temp_ingreso: "36,7",
           edad_materna: 30,
           nombre: "Otro Nombre",
-          sector: "UCIN",
+          nivel_cuidados: "UCIN",
         }),
         row(4, { hc: "HC-2", ...base }),
         row(5, { hc: "HC-3", ...base, temp_ingreso: 36.5 }),
@@ -125,7 +128,7 @@ describe("analyzeRows", () => {
       TODAY,
     );
     expect(out.map((r) => r.kind)).toEqual(["create", "update", "blocked", "unchanged", "blocked", "error"]);
-    expect(out[0]!.data.sectorId).toBe("INT");
+    expect(out[0]!.data.sectorId).toBe("UTI2");
     expect(out[0]!.data.values).not.toHaveProperty("tempC");
     expect(out[1]!.changes).toEqual([
       { key: "tempC", label: "Temperatura al ingreso (°C)", current: 36.5, proposed: 36.7 },
@@ -134,7 +137,7 @@ describe("analyzeRows", () => {
     expect(out[1]!.issues.map((i) => i.text)).toEqual([
       "Reemplaza datos ya cargados: Temperatura al ingreso (°C)",
       "El nombre en la planilla («Otro Nombre») no coincide con la ficha; no se modifica",
-      "El sector no se cambia por importación (ficha: Cuidados Intermedios); usá «Cambiar de sector»",
+      "El nivel de cuidados no se cambia por importación (ficha: UTI 2); usá «Cambiar nivel de cuidados»",
     ]);
     expect(out[2]!.data.idCheck).toEqual({ hc: true, sex: false, birthDate: true });
     expect(out[2]!.issues[0]!.text).toMatch(/^Bloqueo 3-ID: no coincide sexo \(ficha: F; planilla: M\)/);
@@ -143,14 +146,14 @@ describe("analyzeRows", () => {
     expect(out[5]!.issues.map((i) => i.text)).toEqual(["Falta la HC"]);
   });
 
-  it("HC repetida en la planilla o en dos pacientes; sector o nombre faltantes en un alta", () => {
+  it("HC repetida en la planilla o en dos pacientes; nivel o nombre faltantes en un alta", () => {
     const map = new Map([["HC-D", [existing(), existing({ patientId: "p2" })]]]);
     const out = analyzeRows(
       [
         row(2, { hc: "HC-R", nombre: "A", ...base }),
         row(3, { hc: "HC-R", nombre: "B", ...base }),
         row(4, { hc: "HC-D", ...base }),
-        row(5, { hc: "HC-N", ...base, sector: "Terapia" }),
+        row(5, { hc: "HC-N", ...base, nivel_cuidados: "Aislamiento" }),
       ],
       map,
       SECTORS,
@@ -160,7 +163,7 @@ describe("analyzeRows", () => {
     expect(out[0]!.issues[0]!.text).toBe("La HC HC-R está repetida en la planilla");
     expect(out[3]!.issues.map((i) => i.text)).toEqual([
       "Falta el nombre para el ingreso nuevo",
-      "Sector «Terapia» inexistente o inactivo",
+      "Nivel de cuidados «Aislamiento» inexistente o inactivo",
     ]);
   });
 });

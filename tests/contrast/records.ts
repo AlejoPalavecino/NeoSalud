@@ -37,6 +37,21 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
     code: p.id,
     fullName: p.fullName,
     sector: p.sector || null,
+    sectorName: maqueta.data.SECTORS.find((s: any) => s.id === p.sector)?.name ?? null,
+    levelHistory: (p.levelHistory ?? []).map((h: any) => ({
+      date: h.date,
+      level: h.level,
+      from: h.from || null,
+      reason: h.reason || null,
+    })),
+    isolation: p.isolation?.active
+      ? {
+          active: true,
+          type: p.isolation.type || null,
+          reason: p.isolation.reason || null,
+          since: p.isolation.since || null,
+        }
+      : { active: false, type: null, reason: null, since: null },
     status: p.status,
     dischargeDate: p.dischargeDate || null,
     values: toValues(p),
@@ -58,6 +73,7 @@ export function preparedPatients(): MaquetaPatient[] {
     maqueta.timelines.upgradeRecords(p);
     for (const [id, list] of Object.entries(LIST))
       for (const r of p.hosp[list] ?? []) maqueta.timelines.TIMELINES[id].normalize(r, p);
+    maqueta.data.ensureCareFields(p, maqueta.engine.REF_DATE);
     return p;
   });
 }

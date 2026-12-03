@@ -2593,7 +2593,6 @@ body.is-login .main-canvas { padding-top: 0; }
 .dx-custom summary { cursor: pointer; font-size: 14px; color: var(--teal-dark); font-weight: 600; }
 .dx-custom-row { display: grid; grid-template-columns: 200px minmax(0, 1fr) auto; gap: 12px; align-items: end; margin-top: 10px; }
 @media (max-width: 760px) { .dx-custom-row { grid-template-columns: 1fr; } }
-=======
 /* Niveles de cuidado y aislamiento (transversal al nivel) */
 .sector-desc { font-size: var(--fs-sm); font-weight: 400; color: var(--muted); }
 .iso-badge {

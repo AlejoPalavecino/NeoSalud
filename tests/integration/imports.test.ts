@@ -82,7 +82,7 @@ describe.skipIf(!hasDb)("lote de importación", () => {
       },
     });
     actor = { userId: u.id, role: u.role };
-    await db.sector.createMany({ data: [{ id: "Intermedios", name: "Intermedios", capacity: 10 }] });
+    await db.sector.createMany({ data: [{ id: "UTI2", name: "UTI 2", rank: 3, capacity: 8 }] });
   });
 
   /** Paciente ficticio existente: HC-91355, M, 22/11/2026, temperatura 36,5. */
@@ -95,7 +95,7 @@ describe.skipIf(!hasDb)("lote de importación", () => {
         hc: "HC-91355",
         sex: "M",
         birthDate: "2026-11-22",
-        sectorId: "Intermedios",
+        sectorId: "UTI2",
       },
       client,
     );
@@ -180,7 +180,8 @@ describe.skipIf(!hasDb)("lote de importación", () => {
     const created = (await db.admission.findUnique({ where: { code: newCode } }))!;
     const rec = (await loadAdmission(db, created.id))!.record;
     expect(rec.fullName).toBe("RN Ficticio Nuevo");
-    expect(rec.sector).toBe("Intermedios");
+    // Planilla vieja con «Intermedios»: se lee como UTI 2.
+    expect(rec.sector).toBe("UTI2");
     expect(rec.values).toMatchObject({
       hc: "HC-91402",
       sex: "F",

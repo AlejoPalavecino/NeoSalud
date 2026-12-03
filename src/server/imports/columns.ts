@@ -1,11 +1,11 @@
 // Columnas de la plantilla oficial de importación (maqueta viewImportar: «hc, nombre, madre, sexo,
-// fecha_nacimiento, eg_sem, eg_dias, peso_g, sector»). Se agregan columnas opcionales del ingreso
+// fecha_nacimiento, eg_sem, eg_dias, peso_g, nivel_cuidados»). Se agregan columnas opcionales del ingreso
 // que la maqueta actualizaba en su lote de ejemplo (temperatura y edad materna) y la fecha de ingreso.
 
 export type ImportColumn = {
   /** Encabezado en la planilla. */
   header: string;
-  /** Clave del esquema clínico; null para nombre y sector, que no son campos de la ficha. */
+  /** Clave del esquema clínico; null para nombre y nivel de cuidados, que no son campos de la ficha. */
   key: string | null;
   /** Etiqueta para la pantalla y los mensajes. */
   label: string;
@@ -80,12 +80,12 @@ export const IMPORT_COLUMNS: readonly ImportColumn[] = [
     example: "2640",
   },
   {
-    header: "sector",
+    header: "nivel_cuidados",
     key: null,
-    label: "Sector",
+    label: "Nivel de cuidados",
     required: false,
-    help: "Nombre o código del sector tal como figura en Configuración. Solo se usa en un ingreso nuevo.",
-    example: "Intermedios",
+    help: "UCI, UTI1, UTI2 o CE (o el nombre del nivel). Se aceptan planillas viejas con la columna «sector» y UCIN, Intermedios o Pre-alta. Solo se usa en un ingreso nuevo.",
+    example: "UTI2",
   },
   {
     header: "fecha_ingreso",

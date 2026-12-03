@@ -1,26 +1,34 @@
 {
  "source": "maqueta (datos ficticios)",
- "exportedAt": "2026-12-02",
- "sectors": [
+ "exportedAt": "2026-12-03",
+ "levels": [
   {
-   "id": "UCIN",
-   "name": "UCIN (Cuidados Intensivos)",
-   "capacity": 8
-  },
-  {
-   "id": "Intermedios",
-   "name": "Cuidados Intermedios",
-   "capacity": 10
-  },
-  {
-   "id": "Pre-alta",
-   "name": "Pre-alta / Engorde",
+   "id": "UCI",
+   "name": "UCI",
+   "description": "Unidad de Cuidados Intensivos",
+   "rank": 1,
    "capacity": 6
   },
   {
-   "id": "Aislamiento",
-   "name": "Aislamiento Neonatal",
-   "capacity": 3
+   "id": "UTI1",
+   "name": "UTI 1",
+   "description": "Terapia intermedia de alto requerimiento",
+   "rank": 2,
+   "capacity": 8
+  },
+  {
+   "id": "UTI2",
+   "name": "UTI 2",
+   "description": "Terapia intermedia de bajo requerimiento",
+   "rank": 3,
+   "capacity": 8
+  },
+  {
+   "id": "CE",
+   "name": "Cuidados especiales",
+   "description": "Cuidados especiales",
+   "rank": 4,
+   "capacity": 6
   }
  ],
  "cohort": [
@@ -28,7 +36,30 @@
    "code": "NEO-2026-000001",
    "fullName": "Alma Ríos",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-07-28",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-09-11",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-10-15",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-11-06",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-11-17",
    "sections": {
     "identificacion": {
@@ -712,7 +743,15 @@
    "code": "NEO-2026-000002",
    "fullName": "Mateo Cabrera",
    "status": "hospitalizado",
-   "sector": "UCIN",
+   "sector": "UCI",
+   "levelHistory": [
+    {
+     "date": "2026-11-18",
+     "level": "UCI",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -934,7 +973,15 @@
    "code": "NEO-2026-000003",
    "fullName": "Sofía Benítez",
    "status": "hospitalizado",
-   "sector": "UCIN",
+   "sector": "UCI",
+   "levelHistory": [
+    {
+     "date": "2026-11-03",
+     "level": "UCI",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -1195,7 +1242,15 @@
    "code": "NEO-2026-000004",
    "fullName": "Lucas Pereyra",
    "status": "ingreso_incompleto",
-   "sector": "Intermedios",
+   "sector": "UTI2",
+   "levelHistory": [
+    {
+     "date": "2026-11-22",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -1324,7 +1379,30 @@
    "code": "NEO-2026-000005",
    "fullName": "Valentina Morales",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-08-25",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-09-24",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-10-16",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-10-31",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-11-07",
    "sections": {
     "identificacion": {
@@ -1744,7 +1822,20 @@
    "code": "NEO-2026-000006",
    "fullName": "Thiago Fernández",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI1",
+   "levelHistory": [
+    {
+     "date": "2026-10-25",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-10",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -2050,7 +2141,20 @@
    "code": "NEO-2026-000007",
    "fullName": "Emma Acosta",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-11-12",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-15",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-11-17",
    "sections": {
     "identificacion": {
@@ -2250,7 +2354,15 @@
    "code": "NEO-2026-000008",
    "fullName": "Bautista Silva",
    "status": "fallecido",
-   "sector": "UCIN",
+   "sector": "UCI",
+   "levelHistory": [
+    {
+     "date": "2026-10-08",
+     "level": "UCI",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-10-17",
    "sections": {
     "identificacion": {
@@ -2539,7 +2651,15 @@
    "code": "NEO-2026-000009",
    "fullName": "Francisco Herrera",
    "status": "hospitalizado",
-   "sector": "UCIN",
+   "sector": "UCI",
+   "levelHistory": [
+    {
+     "date": "2026-11-04",
+     "level": "UCI",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -2830,7 +2950,30 @@
    "code": "NEO-2026-000010",
    "fullName": "Lucía Fernández",
    "status": "hospitalizado",
-   "sector": "UCIN",
+   "sector": "UTI1",
+   "levelHistory": [
+    {
+     "date": "2026-10-21",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-10-31",
+     "level": "UTI1",
+     "reason": "Extubada, en CPAP estable"
+    },
+    {
+     "date": "2026-11-05",
+     "level": "UCI",
+     "reason": "Sepsis tardía con inestabilidad hemodinámica"
+    },
+    {
+     "date": "2026-11-14",
+     "level": "UTI1",
+     "reason": "Sepsis resuelta, sin inotrópicos"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -3206,7 +3349,25 @@
    "code": "NEO-2026-000011",
    "fullName": "Francisco González",
    "status": "hospitalizado",
-   "sector": "UCIN",
+   "sector": "UTI2",
+   "levelHistory": [
+    {
+     "date": "2026-11-01",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-10",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-11-17",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -3514,7 +3675,20 @@
    "code": "NEO-2026-000012",
    "fullName": "Martina Díaz",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI1",
+   "levelHistory": [
+    {
+     "date": "2026-10-27",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-11",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -3818,7 +3992,20 @@
    "code": "NEO-2026-000013",
    "fullName": "Felipe Medina",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI1",
+   "levelHistory": [
+    {
+     "date": "2026-11-16",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-19",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -4010,7 +4197,29 @@
    "code": "NEO-2026-000014",
    "fullName": "Emilia Gómez",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI2",
+   "levelHistory": [
+    {
+     "date": "2026-11-10",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-15",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-11-19",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": {
+    "type": "Contacto",
+    "reason": "Hisopado de vigilancia positivo para KPC",
+    "since": "2026-11-18"
+   },
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -4207,7 +4416,20 @@
    "code": "NEO-2026-000015",
    "fullName": "Bastián González",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI2",
+   "levelHistory": [
+    {
+     "date": "2026-11-13",
+     "level": "UTI1",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-18",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -4421,7 +4643,20 @@
    "code": "NEO-2026-000016",
    "fullName": "Delfina Herrera",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI2",
+   "levelHistory": [
+    {
+     "date": "2026-11-17",
+     "level": "UTI1",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-20",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -4571,7 +4806,20 @@
    "code": "NEO-2026-000017",
    "fullName": "Facundo Medina",
    "status": "hospitalizado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-11-08",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-16",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -4721,7 +4969,20 @@
    "code": "NEO-2026-000018",
    "fullName": "Martina Acosta",
    "status": "hospitalizado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-11-11",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-17",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -4874,7 +5135,20 @@
    "code": "NEO-2026-000019",
    "fullName": "Benjamín Benítez",
    "status": "hospitalizado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-11-15",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-11-19",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -5024,7 +5298,19 @@
    "code": "NEO-2026-000020",
    "fullName": "Martina Álvarez",
    "status": "hospitalizado",
-   "sector": "Aislamiento",
+   "sector": "UTI2",
+   "levelHistory": [
+    {
+     "date": "2026-11-18",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": {
+    "type": "Contacto",
+    "reason": "Sífilis congénita con lesiones cutáneas, en tratamiento",
+    "since": "2026-11-18"
+   },
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -5175,7 +5461,15 @@
    "code": "NEO-2026-000021",
    "fullName": "Valentino Martínez",
    "status": "hospitalizado",
-   "sector": "UCIN",
+   "sector": "UCI",
+   "levelHistory": [
+    {
+     "date": "2026-11-20",
+     "level": "UCI",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -5348,7 +5642,15 @@
    "code": "NEO-2026-000022",
    "fullName": "Catalina González",
    "status": "ingreso_incompleto",
-   "sector": "UCIN",
+   "sector": "UCI",
+   "levelHistory": [
+    {
+     "date": "2026-11-21",
+     "level": "UCI",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -5498,7 +5800,15 @@
    "code": "NEO-2026-000023",
    "fullName": "Bastián Romero",
    "status": "hospitalizado",
-   "sector": "Intermedios",
+   "sector": "UTI1",
+   "levelHistory": [
+    {
+     "date": "2026-11-19",
+     "level": "UTI1",
+     "reason": "Ingreso"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": null,
    "sections": {
     "identificacion": {
@@ -5667,7 +5977,30 @@
    "code": "NEO-2026-000024",
    "fullName": "Isabella López",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-06-02",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-07-03",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-07-26",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-08-11",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-08-19",
    "sections": {
     "identificacion": {
@@ -6161,7 +6494,30 @@
    "code": "NEO-2026-000025",
    "fullName": "Santino Medina",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-07-10",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-07-28",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-08-11",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-08-20",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-08-24",
    "sections": {
     "identificacion": {
@@ -6548,7 +6904,30 @@
    "code": "NEO-2026-000026",
    "fullName": "Isabella Rodríguez",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-08-14",
+     "level": "UCI",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-08-30",
+     "level": "UTI1",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-09-11",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-09-19",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-09-23",
    "sections": {
     "identificacion": {
@@ -6907,7 +7286,25 @@
    "code": "NEO-2026-000027",
    "fullName": "Felipe Torres",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-09-03",
+     "level": "UTI1",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-09-10",
+     "level": "UTI2",
+     "reason": "Mejoría clínica"
+    },
+    {
+     "date": "2026-09-15",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-09-18",
    "sections": {
     "identificacion": {
@@ -7126,7 +7523,20 @@
    "code": "NEO-2026-000028",
    "fullName": "Delfina Gómez",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-09-20",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-09-25",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-09-29",
    "sections": {
     "identificacion": {
@@ -7308,7 +7718,20 @@
    "code": "NEO-2026-000029",
    "fullName": "Juan Cruz Medina",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-10-05",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-10-08",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-10-11",
    "sections": {
     "identificacion": {
@@ -7512,7 +7935,20 @@
    "code": "NEO-2026-000030",
    "fullName": "Renata Ramírez",
    "status": "egresado",
-   "sector": "Pre-alta",
+   "sector": "CE",
+   "levelHistory": [
+    {
+     "date": "2026-10-20",
+     "level": "UTI2",
+     "reason": "Ingreso"
+    },
+    {
+     "date": "2026-10-23",
+     "level": "CE",
+     "reason": "Mejoría clínica"
+    }
+   ],
+   "isolation": null,
    "dischargeDate": "2026-10-25",
    "sections": {
     "identificacion": {

@@ -1,4 +1,5 @@
 import { FIELD_BY_KEY, isEmpty, optionLabel, type FieldValue, type Values } from "@/clinical-schema";
+import type { Isolation, LevelStep } from "./care-levels";
 import { fmtDate, MISSING, num } from "./format";
 import type { NormalizedRecord } from "./timelines";
 
@@ -9,7 +10,14 @@ export type ClinicalRecord = {
   /** ID visible NEO-AAAA-NNNNNN. */
   code: string;
   fullName: string;
+  /** Nivel de cuidados actual (id: UCI, UTI1, UTI2, CE). */
   sector: string | null;
+  /** Nombre del nivel actual («UTI 1»), para los textos. */
+  sectorName?: string | null;
+  /** Recorrido por niveles, en orden. */
+  levelHistory?: readonly LevelStep[];
+  /** Aislamiento (transversal al nivel). */
+  isolation?: Isolation;
   status: "ingreso_incompleto" | "hospitalizado" | "egresado" | "fallecido" | string;
   /** Fecha de egreso efectiva (cierra la internación). */
   dischargeDate: string | null;

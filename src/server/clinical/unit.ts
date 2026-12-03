@@ -12,6 +12,8 @@ import { num } from "@/clinical-engine/format";
 import type { Snapshot } from "@/clinical-engine/drafts";
 import { TIMELINE_IDS } from "@/clinical-schema/timelines";
 import type { Db } from "@/server/db/client";
+import { NO_ISOLATION, type Isolation } from "@/clinical-engine/care-levels";
+import { careLevels } from "./levels";
 import { loadAdmissions, type LoadedAdmission } from "./record";
 
 // Resumen de la unidad para Inicio e Ingreso (maqueta viewInicio, viewIngresos).
@@ -30,6 +32,7 @@ export type UnitPatient = {
   motherDni: string | null;
   status: string;
   sectorId: string | null;
+  isolation: Isolation;
   gaWeeks: unknown;
   gaDays: unknown;
   birthWeight: unknown;
@@ -58,6 +61,7 @@ export function summarize(a: LoadedAdmission, asOf: string): UnitPatient {
     motherDni: (r.values.motherDni as string) ?? null,
     status: r.status,
     sectorId: r.sector,
+    isolation: r.isolation ?? NO_ISOLATION,
     gaWeeks: r.values.gaWeeks ?? null,
     gaDays: r.values.gaDays ?? null,
     birthWeight: r.values.birthWeight ?? null,
@@ -89,7 +93,7 @@ export async function unitOverview(db: Db, asOf: string) {
   const patients = all.map((a) => summarize(a, asOf));
   const byId = new Map(all.map((a) => [a.id, a]));
   const active = patients.filter((p) => p.active);
-  const sectors = await db.sector.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } });
+  const sectors = await careLevels(db);
 
   const unsignedAdm = patients.filter(
     (p) => p.status === "ingreso_incompleto" || (p.active && !p.admissionSigned),

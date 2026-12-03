@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { fmtGa, fmtWeight, num } from "@/clinical-engine/format";
 import type { PatientHeader } from "@/server/clinical/patient";
-import { SectorDialog } from "./sector-dialog";
+import { isolationText, type CareLevel } from "@/clinical-engine/care-levels";
+import { IsolationDialog } from "./isolation-dialog";
+import { CareLevelDialog } from "./sector-dialog";
 
 import { STATUS } from "./format";
 
@@ -10,19 +12,21 @@ export function PatientStrip({
   p,
   current,
   canEdit,
-  sectors,
+  levels,
+  today,
 }: {
   p: PatientHeader;
   current: string;
   canEdit: boolean;
-  sectors: { id: string; name: string }[];
+  levels: CareLevel[];
+  today: string;
 }) {
   const [label, cls] = STATUS[p.status] ?? [p.status, "status-na"];
   const facts = [
     num(p.gaWeeks) === null ? "EG sin responder" : `${fmtGa(p.gaWeeks, p.gaDays)} semanas`,
     fmtWeight(p.birthWeight, "peso sin responder"),
     p.dayOfLife === null ? null : `día ${p.dayOfLife} de vida`,
-    p.active ? (p.sectorName ?? "sin sector") : null,
+    p.active ? (p.sectorName ?? "sin nivel de cuidados") : null,
   ].filter(Boolean);
   return (
     <div className="patient-strip">
@@ -44,14 +48,29 @@ export function PatientStrip({
         <div className="history-id">
           <h1 className="history-name">{p.fullName}</h1>
           <span className={`status-pill ${cls}`}>{label}</span>
+          {p.isolation.active && (
+            <span className="iso-badge" title={p.isolation.reason ?? undefined}>
+              {isolationText(p.isolation)}
+            </span>
+          )}
           {canEdit && p.active && (
-            <SectorDialog
-              code={p.code}
-              fullName={p.fullName}
-              sectorId={p.sectorId}
-              sectors={sectors}
-              stays={p.stays}
-            />
+            <>
+              <CareLevelDialog
+                code={p.code}
+                fullName={p.fullName}
+                current={p.sectorId}
+                levels={levels}
+                history={p.levelHistory}
+                today={today}
+              />
+              <IsolationDialog
+                code={p.code}
+                fullName={p.fullName}
+                levelName={p.sectorName}
+                isolation={p.isolation}
+                today={today}
+              />
+            </>
           )}
         </div>
         <p className="history-facts">

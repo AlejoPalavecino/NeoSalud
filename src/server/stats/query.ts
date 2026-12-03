@@ -22,6 +22,7 @@ export type StatsQuery = {
   gaGroup: NonNullable<StatsFilters["gaGroup"]>;
   weightGroup: NonNullable<StatsFilters["weightGroup"]>;
   sector: string;
+  isolation: NonNullable<StatsFilters["isolation"]>;
   sex: "all" | "F" | "M";
   origin: string;
   tab: StatsTab;
@@ -49,6 +50,7 @@ export function parseStatsQuery(
     gaGroup: pick(one("ga"), ["all", "<28", "28-31", "32-36", ">=37"], "all"),
     weightGroup: pick(one("wt"), ["all", "<1000", "<1500", "1500-2499", ">=2500"], "all"),
     sector: pick(one("sector"), ["all", ...sectorIds], "all"),
+    isolation: pick(one("iso"), ["all", "si", "no"], "all"),
     sex: pick(one("sex"), ["all", "F", "M"], "all"),
     origin: pick(one("origin"), ["all", "Intramuros", "Derivado de otra institución"], "all"),
     tab: pick(
@@ -78,6 +80,7 @@ export function statsFilters(q: StatsQuery, today: string): StatsFilters {
     gaGroup: q.gaGroup,
     weightGroup: q.weightGroup,
     sector: q.sector,
+    isolation: q.isolation,
     sex: q.sex,
     origin: q.origin,
   };
@@ -94,6 +97,7 @@ export function statsSearch(q: StatsQuery, patch: Partial<StatsQuery> = {}): str
   if (n.gaGroup !== "all") p.set("ga", n.gaGroup);
   if (n.weightGroup !== "all") p.set("wt", n.weightGroup);
   if (n.sector !== "all") p.set("sector", n.sector);
+  if (n.isolation !== "all") p.set("iso", n.isolation);
   if (n.sex !== "all") p.set("sex", n.sex);
   if (n.origin !== "all") p.set("origin", n.origin);
   if (n.tab !== "resumen") p.set("tab", n.tab);

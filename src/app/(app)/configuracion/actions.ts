@@ -46,7 +46,7 @@ export async function saveSectorsAction(_p: ConfigState, form: FormData): Promis
           Number(v),
           client,
         );
-    return done("Capacidad de los sectores guardada.");
+    return done("Cunas de los niveles de cuidado guardadas.");
   } catch (e) {
     return { error: userMessage(e) };
   }

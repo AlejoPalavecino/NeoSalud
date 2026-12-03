@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { loadMaqueta } from "../contrast/maqueta";
 import { login } from "./helpers";
 
-// Recorridos de la etapa 2 (docs/02 recorrido 1, ingreso rápido, pase de sector, administración).
+// Recorridos de la etapa 2 (docs/02 recorrido 1, ingreso rápido, cambio de nivel de cuidados y
+// aislamiento, administración).
 // Requiere la cohorte ficticia cargada (pnpm db:seed).
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -34,9 +35,9 @@ test("Inicio: los indicadores coinciden con la maqueta para la cohorte ficticia"
   expect(await kpi(page, "Altas pendientes")).toBe(
     patients.filter((p: any) => !isActive(p) && !p.epicrisisDraft.validated).length,
   );
-  // Cada sector muestra «N de capacidad» según los sectores sembrados en la base
+  // Cada nivel de cuidados muestra «N de cunas» según los niveles sembrados en la base
   // (prisma/demo-cohort.json, exportado de la maqueta): la maqueta puede ir adelante del producto.
-  const seeded = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")).sectors as {
+  const seeded = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")).levels as {
     name: string;
     capacity: number;
   }[];
@@ -71,29 +72,54 @@ test("ingreso rápido con solo el nombre, aparece en las fichas y abre el pacien
   await expect(page.locator(".history-facts")).toContainText("EG sin responder");
 });
 
-test("pase de sector con historial", async ({ page }) => {
+test("cambio de nivel de cuidados con motivo obligatorio, recorrido y aislamiento", async ({ page }) => {
   await login(page, "planta");
-  await page.goto("/ingresos?sector=UCIN");
-  const name = `RN Pase E2E ${Date.now()}`;
+  await page.goto("/ingresos?sector=UCI");
+  const name = `RN Nivel E2E ${Date.now()}`;
   await page.getByLabel(/Nombre o «RN de …»/).fill(name);
   await page.getByRole("button", { name: "Crear y completar la ficha" }).click();
-  await expect(page.locator(".history-facts")).toContainText("UCIN");
-  await page.getByRole("button", { name: "Cambiar de sector" }).click();
-  await page.getByLabel("Nuevo sector").selectOption("Intermedios");
-  await page.getByLabel("Motivo (opcional)").fill("Mejoría");
-  await page.getByRole("button", { name: "Confirmar pase" }).click();
-  await expect(page.locator(".history-facts")).toContainText("Cuidados Intermedios");
-  await page.getByRole("button", { name: "Cambiar de sector" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Mejoría");
+  await expect(page.locator(".history-facts")).toContainText("UCI");
+
+  await page.getByRole("button", { name: "Cambiar nivel de cuidados" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Nuevo nivel de cuidados").selectOption("UTI2");
+  // Sin motivo el navegador no deja enviar: el cambio no se registra.
+  await dialog.getByRole("button", { name: "Registrar cambio" }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel(/Motivo/).fill("Sin soporte respiratorio hace 48 h");
+  await dialog.getByRole("button", { name: "Registrar cambio" }).click();
+  await expect(page.locator(".history-facts")).toContainText("UTI 2");
+  await page.getByRole("button", { name: "Cambiar nivel de cuidados" }).click();
+  await expect(page.getByRole("dialog").locator(".level-descenso")).toContainText("Sin soporte respiratorio");
+  await page.getByRole("button", { name: "Cancelar" }).click();
+
+  await page.getByRole("button", { name: "Indicar aislamiento" }).click();
+  await page.getByRole("dialog").getByLabel("Tipo").selectOption("Contacto");
+  await page.getByRole("dialog").getByLabel("Motivo o germen").fill("Hisopado positivo para KPC");
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.locator(".history-id .iso-badge")).toHaveText("Aislamiento: contacto");
+  await expect(page.locator(".history-facts")).toContainText("UTI 2");
+
+  await page.goto("/inicio");
+  await expect(page.locator(".cuna", { hasText: name }).locator(".cuna-iso")).toHaveText(
+    "Aislamiento: contacto",
+  );
+  await expect(
+    page
+      .locator("section.sector", { has: page.locator(".cuna", { hasText: name }) })
+      .locator(".sector-title"),
+  ).toContainText("UTI 2");
 });
 
-test("Dirección consulta sin ingreso rápido ni pase de sector", async ({ page }) => {
+test("Dirección consulta sin ingreso rápido, cambio de nivel ni aislamiento", async ({ page }) => {
   await login(page, "direccion");
   await page.goto("/inicio");
   await expect(page.getByRole("link", { name: "Ingreso rápido" })).toHaveCount(0);
   await expect(page.locator("a.cuna-free")).toHaveCount(0);
   await page.locator(".cuna:not(.cuna-free)").first().click();
-  await expect(page.getByRole("button", { name: "Cambiar de sector" })).toHaveCount(0);
+  await expect(page.locator(".history-name")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cambiar nivel de cuidados" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /aislamiento/ })).toHaveCount(0);
 });
 
 test("Administración: alta de usuario con contraseña temporal y bitácora", async ({ page }) => {

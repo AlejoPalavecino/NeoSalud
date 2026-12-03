@@ -10,14 +10,19 @@ export const metadata = { title: "Configuración · NeoSalud" };
 export default async function ConfigPage() {
   const session = await requirePagePermission("viewConfig");
   const canEdit = await hasPermission(session, "manageConfig");
-  const [settings, sectors, financiers, templates, occupancy] = await Promise.all([
+  const [settings, sectors, financiers, templates, occupancy, isolated] = await Promise.all([
     getSettings(prisma),
-    prisma.sector.findMany({ orderBy: { sortOrder: "asc" } }),
+    prisma.sector.findMany({ orderBy: [{ rank: "asc" }, { sortOrder: "asc" }] }),
     financiersByKind(prisma),
     listTemplates(prisma),
     prisma.admission.groupBy({
       by: ["sectorId"],
       where: { status: { in: ["hospitalizado", "ingreso_incompleto"] } },
+      _count: true,
+    }),
+    prisma.admission.groupBy({
+      by: ["sectorId"],
+      where: { status: { in: ["hospitalizado", "ingreso_incompleto"] }, isolationActive: true },
       _count: true,
     }),
   ]);
@@ -31,8 +36,8 @@ export default async function ConfigPage() {
         <div>
           <h1 className="page-title">Configuración</h1>
           <p className="page-desc">
-            Datos de la institución, calculadoras, sectores y camas, catálogos y plantillas. Los usuarios y
-            permisos están en Administración.
+            Datos de la institución, calculadoras, niveles de cuidado y cunas, catálogos y plantillas. Los
+            usuarios y permisos están en Administración.
           </p>
         </div>
       </div>
@@ -107,8 +112,11 @@ export default async function ConfigPage() {
         <section className="panel">
           <div className="panel-head">
             <div>
-              <h2 className="panel-title">Sectores y camas</h2>
-              <p className="panel-sub">Capacidad y ocupación actual de la unidad</p>
+              <h2 className="panel-title">Niveles de cuidado y cunas</h2>
+              <p className="panel-sub">
+                Se clasifica por nivel de cuidados, no por sector físico. El aislamiento es aparte y puede
+                indicarse en cualquier nivel <span className="badge-confirm">Cunas a confirmar</span>
+              </p>
             </div>
           </div>
           <div className="panel-body">
@@ -116,7 +124,7 @@ export default async function ConfigPage() {
               <div className="form-grid">
                 {sectors.map((s) => (
                   <div className="field" key={s.id}>
-                    <label htmlFor={`cap-${s.id}`}>{s.name}</label>
+                    <label htmlFor={`cap-${s.id}`}>Cunas de {s.name}</label>
                     <input
                       className="input num"
                       id={`cap-${s.id}`}
@@ -127,7 +135,9 @@ export default async function ConfigPage() {
                       defaultValue={s.capacity}
                     />
                     <span className="field-hint">
-                      {occupancy.find((o) => o.sectorId === s.id)?._count ?? 0} internados ahora
+                      {s.description && s.description !== s.name ? `${s.description} · ` : ""}
+                      {occupancy.find((o) => o.sectorId === s.id)?._count ?? 0} internados ahora,{" "}
+                      {isolated.find((o) => o.sectorId === s.id)?._count ?? 0} en aislamiento
                     </span>
                   </div>
                 ))}

@@ -1,3 +1,4 @@
+import { NO_ISOLATION } from "@/clinical-engine/care-levels";
 import { admissionSnapshot, computeDraftDiff, type Snapshot } from "@/clinical-engine/drafts";
 import { stayDays } from "@/clinical-engine/hospitalization";
 import { stayInput } from "@/clinical-engine/drafts";
@@ -29,11 +30,6 @@ export async function patientHeader(db: Db, code: string, asOf: string) {
       : active
         ? ["Al dar el alta", "neutral"]
         : ["Epicrisis sin firmar", "action"];
-  const stays = await db.sectorStay.findMany({
-    where: { admissionId: a.id },
-    orderBy: { startAt: "asc" },
-    include: { sector: true },
-  });
   return {
     id: a.id,
     code: r.code,
@@ -57,12 +53,8 @@ export async function patientHeader(db: Db, code: string, asOf: string) {
       },
       { route: "egreso", title: "Egreso", state: epiState[0], tone: epiState[1] },
     ],
-    stays: stays.map((s) => ({
-      sector: s.sector.name,
-      startAt: s.startAt,
-      endAt: s.endAt,
-      reason: s.reason,
-    })),
+    levelHistory: r.levelHistory ?? [],
+    isolation: r.isolation ?? NO_ISOLATION,
   };
 }
 

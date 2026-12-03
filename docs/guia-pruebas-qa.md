@@ -88,7 +88,8 @@ Marcar cada punto como ✅ (anda como se espera), ❌ (anotar hallazgo) o ➖ (n
 | :--- | :--- | :--- |
 | C1 | Indicadores de Inicio contra el mapa de cunas | Los números coinciden con lo que se ve en el mapa |
 | C2 | Tocar una cuna libre y hacer un ingreso rápido solo con el nombre | Se crea con ID `NEO-2026-NNNNNN`; todo lo demás queda «Sin responder» (no «normal» ni 0) |
-| C3 | Pase de sector de un paciente | Cambia de cuna; el historial muestra el pase con fecha y motivo |
+| C3 | Cambio de nivel de cuidados de un paciente (probar sin motivo) | Sin motivo no se registra; con motivo cambia de nivel y el recorrido muestra fecha, motivo y si fue escalada o descenso |
+| C3b | Indicar y suspender aislamiento | La cuna y el encabezado muestran «Aislamiento: tipo»; el nivel no cambia; queda en auditoría |
 | C4 | Buscador de pacientes con y sin tildes | Encuentra igual |
 | C5 | Inicio en el teléfono (o achicando la ventana) | Se puede usar sin desarmarse |
 
@@ -167,7 +168,7 @@ Bajar la plantilla desde **Importar datos** y completarla con datos ficticios.
 
 | # | Prueba | Resultado esperado |
 | :--- | :--- | :--- |
-| G1 | Cambiar la capacidad de un sector | El mapa de cunas lo refleja |
+| G1 | Cambiar las cunas de un nivel de cuidados | El mapa de cunas lo refleja |
 | G2 | Financiadores y plantillas de indicaciones | Aparecen al completar la ficha |
 | G3 | Alta de un usuario nuevo con `jefatura` y primer ingreso | Contraseña temporal, 2FA propio y cambio de contraseña |
 | G4 | Cambiar permisos de un rol | El menú de ese rol cambia |

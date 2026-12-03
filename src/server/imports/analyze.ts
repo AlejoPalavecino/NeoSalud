@@ -2,6 +2,7 @@ import { FIELD_BY_KEY, SECTION_BY_ID, sectionSchema, type FieldValue } from "@/c
 import { fmtDate } from "@/clinical-engine/format";
 import { IMPORT_COLUMNS } from "./columns";
 import type { Cell, SheetRow } from "./workbook";
+import { normalizeLevel } from "@/clinical-engine/care-levels";
 
 // Análisis de cada fila de la planilla (maqueta viewImportar): normaliza las celdas, valida con el
 // esquema clínico y aplica la barrera de 3 identificadores (HC + sexo + fecha de nacimiento).
@@ -148,17 +149,15 @@ export function normalizeRow(
     errors.push("La fecha de ingreso es anterior a la de nacimiento");
   return {
     fullName: text(cells.nombre ?? null),
-    sectorName: text(cells.sector ?? null),
+    sectorName: text(cells.nivel_cuidados ?? null),
     values,
     errors,
   };
 }
 
-/** Sector por nombre o por código, sin importar mayúsculas ni tildes. */
-function findSector(sectors: readonly { id: string; name: string }[], text: string) {
-  const p = plain(text);
-  return sectors.find((x) => plain(x.name) === p || plain(x.id) === p);
-}
+/** Nivel por código, nombre o sector de la versión anterior, sin importar mayúsculas ni tildes. */
+const findSector = (sectors: readonly { id: string; name: string }[], text: string) =>
+  normalizeLevel(text, sectors);
 
 const same = (a: FieldValue | undefined, b: FieldValue | undefined) =>
   JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -224,7 +223,8 @@ export function analyzeRows(
       if (n.sectorName) {
         const s = findSector(sectors, n.sectorName);
         if (s) data.sectorId = s.id;
-        else issues.push({ level: "error", text: `Sector «${n.sectorName}» inexistente o inactivo` });
+        else
+          issues.push({ level: "error", text: `Nivel de cuidados «${n.sectorName}» inexistente o inactivo` });
       }
       if (issues.length) return out("error");
       const empty = IMPORT_COLUMNS.filter((c) => c.key && !(c.key in n.values) && !c.required);
@@ -288,7 +288,7 @@ export function analyzeRows(
     if (n.sectorName && t.sectorId && findSector(sectors, n.sectorName)?.id !== t.sectorId)
       issues.push({
         level: "warning",
-        text: `El sector no se cambia por importación (ficha: ${t.sectorName}); usá «Cambiar de sector»`,
+        text: `El nivel de cuidados no se cambia por importación (ficha: ${t.sectorName}); usá «Cambiar nivel de cuidados»`,
       });
     if (!t.active)
       issues.push({ level: "warning", text: `${t.code} ya tiene desenlace: se completa la ficha cerrada` });

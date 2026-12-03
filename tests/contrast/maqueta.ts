@@ -68,6 +68,7 @@ export function prepareLikeApp(m: ReturnType<typeof loadMaqueta>, p: MaquetaPati
   p.hosp ??= {};
   m.timelines.upgradeRecords(p);
   m.timelines.seedSeries(p);
+  m.data.ensureCareFields(p, m.engine.REF_DATE);
   const h = p.hosp;
   const d = (p.discharge ??= {});
   const set = (obj: any, key: string, val: any) => {

@@ -7,7 +7,7 @@ import { statsRange, statsSearch, type StatsQuery } from "@/server/stats/query";
 // Barra de filtros de Estadísticas (maqueta viewEstadisticas): cada cambio actualiza la URL y la
 // página se vuelve a calcular en el servidor. Los filtros activos se muestran como chips para quitarlos.
 
-type Key = "period" | "outcome" | "gaGroup" | "weightGroup" | "sector" | "sex" | "origin";
+type Key = "period" | "outcome" | "gaGroup" | "weightGroup" | "sector" | "isolation" | "sex" | "origin";
 
 export function StatsFiltersBar({
   q,
@@ -49,6 +49,7 @@ export function StatsFiltersBar({
       ">=2500": "≥ 2.500 g",
     },
     sector: Object.fromEntries(sectors.map((s) => [s.id, s.name])),
+    isolation: { si: "En aislamiento", no: "Sin aislamiento" },
   };
   const active = (Object.keys(labels) as Key[]).filter((k) => q[k] !== "all");
 
@@ -124,9 +125,14 @@ export function StatsFiltersBar({
           ["1500-2499", "1.500–2.499 g"],
           [">=2500", "≥ 2.500 g"],
         ])}
-        {sel("sf-sector", "sector", "Sector", [
+        {sel("sf-sector", "sector", "Nivel de cuidados actual", [
           ["all", "Todos"],
           ...sectors.map((s): [string, string] => [s.id, s.name]),
+        ])}
+        {sel("sf-iso", "isolation", "Aislamiento actual", [
+          ["all", "Todos"],
+          ["si", "En aislamiento"],
+          ["no", "Sin aislamiento"],
         ])}
         {sel("sf-sex", "sex", "Sexo", [
           ["all", "Todos"],
@@ -168,6 +174,7 @@ export function StatsFiltersBar({
                 gaGroup: "all",
                 weightGroup: "all",
                 sector: "all",
+                isolation: "all",
                 sex: "all",
                 origin: "all",
               })

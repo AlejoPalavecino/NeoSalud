@@ -18,6 +18,7 @@ import type { MetaData } from "@/server/clinical/record";
 import type { SeriesData } from "@/clinical-engine/series";
 import { HospitalizationPanel, type PanelContext } from "./panels";
 import { useSeries } from "./series-panel";
+import type { CareLevel } from "@/clinical-engine/care-levels";
 import { HospitalizationSummary } from "./summary";
 
 // Internación por sistema (maqueta viewHE / heTabHtml): pestañas con su avance, las preguntas de
@@ -34,7 +35,10 @@ export function HospitalizationView({
   eventVersions,
   series: initialSeries,
   epicrisisSigned,
+  levels,
 }: {
+  /** Niveles de cuidado (nombres y rank para el recorrido del resumen). */
+  levels: CareLevel[];
   code: string;
   base: ClinicalRecord;
   versions: Record<string, number>;
@@ -123,6 +127,7 @@ export function HospitalizationView({
             onTab={choose}
             code={code}
             epicrisisSigned={epicrisisSigned}
+            levels={levels}
           />
         ) : !appliesTo(rec, tab.applies, asOf) ? (
           <div className="empty-state">

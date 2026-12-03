@@ -1,39 +1,29 @@
 "use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
-import { changeSectorAction } from "@/app/(app)/pacientes/[code]/actions";
+import { changeCareLevelAction } from "@/app/(app)/pacientes/[code]/actions";
+import { levelLabel, type CareLevel, type LevelStep } from "@/clinical-engine/care-levels";
+import { LevelTrail } from "./level-trail";
 
-type Stay = { sector: string; startAt: Date; endAt: Date | null; reason: string | null };
-
-const fmt = (d: Date) =>
-  new Intl.DateTimeFormat("es-AR", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-    timeZone: "America/Argentina/Buenos_Aires",
-  })
-    .format(new Date(d))
-    .replace(",", "");
-
-// Pase de sector con historial (maqueta: modal «Pase de sector · …»).
-export function SectorDialog({
+// Cambio de nivel de cuidados con fecha y motivo obligatorio (maqueta: modal «Cambio de nivel de
+// cuidados · …»). El recorrido muestra cada pase como escalada o descenso.
+export function CareLevelDialog({
   code,
   fullName,
-  sectorId,
-  sectors,
-  stays,
+  current,
+  levels,
+  history,
+  today,
 }: {
   code: string;
   fullName: string;
-  sectorId: string | null;
-  sectors: { id: string; name: string }[];
-  stays: Stay[];
+  current: string | null;
+  levels: CareLevel[];
+  history: readonly LevelStep[];
+  today: string;
 }) {
   const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(changeSectorAction, undefined);
+  const [state, action, pending] = useActionState(changeCareLevelAction, undefined);
   const first = useRef<HTMLSelectElement>(null);
   useEffect(() => {
     if (open) first.current?.focus();
@@ -43,17 +33,20 @@ export function SectorDialog({
     setHandled(state);
     setOpen(false);
   }
+  const currentName = levels.find((l) => l.id === current)?.name ?? "sin nivel asignado";
+  const minDate = history.at(-1)?.date ?? undefined;
+  const invalidReason = Boolean(state?.error && /motivo/.test(state.error));
   return (
     <>
       <button className="btn btn-ghost btn-sm" type="button" onClick={() => setOpen(true)}>
-        Cambiar de sector
+        Cambiar nivel de cuidados
       </button>
       {open && (
         <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sector-title">
+          <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="level-title">
             <form action={action}>
               <div className="modal-head">
-                <h2 id="sector-title">Pase de sector · {fullName}</h2>
+                <h2 id="level-title">Cambio de nivel de cuidados · {fullName}</h2>
                 <button
                   className="icon-btn"
                   type="button"
@@ -65,29 +58,55 @@ export function SectorDialog({
               </div>
               <div className="modal-body">
                 <input type="hidden" name="code" value={code} />
-                <div className="field">
-                  <label htmlFor="tr-sec">Nuevo sector</label>
-                  <select
-                    className="select"
-                    id="tr-sec"
-                    name="sectorId"
-                    defaultValue={sectorId ?? ""}
-                    ref={first}
-                  >
-                    {sectors.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                <p className="field-hint" style={{ margin: "0 0 12px" }}>
+                  Hoy está en <strong>{currentName}</strong>. El cambio queda en el recorrido del paciente con
+                  fecha y motivo.{" "}
+                  <span className="badge-confirm">Criterios de traslado a definir con el servicio</span>
+                </p>
+                <div className="form-grid">
+                  <div className="field">
+                    <label htmlFor="tr-sec">Nuevo nivel de cuidados</label>
+                    <select
+                      className="select"
+                      id="tr-sec"
+                      name="level"
+                      defaultValue={current ?? ""}
+                      ref={first}
+                    >
+                      {levels.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {levelLabel(l)}
+                          {l.id === current ? " (actual)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="tr-date">Fecha del cambio</label>
+                    <input
+                      className="input"
+                      id="tr-date"
+                      name="date"
+                      type="date"
+                      defaultValue={today}
+                      min={minDate}
+                      max={today}
+                      required
+                    />
+                  </div>
                 </div>
                 <div className="field mt-3">
-                  <label htmlFor="tr-reason">Motivo (opcional)</label>
-                  <input
+                  <label htmlFor="tr-reason">
+                    Motivo <span className="req">*</span>
+                  </label>
+                  <textarea
                     className="input"
                     id="tr-reason"
                     name="reason"
-                    placeholder="Ej. Mejoría, pasa a intermedios"
+                    rows={2}
+                    required
+                    aria-invalid={invalidReason || undefined}
+                    placeholder="Ej. Sin soporte respiratorio hace 48 h, alimentación enteral completa"
                   />
                 </div>
                 {state?.error && (
@@ -95,27 +114,15 @@ export function SectorDialog({
                     {state.error}
                   </p>
                 )}
-                {stays.length > 0 && (
-                  <>
-                    <h3 className="list-group mt-4">Historial de sectores</h3>
-                    <ul className="text-sm">
-                      {stays.map((s, i) => (
-                        <li key={i} className="py-1">
-                          <strong>{s.sector}</strong> · desde {fmt(s.startAt)}
-                          {s.endAt ? ` hasta ${fmt(s.endAt)}` : " (actual)"}
-                          {s.reason ? ` · ${s.reason}` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+                <h3 className="modal-subtitle">Recorrido hasta ahora</h3>
+                <LevelTrail history={history} levels={levels} />
               </div>
               <div className="modal-foot">
                 <button className="btn btn-secondary" type="button" onClick={() => setOpen(false)}>
                   Cancelar
                 </button>
                 <button className="btn btn-primary" type="submit" disabled={pending}>
-                  Confirmar pase
+                  Registrar cambio
                 </button>
               </div>
             </form>

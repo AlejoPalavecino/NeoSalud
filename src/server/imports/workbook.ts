@@ -61,7 +61,8 @@ export async function readImportFile(file: Buffer | Uint8Array, fileName: string
   ws.getRow(1).eachCell((cell, col) => {
     const raw = String(cellValue(cell.value) ?? "");
     if (!raw) return;
-    const h = normHeader(raw);
+    // «sector» es el encabezado de las planillas anteriores a los niveles de cuidado.
+    const h = normHeader(raw) === "sector" ? "nivel_cuidados" : normHeader(raw);
     if (COLUMN_BY_HEADER.has(h)) byCol.set(col, h);
     else ignoredColumns.push(raw);
   });
