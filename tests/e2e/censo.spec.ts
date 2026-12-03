@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { loadMaqueta } from "../contrast/maqueta";
 import { login } from "./helpers";
@@ -33,8 +34,13 @@ test("Inicio: los indicadores coinciden con la maqueta para la cohorte ficticia"
   expect(await kpi(page, "Altas pendientes")).toBe(
     patients.filter((p: any) => !isActive(p) && !p.epicrisisDraft.validated).length,
   );
-  // Cada sector muestra «N de capacidad» como la maqueta.
-  for (const s of maqueta.data.SECTORS)
+  // Cada sector muestra «N de capacidad» según los sectores sembrados en la base
+  // (prisma/demo-cohort.json, exportado de la maqueta): la maqueta puede ir adelante del producto.
+  const seeded = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")).sectors as {
+    name: string;
+    capacity: number;
+  }[];
+  for (const s of seeded)
     await expect(page.locator(".sector-title", { hasText: s.name })).toContainText(`de ${s.capacity}`);
 });
 

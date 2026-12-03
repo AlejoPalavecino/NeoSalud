@@ -126,38 +126,40 @@
 
   // ---------------------------------------------------------------------------
   // Perfiles de los 22 pacientes nuevos
-  //   st: estado · sec: sector · ago: días desde el ingreso (internados)
+  //   st: estado · sec: nivel de cuidados actual · lv: recorrido por niveles [día, nivel, motivo]
+  //   iso: aislamiento [tipo, motivo, día de inicio] · ago: días desde el ingreso (internados)
   //   adm/los: fecha de ingreso y días de estadía (egresados)
   // ---------------------------------------------------------------------------
   const PROFILES = [
     // ----- Internados (15) -----
-    { ga: [25, 3], sex: "M", st: "hospitalizado", sec: "UCIN", ago: 18, resp: [[0, "VMC", 55], [9, "NIPPV", 35], [14, "CPAP", 30]], respCov: "incompleta",
+    { ga: [25, 3], sex: "M", st: "hospitalizado", sec: "UCI", ago: 18, resp: [[0, "VMC", 55], [9, "NIPPV", 35], [14, "CPAP", 30]], respCov: "incompleta",
       dx: ["P07.0", "P07.2", "P22.0", "Q25.0"], us: "HIV grado II", echo: { dap: "Sí", dapMed: "Ibuprofeno" }, cath: [["CVU", 0, 7], ["PICC", 7, ""]], resus: "full" },
-    { ga: [26, 5], sex: "F", st: "hospitalizado", sec: "UCIN", ago: 32, resp: [[0, "VMC", 50], [6, "CPAP", 30], [22, "CNAF", 28]], respCov: "completa",
+    { ga: [26, 5], sex: "F", st: "hospitalizado", sec: "UTI1", ago: 32,
+      lv: [[0, "UCI", "Ingreso"], [10, "UTI1", "Extubada, en CPAP estable"], [15, "UCI", "Sepsis tardía con inestabilidad hemodinámica"], [24, "UTI1", "Sepsis resuelta, sin inotrópicos"]], resp: [[0, "VMC", 50], [6, "CPAP", 30], [22, "CNAF", 28]], respCov: "completa",
       dx: ["P07.0", "P07.2", "P22.0", "P36.8"], us: "HIV grado III", echo: { dap: "Sí", dapMed: "Paracetamol" }, cath: [["CVU", 0, 6], ["PICC", 6, 24]],
       iaas: { day: 15, syndrome: "Sepsis tardía asociada a catéter", germ: "Staphylococcus epidermidis (SCN)", abx1: "Vancomicina", abx2: "Amikacina", days: 10, catheterRelated: "Sí" },
       rop: [[30, 1, "II", "No", "Control"]], transf: 2, resus: "full" },
-    { ga: [28, 2], sex: "M", st: "hospitalizado", sec: "UCIN", ago: 21, resp: [[0, "CPAP", 40], [8, "CNAF", 30], [17, "AA", 21]], respCov: "completa",
+    { ga: [28, 2], sex: "M", st: "hospitalizado", sec: "UTI2", ago: 21, resp: [[0, "CPAP", 40], [8, "CNAF", 30], [17, "AA", 21]], respCov: "completa",
       dx: ["P07.1", "P07.3", "P22.0", "P77"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 8]], nec: "II (confirmada)", rop: [[20, 0, "II", "No", "Control"]], resus: "vppi" },
-    { ga: [29, 4], sex: "F", st: "hospitalizado", sec: "Intermedios", ago: 26, resp: [[0, "CPAP", 35], [4, "CNAF", 28], [10, "AA", 21]], respCov: "completa",
+    { ga: [29, 4], sex: "F", st: "hospitalizado", sec: "UTI1", ago: 26, resp: [[0, "CPAP", 35], [4, "CNAF", 28], [10, "AA", 21]], respCov: "completa",
       dx: ["P07.1", "P07.3", "P22.0"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 5]], rop: [[24, 0, "II", "No", "Control"]], twin: true },
-    { ga: [30, 6], sex: "M", st: "hospitalizado", sec: "Intermedios", ago: 6, resp: [[0, "CPAP", 30], [3, "AA", 21]], respCov: "incompleta",
+    { ga: [30, 6], sex: "M", st: "hospitalizado", sec: "UTI1", ago: 6, resp: [[0, "CPAP", 30], [3, "AA", 21]], respCov: "incompleta",
       dx: ["P07.1", "P07.3", "P22.0"], us: "", echo: { dap: "No" }, missingToxo: true },
-    { ga: [31, 3], sex: "F", st: "hospitalizado", sec: "Intermedios", ago: 12, resp: [], respCov: "completa",
+    { ga: [31, 3], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Hisopado de vigilancia positivo para KPC", 8], ago: 12, resp: [], respCov: "completa",
       dx: ["P07.1", "P07.3", "P59.9"], us: "Normal", echo: { dap: "No" } },
-    { ga: [33, 1], sex: "M", st: "hospitalizado", sec: "Intermedios", ago: 9, resp: [[0, "CPAP", 30], [2, "AA", 21]], respCov: "completa",
+    { ga: [33, 1], sex: "M", st: "hospitalizado", sec: "UTI2", ago: 9, resp: [[0, "CPAP", 30], [2, "AA", 21]], respCov: "completa",
       dx: ["P07.3", "P22.1"], us: "Normal", echo: { dap: "No" } },
-    { ga: [34, 0], sex: "F", st: "hospitalizado", sec: "Intermedios", ago: 5, resp: [], respCov: "completa",
+    { ga: [34, 0], sex: "F", st: "hospitalizado", sec: "UTI2", ago: 5, resp: [], respCov: "completa",
       dx: ["P07.3", "P59.9"], us: "Normal", chagas: true },
-    { ga: [35, 2], sex: "M", st: "hospitalizado", sec: "Pre-alta", ago: 14, resp: [], respCov: "completa", dx: ["P07.3", "P59.9"] },
-    { ga: [35, 6], sex: "F", st: "hospitalizado", sec: "Pre-alta", ago: 11, resp: [], respCov: "completa", dx: ["P07.3", "P70.4", "P08.1"], diabetes: true, lga: true },
-    { ga: [36, 5], sex: "M", st: "hospitalizado", sec: "Pre-alta", ago: 7, resp: [], respCov: "completa", dx: ["P05.1", "P07.3"], peg: true, missingToxo: true },
-    { ga: [37, 2], sex: "F", st: "hospitalizado", sec: "Aislamiento", ago: 4, resp: [], respCov: "completa", dx: ["P59.9"], syphilis: true },
-    { ga: [38, 6], sex: "M", st: "hospitalizado", sec: "UCIN", ago: 2, resp: [[0, "CPAP", 30], [1, "AA", 21]], respCov: "incompleta",
+    { ga: [35, 2], sex: "M", st: "hospitalizado", sec: "CE", ago: 14, resp: [], respCov: "completa", dx: ["P07.3", "P59.9"] },
+    { ga: [35, 6], sex: "F", st: "hospitalizado", sec: "CE", ago: 11, resp: [], respCov: "completa", dx: ["P07.3", "P70.4", "P08.1"], diabetes: true, lga: true },
+    { ga: [36, 5], sex: "M", st: "hospitalizado", sec: "CE", ago: 7, resp: [], respCov: "completa", dx: ["P05.1", "P07.3"], peg: true, missingToxo: true },
+    { ga: [37, 2], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Sífilis congénita con lesiones cutáneas, en tratamiento", 0], ago: 4, resp: [], respCov: "completa", dx: ["P59.9"], syphilis: true },
+    { ga: [38, 6], sex: "M", st: "hospitalizado", sec: "UCI", ago: 2, resp: [[0, "CPAP", 30], [1, "AA", 21]], respCov: "incompleta",
       dx: ["P39.9", "P36.9"], earlySepsis: true },
-    { ga: [40, 1], sex: "F", st: "ingreso_incompleto", sec: "UCIN", ago: 1, resp: [[0, "VMC", 40]], respCov: "incompleta",
+    { ga: [40, 1], sex: "F", st: "ingreso_incompleto", sec: "UCI", ago: 1, resp: [[0, "VMC", 40]], respCov: "incompleta",
       dx: ["P21.0", "P91.6"], asphyxia: true, resus: "advanced" },
-    { ga: [41, 0], sex: "M", st: "hospitalizado", sec: "Intermedios", ago: 3, resp: [[0, "CPAP", 40], [3, "AA", 21]], respCov: "completa",
+    { ga: [41, 0], sex: "M", st: "hospitalizado", sec: "UTI1", ago: 3, resp: [[0, "CPAP", 40], [3, "AA", 21]], respCov: "completa",
       dx: ["P24.0"], meconium: true, missingToxo: true },
     // ----- Egresados (7) -----
     { ga: [27, 1], sex: "F", st: "egresado", adm: "2026-06-02", los: 78, resp: [[0, "VMC", 50], [3, "CPAP", 30], [12, "CNAF", 28], [24, "AA", 21]],
@@ -204,7 +206,7 @@
         sex: pr.sex,
         birthDate: admitDate,
         admitDate,
-        sector: pr.sec || "Pre-alta",
+        sector: pr.sec || "CE",
         gaWeeks: gw,
         gaDays: gd,
         birthWeight
@@ -345,6 +347,18 @@
       }
       if (discharged) {
         Object.assign(p.epicrisisDraft, { validated: true, validatedBy: doctor, validatedAt: `${dischargeDate} 12:30` });
+      }
+      // ----- Nivel de cuidados y aislamiento -----
+      if (pr.lv) {
+        p.levelHistory = pr.lv.map(([day, level, reason], k) => Object.assign(
+          { date: addDays(admitDate, day), level, reason },
+          k ? { from: pr.lv[k - 1][1] } : {}
+        ));
+      } else {
+        p.levelHistory = []; // se deriva de la EG y el nivel actual al preparar el estado
+      }
+      if (pr.iso) {
+        p.isolation = { active: true, type: pr.iso[0], reason: pr.iso[1], since: addDays(admitDate, pr.iso[2]) };
       }
       out.push(p);
     });
