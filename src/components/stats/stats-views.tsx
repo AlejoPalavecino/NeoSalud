@@ -220,8 +220,27 @@ export function PopulationTab({ data }: { data: ReturnType<typeof populationTab>
           <Hint>Sin egresos en la cohorte.</Hint>
         )}
       </Panel>
-      <Panel title="Internados por sector" sub="Ocupación de los internados de la cohorte">
+      <Panel title="Internados por nivel de cuidados" sub="Ocupación actual de los internados de la cohorte">
         <Bars items={data.sectors} total={0} />
+      </Panel>
+      <Panel
+        title="Días de internación por nivel de cuidados"
+        sub={`${data.levels.totalDays} días-paciente en la cohorte (cantidad de días y porcentaje) · ${data.levels.moves} cambio(s) de nivel, ${data.levels.escalations} escalada(s)`}
+      >
+        <Bars items={data.levels.days} total={data.levels.totalDays} />
+      </Panel>
+      <Panel title="Aislamiento en internados" sub="Transversal: se indica en cualquier nivel de cuidados">
+        {data.levels.isolated ? (
+          <>
+            <Bars items={data.levels.isolationByType} total={0} />
+            <Hint>
+              {data.levels.isolated} de {data.levels.activeCount} internados ·{" "}
+              {data.levels.isolationByLevel.map((b) => `${b.n} en ${b.label}`).join(", ")}
+            </Hint>
+          </>
+        ) : (
+          <Hint>Ningún internado de la cohorte está en aislamiento.</Hint>
+        )}
       </Panel>
     </div>
   );

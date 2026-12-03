@@ -27,12 +27,21 @@ const FILTERS: StatsFilters[] = [
   { from: "2026-09-01" },
   { to: "2026-08-31" },
   { from: "2026-08-01", to: "2026-10-31", gaGroup: "<28" },
+  { isolation: "si" },
+  { isolation: "no" },
+  { sector: "UTI2", isolation: "si" },
 ];
 
 describe("contraste con la maqueta: estadísticas", () => {
   it.each(FILTERS.map((f) => [JSON.stringify(f), f] as const))("filtros %s", (_name, f) => {
     const mine = computeStatistics(records, f, "2026-11-22");
     expect(mine).toEqual(maqueta.engine.computeStatistics(patients, f));
+  });
+
+  it("el filtro de aislamiento separa la cohorte (la prueba no es trivial)", () => {
+    const n = (f: StatsFilters) => computeStatistics(records, f, "2026-11-22").total;
+    expect(n({ isolation: "si" })).toBeGreaterThan(0);
+    expect(n({ isolation: "si" }) + n({ isolation: "no" })).toBe(30);
   });
 
   it("hay casos en cada parte de la tricotomía (la prueba no es trivial)", () => {

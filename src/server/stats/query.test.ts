@@ -11,6 +11,14 @@ describe("filtros de Estadísticas en la URL", () => {
     expect(q.from).toBe("");
   });
 
+  it("aislamiento: si/no en la URL como «iso», lo demás vuelve a todos", () => {
+    const q = parseStatsQuery({ iso: "si", sector: "UTI2" }, ["UTI2"]);
+    expect([q.isolation, q.sector]).toEqual(["si", "UTI2"]);
+    expect(statsSearch(q)).toBe("?sector=UTI2&iso=si");
+    expect(statsFilters(q, "2026-12-03").isolation).toBe("si");
+    expect(parseStatsQuery({ iso: "tal vez" }, []).isolation).toBe("all");
+  });
+
   it("período relativo a hoy y elegido", () => {
     expect(statsRange({ period: "30", from: "", to: "" }, "2026-12-02")).toEqual({
       from: "2026-11-02",

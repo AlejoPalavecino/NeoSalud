@@ -10,6 +10,7 @@ import {
 import type { ClinicalRecord } from "./record";
 import { growthVelocities, type SeriesTable } from "./series";
 import { computeStatistics, type Statistics } from "./statistics";
+import { ISOLATION_TYPES, levelDays, levelMoveKind } from "./care-levels";
 
 // Datos de cada pestaña de Estadísticas (portados de maqueta/app.js statsTabHtml y statsPatientRows).
 // Cada número dice sobre cuántos bebés se calcula; lo que no tiene el dato no se cuenta como sano.
@@ -66,7 +67,7 @@ export const WT_BINS: readonly [string, (w: number) => boolean][] = [
 export function populationTab(
   cohort: readonly ClinicalRecord[],
   asOf: string,
-  sectors: readonly { id: string; name: string; capacity: number }[],
+  sectors: readonly { id: string; name: string; capacity: number; rank?: number }[],
 ) {
   const knownGa = cohort.filter((r) => ga(r) !== null);
   const knownWt = cohort.filter((r) => bw(r) !== null);
@@ -110,6 +111,39 @@ export function populationTab(
       n: cohort.filter((r) => isActive(r) && r.sector === s.id).length,
       note: `de ${s.capacity} cunas`,
     })),
+    levels: careLevelStats(cohort, asOf, sectors),
+  };
+}
+
+/** Días-paciente por nivel, cambios de nivel y aislamiento de los internados (maqueta viewEstadisticas). */
+export function careLevelStats(
+  cohort: readonly ClinicalRecord[],
+  asOf: string,
+  levels: readonly { id: string; name: string; rank?: number }[],
+) {
+  const days: Record<string, number> = {};
+  for (const r of cohort)
+    for (const [k, v] of Object.entries(levelDays(r, asOf))) days[k] = (days[k] ?? 0) + v;
+  const ranked = levels.map((l) => ({ ...l, rank: l.rank ?? 99 }));
+  const moves = cohort.flatMap((r) => (r.levelHistory ?? []).filter((h) => h.from));
+  const active = cohort.filter(isActive);
+  const iso = active.filter((r) => r.isolation?.active);
+  return {
+    days: levels.map((l) => ({ label: l.name, n: days[l.id] ?? 0 })),
+    totalDays: Object.values(days).reduce((a, b) => a + b, 0),
+    moves: moves.length,
+    escalations: moves.filter((h) => levelMoveKind(h.from, h.level, ranked) === "Escalada").length,
+    activeCount: active.length,
+    isolated: iso.length,
+    isolationByType: [...ISOLATION_TYPES, null]
+      .map((t) => ({
+        label: t ?? "Tipo sin dato",
+        n: iso.filter((r) => (r.isolation?.type ?? null) === t).length,
+      }))
+      .filter((b) => b.n),
+    isolationByLevel: levels
+      .map((l) => ({ label: l.name, n: iso.filter((r) => r.sector === l.id).length }))
+      .filter((b) => b.n),
   };
 }
 

@@ -20,6 +20,7 @@ import {
   SummaryTab,
 } from "@/components/stats/stats-views";
 import { hasPermission, requirePagePermission } from "@/server/access";
+import { careLevels } from "@/server/clinical/levels";
 import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 import { loadCohort } from "@/server/stats/cohort";
@@ -36,10 +37,7 @@ export default async function EstadisticasPage({
 }) {
   const session = await requirePagePermission("viewStats");
   const today = todayAR();
-  const [all, sectors] = await Promise.all([
-    loadCohort(prisma),
-    prisma.sector.findMany({ where: { active: true }, orderBy: { sortOrder: "asc" } }),
-  ]);
+  const [all, sectors] = await Promise.all([loadCohort(prisma), careLevels(prisma)]);
   const q = parseStatsQuery(
     await searchParams,
     sectors.map((s) => s.id),

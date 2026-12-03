@@ -21,7 +21,10 @@ export type StatsFilters = {
   outcome?: "all" | "internados" | "egresados" | "fallecidos" | "desenlace";
   sex?: "all" | "F" | "M" | "I";
   origin?: string;
+  /** Nivel de cuidados actual. */
   sector?: string;
+  /** Aislamiento actual (maqueta: «si» / «no»). */
+  isolation?: "all" | "si" | "no";
   gaGroup?: "all" | "<28" | "28-31" | "32-36" | ">=37";
   weightGroup?: "all" | "<1000" | "<1500" | "1500-2499" | ">=2500";
 };
@@ -43,6 +46,8 @@ export function filterCohort(records: readonly ClinicalRecord[], f: StatsFilters
     if (f.sex && f.sex !== "all" && v.sex !== f.sex) return false;
     if (f.origin && f.origin !== "all" && v.origin !== f.origin) return false;
     if (f.sector && f.sector !== "all" && r.sector !== f.sector) return false;
+    if (f.isolation === "si" && !r.isolation?.active) return false;
+    if (f.isolation === "no" && r.isolation?.active) return false;
     if (f.gaGroup && f.gaGroup !== "all") {
       const ga = num(v.gaWeeks);
       if (ga === null) return false;

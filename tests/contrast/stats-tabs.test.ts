@@ -25,7 +25,7 @@ import { maqueta, preparedPatients, toRecord } from "./records";
 const REF_DATE = "2026-11-22";
 const ENG = maqueta.engine;
 const TL = maqueta.timelines;
-const SECTORS = maqueta.data.SECTORS as { id: string; name: string; capacity: number }[];
+const SECTORS = maqueta.data.SECTORS as { id: string; name: string; capacity: number; rank: number }[];
 const patients = preparedPatients().map((p) => prepareLikeApp(maqueta, p));
 const records: CohortRecord[] = patients.map((p: any) => ({
   ...toRecord(p),
@@ -58,6 +58,8 @@ const FILTERS: StatsFilters[] = [
   { outcome: "internados" },
   { from: "2026-09-01" },
   { sex: "F", origin: "Intramuros" },
+  { isolation: "si" },
+  { sector: "UCI", isolation: "no" },
 ];
 
 describe("contraste con la maqueta: pestañas de Estadísticas", () => {
@@ -109,6 +111,32 @@ describe("contraste con la maqueta: pestañas de Estadísticas", () => {
     );
     expect(pop.sectors.map((b) => b.n)).toEqual(
       SECTORS.map((s) => cohort.filter((p: any) => isActive(p) && p.sector === s.id).length),
+    );
+    // Niveles de cuidado (maqueta levelDays y paneles de Población).
+    const days: Record<string, number> = {};
+    for (const p of cohort) {
+      const hist = p.levelHistory;
+      const end = isActive(p) ? REF_DATE : p.dischargeDate || REF_DATE;
+      hist.forEach((h: any, i: number) => {
+        const to = i + 1 < hist.length ? hist[i + 1].date : end;
+        days[h.level] =
+          (days[h.level] ?? 0) + Math.max(0, Math.round((Date.parse(to) - Date.parse(h.date)) / 864e5));
+      });
+    }
+    expect(pop.levels.days.map((b) => b.n)).toEqual(SECTORS.map((s) => days[s.id] ?? 0));
+    const moves = cohort.flatMap((p: any) => p.levelHistory.filter((h: any) => h.from));
+    const rank = (id: string) => SECTORS.find((s) => s.id === id)!.rank;
+    expect([pop.levels.moves, pop.levels.escalations]).toEqual([
+      moves.length,
+      moves.filter((h: any) => rank(h.level) < rank(h.from)).length,
+    ]);
+    const iso = cohort.filter((p: any) => isActive(p) && p.isolation.active);
+    expect(pop.levels.isolated).toBe(iso.length);
+    expect(pop.levels.isolationByType).toEqual(
+      maqueta.data.ISOLATION_TYPES.map((t: string) => ({
+        label: t,
+        n: iso.filter((p: any) => p.isolation.type === t).length,
+      })).filter((b: any) => b.n),
     );
 
     // Respiratorio.
