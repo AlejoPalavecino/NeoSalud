@@ -264,7 +264,7 @@ export function generateAdmissionDraft(
         .map((t) => t.trim())
         .filter(Boolean)
     : [
-        `Ingreso a sector ${rec.sector || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
+        `Ingreso a nivel de cuidados ${rec.sectorName || rec.sector || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
         "Monitorización multiparamétrica continua (FC, FR, SatO2).",
         ga === null
           ? "Soporte y controles según evaluación clínica (edad gestacional sin registrar)."

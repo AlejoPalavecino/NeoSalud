@@ -787,6 +787,13 @@
     return global.NEOSALUD_DATA.CIE10_CATALOG.find((x) => x.code === code) || null;
   }
 
+  // Nombre del nivel de cuidados («UTI 1»); el id si no está en la lista.
+  function levelName(id) {
+    if (!id) return "";
+    const s = (global.NEOSALUD_DATA.SECTORS || []).find((x) => x.id === id);
+    return s ? s.name : id;
+  }
+
   // Un diagnóstico puede venir del catálogo (CIE-10 + SNOMED CT) o cargarse solo con SNOMED CT
   // («SCT:<código>», CIE-10 opcional). SNOMED CT es obligatorio; CIE-10, opcional (médico, 01/12/2026).
   function dxInfo(p, code) {
@@ -929,7 +936,7 @@
     const ind = tpl
       ? tpl.text.split("\n").map((t) => t.trim()).filter(Boolean)
       : [
-        `Ingreso a sector ${p.sector || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
+        `Ingreso a nivel de cuidados ${levelName(p.sector) || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
         "Monitorización multiparamétrica continua (FC, FR, SatO2).",
         ga === null
           ? "Soporte y controles según evaluación clínica (edad gestacional sin registrar)."
