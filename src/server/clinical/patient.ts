@@ -59,18 +59,3 @@ export async function patientHeader(db: Db, code: string, asOf: string) {
 }
 
 export type PatientHeader = NonNullable<Awaited<ReturnType<typeof patientHeader>>>;
-
-/** Niveles de cuidado activos, de mayor a menor complejidad. */
-export async function careLevels(db: Db) {
-  const rows = await db.sector.findMany({
-    where: { active: true },
-    orderBy: [{ rank: "asc" }, { sortOrder: "asc" }],
-  });
-  return rows.map((s) => ({
-    id: s.id,
-    name: s.name,
-    description: s.description,
-    rank: s.rank,
-    capacity: s.capacity,
-  }));
-}

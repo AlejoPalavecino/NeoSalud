@@ -13,6 +13,8 @@ import { HospitalizationView } from "@/components/hospitalization/hospitalizatio
 import { hasPermission, requirePagePermission } from "@/server/access";
 import { SERIES_SECTION } from "@/server/clinical/events";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
+import { careLevels } from "@/server/clinical/levels";
+import { isolationText } from "@/clinical-engine/care-levels";
 import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 
@@ -27,10 +29,7 @@ export default async function Page({
   const session = await requirePagePermission("viewClinical");
   const { p, f, tab } = await searchParams;
   const asOf = todayAR();
-  const [all, sectors] = await Promise.all([
-    loadAdmissions(prisma),
-    prisma.sector.findMany({ select: { id: true, name: true } }),
-  ]);
+  const [all, levels] = await Promise.all([loadAdmissions(prisma), careLevels(prisma)]);
   const sorted = [...all].sort(
     (a, b) =>
       Number(isActive(b.record)) - Number(isActive(a.record)) ||
@@ -87,7 +86,7 @@ export default async function Page({
     `${fmtGa(r.values.gaWeeks, r.values.gaDays)} semanas`,
     fmtWeight(r.values.birthWeight, "peso sin dato"),
     dol === null ? null : active ? `día ${dol} de vida` : `${hospitalizationDays(r, asOf)} días internado`,
-    active && r.sector ? (sectors.find((s) => s.id === r.sector)?.name ?? null) : null,
+    active && r.sector ? (levels.find((s) => s.id === r.sector)?.name ?? null) : null,
   ].filter(Boolean);
   const series = chosen.raw.sections.find((s) => s.section === SERIES_SECTION);
   const meta = (chosen.raw.sections.find((s) => s.section === META_SECTION)?.data ?? {}) as MetaData;
@@ -100,6 +99,11 @@ export default async function Page({
           <div className="he-head-id">
             <h1 className="he-title">{r.fullName}</h1>
             <StatusPill status={r.status} />
+            {active && r.isolation?.active && (
+              <span className="iso-badge" title={r.isolation.reason ?? undefined}>
+                {isolationText(r.isolation)}
+              </span>
+            )}
           </div>
           <p className="he-facts">
             {facts.join(" · ")} <span className="mono">{(r.values.hc as string) || r.code}</span>
@@ -119,6 +123,7 @@ export default async function Page({
           asOf={asOf}
           canEdit={canEdit}
           initialTab={tab}
+          levels={levels}
           eventVersions={Object.fromEntries(chosen.raw.events.map((e) => [e.id, e.version]))}
           epicrisisSigned={chosen.raw.documents.some(
             (d) => d.kind === "epicrisis" && d.status === "validated",

@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { isolationText } from "@/clinical-engine/care-levels";
 import type { UnitPatient } from "@/server/clinical/unit";
 import { fold, gaWeight } from "./format";
 
 const STEP_ROUTE = { ingreso: "ingreso", hosp: "internacion", egreso: "egreso" } as const;
 
-// Mapa de cunas por sector con buscador (maqueta viewInicio, «Mapa de cunas»).
+// Mapa de cunas por nivel de cuidados con buscador (maqueta viewInicio, «Mapa de cunas por nivel de
+// cuidados»). El aislamiento se marca en la cuna: no es un nivel.
 export function UnitMap({
   sectors,
   active,
   canCreate,
 }: {
-  sectors: { id: string; name: string; capacity: number }[];
+  sectors: { id: string; name: string; description: string | null; capacity: number }[];
   active: UnitPatient[];
   canCreate: boolean;
 }) {
@@ -38,6 +40,7 @@ export function UnitMap({
             p.dayOfLife === null ? " · " : `, día ${p.dayOfLife} · `,
           )}
         </span>
+        {p.isolation.active && <span className="cuna-iso">{isolationText(p.isolation)}</span>}
         {issue ? (
           <span className={`cuna-issue tone-${issue.tone}`}>{issue.text}</span>
         ) : (
@@ -47,13 +50,15 @@ export function UnitMap({
     );
   };
   const unassigned = active.filter((p) => !p.sectorId);
+  const isolated = active.filter((p) => p.isolation.active).length;
   return (
     <section className="panel" id="mapa">
       <div className="panel-head">
         <div>
-          <h2 className="panel-title">Mapa de cunas</h2>
+          <h2 className="panel-title">Mapa de cunas por nivel de cuidados</h2>
           <p className="panel-sub">
-            Tocá una cuna para abrir al bebé, o una libre para ingresar a uno nuevo en ese sector
+            Tocá una cuna para abrir al bebé, o una libre para ingresar a uno nuevo en ese nivel
+            {isolated ? ` · ${isolated} en aislamiento` : ""}
           </p>
         </div>
         <input
@@ -73,6 +78,9 @@ export function UnitMap({
             <section className="sector" aria-labelledby={`sec-${sec.id}`} key={sec.id}>
               <h3 className="sector-title" id={`sec-${sec.id}`}>
                 {sec.name}{" "}
+                {sec.description && sec.description !== sec.name && (
+                  <span className="sector-desc">{sec.description}</span>
+                )}{" "}
                 <span className="sector-count">
                   {here.length} de {sec.capacity}
                 </span>
@@ -100,7 +108,7 @@ export function UnitMap({
         })}
         {unassigned.length > 0 && (
           <section className="sector">
-            <h3 className="sector-title">Sin sector asignado</h3>
+            <h3 className="sector-title">Sin nivel de cuidados asignado</h3>
             <div className="cuna-grid">{unassigned.map(cuna)}</div>
           </section>
         )}

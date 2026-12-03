@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { quickAdmissionAction } from "@/app/(app)/ingresos/actions";
+import { levelLabel } from "@/clinical-engine/care-levels";
 
 // Ingreso rápido (maqueta quickAdmissionFields): solo el nombre es obligatorio; lo que no se completa
 // queda «Sin responder». La app nunca inventa datos clínicos.
@@ -10,7 +11,7 @@ export function QuickAdmissionForm({
   presetSector,
   today,
 }: {
-  sectors: { id: string; name: string }[];
+  sectors: { id: string; name: string; description?: string | null }[];
   presetSector?: string;
   today: string;
 }) {
@@ -81,12 +82,12 @@ export function QuickAdmissionForm({
           />
         </div>
         <div className="field">
-          <label htmlFor="np-sector">Sector</label>
+          <label htmlFor="np-sector">Nivel de cuidados</label>
           <select className="select" id="np-sector" name="sectorId" defaultValue={presetSector ?? ""}>
             <option value="">Sin asignar</option>
             {sectors.map((s) => (
               <option key={s.id} value={s.id}>
-                {s.name}
+                {levelLabel(s)}
               </option>
             ))}
           </select>

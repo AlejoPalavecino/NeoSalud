@@ -48,7 +48,7 @@ export default async function IngresosPage({ searchParams }: { searchParams: Pro
             </div>
             <div className="panel-body">
               <QuickAdmissionForm
-                sectors={unit.sectors.map((s) => ({ id: s.id, name: s.name }))}
+                sectors={unit.sectors.map((s) => ({ id: s.id, name: s.name, description: s.description }))}
                 presetSector={sector}
                 today={today}
               />

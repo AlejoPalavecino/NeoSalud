@@ -302,7 +302,7 @@ export default async function ImportarPage({ searchParams }: { searchParams: Pro
                     </li>
                     <li>
                       Una actualización muestra cada dato «archivo contra valor actual» para aprobarlo; no
-                      cambia nombre ni sector.
+                      cambia nombre ni nivel de cuidados.
                     </li>
                     <li>Lo vacío nunca se completa con valores por defecto.</li>
                   </ul>

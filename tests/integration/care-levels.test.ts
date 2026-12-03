@@ -2,7 +2,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import { changeCareLevel, createQuickAdmission, setIsolation, type Actor } from "@/server/clinical/census";
 import { loadAdmission } from "@/server/clinical/record";
-import { hashPassword } from "@/server/security/password";
 import { hasDb, resetDb, testPrisma } from "./db";
 
 // Cambio de nivel de cuidados y aislamiento: servicio (fecha, motivo, escalada/descenso, auditoría) y
@@ -60,6 +59,7 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
 
   it("recorrido: ingreso, descenso y escalada con fecha y motivo; queda en auditoría", async () => {
     const { id, code } = await admit();
+    const start = new Date(Date.now() - 1000);
     expect(
       await changeCareLevel(
         db,
@@ -90,7 +90,7 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
     ]);
     expect(await db.sectorStay.count({ where: { admissionId: id, endAt: null } })).toBe(1);
     const audit = await db.auditLog.findMany({
-      where: { action: "admission.care_level_changed", entityId: code },
+      where: { action: "admission.care_level_changed", entityId: code, at: { gte: start } },
       orderBy: { id: "asc" },
     });
     expect(audit.map((a) => a.diff)).toEqual([
@@ -115,6 +115,7 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
 
   it("aislamiento: se indica con tipo, motivo y fecha sin cambiar el nivel, y se suspende", async () => {
     const { id, code } = await admit();
+    const start = new Date(Date.now() - 1000);
     await setIsolation(
       db,
       actor,
@@ -148,7 +149,7 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
     rec = (await loadAdmission(db, id))!.record;
     expect(rec.isolation).toEqual({ active: false, type: null, reason: null, since: null });
     const actions = await db.auditLog.findMany({
-      where: { entityId: code, action: { startsWith: "admission.isolation" } },
+      where: { entityId: code, action: { startsWith: "admission.isolation" }, at: { gte: start } },
       orderBy: { id: "asc" },
     });
     expect(actions.map((a) => a.action)).toEqual(["admission.isolation_set", "admission.isolation_ended"]);

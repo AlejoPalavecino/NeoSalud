@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { hasPermission, requirePagePermission } from "@/server/access";
-import { careLevels, patientHeader } from "@/server/clinical/patient";
+import { careLevels } from "@/server/clinical/levels";
+import { patientHeader } from "@/server/clinical/patient";
 import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 import { PatientStrip } from "./patient-strip";

@@ -5,6 +5,7 @@ import { hasPermission, requirePagePermission } from "@/server/access";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
 import type { SeriesData } from "@/clinical-engine/series";
 import { SERIES_SECTION } from "@/server/clinical/events";
+import { careLevels } from "@/server/clinical/levels";
 import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 
@@ -37,6 +38,7 @@ export default async function InternacionPage({
         initialTab={tab}
         epicrisisSigned={a.raw.documents.some((d) => d.kind === "epicrisis" && d.status === "validated")}
         series={{ data: (seriesSection?.data ?? {}) as SeriesData, version: seriesSection?.version ?? 0 }}
+        levels={await careLevels(prisma)}
         eventVersions={Object.fromEntries(a.raw.events.map((e) => [e.id, e.version]))}
       />
     </PatientFrame>

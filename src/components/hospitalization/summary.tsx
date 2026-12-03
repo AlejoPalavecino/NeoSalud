@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import type { ClinicalRecord } from "@/clinical-engine/record";
+import { isolationText, levelDays, type CareLevel } from "@/clinical-engine/care-levels";
 import { hospitalizationSummary } from "@/clinical-engine/summary";
+import { LevelTrail } from "@/components/clinical/level-trail";
 
 // Resumen de la internación (maqueta heSummaryHtml): alertas y una tarjeta por sistema.
 export function HospitalizationSummary({
@@ -11,7 +13,9 @@ export function HospitalizationSummary({
   code,
   onTab,
   epicrisisSigned,
+  levels,
 }: {
+  levels: readonly CareLevel[];
   rec: ClinicalRecord;
   asOf: string;
   code: string;
@@ -37,6 +41,7 @@ export function HospitalizationSummary({
           )}
         </div>
       )}
+      <CareSummary rec={rec} asOf={asOf} levels={levels} />
       <div className="he-cards">
         {cards.map((c) => {
           const body = (
@@ -67,5 +72,39 @@ export function HospitalizationSummary({
         })}
       </div>
     </>
+  );
+}
+
+// Niveles de cuidado: días en cada nivel, aislamiento y recorrido (maqueta heSummaryHtml, careHtml).
+function CareSummary({
+  rec,
+  asOf,
+  levels,
+}: {
+  rec: ClinicalRecord;
+  asOf: string;
+  levels: readonly CareLevel[];
+}) {
+  const days = levelDays(rec, asOf);
+  const iso = rec.isolation;
+  return (
+    <section className="care-summary" aria-label="Niveles de cuidado">
+      <div className="care-summary-head">
+        <strong>Niveles de cuidado</strong>
+        <span className="field-hint">
+          {levels
+            .filter((l) => days[l.id])
+            .map((l) => `${l.name} ${days[l.id]} d`)
+            .join(" · ") || "Sin recorrido"}
+        </span>
+        {iso?.active && (
+          <span className="iso-badge">
+            {isolationText(iso)}
+            {iso.reason ? ` · ${iso.reason}` : ""}
+          </span>
+        )}
+      </div>
+      <LevelTrail history={rec.levelHistory ?? []} levels={levels} />
+    </section>
   );
 }
