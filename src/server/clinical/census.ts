@@ -8,12 +8,13 @@ import {
   type FieldValue,
 } from "@/clinical-schema";
 import { clinicalContext } from "@/clinical-engine/context";
+import { ISOLATION_TYPES, levelMoveKind } from "@/clinical-engine/care-levels";
 import { num } from "@/clinical-engine/format";
 import type { Role } from "@/generated/prisma/enums";
 import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
 import type { Db, Tx } from "@/server/db/client";
-import { META_SECTION } from "./record";
+import { arDate, isoDate, META_SECTION } from "./record";
 
 // Censo e internaciones (docs/10 §2.2 «census»). Cada función: validar → podar → guardar con versión
 // → auditar, en una transacción. La autorización la hace quien llama (Server Action con requirePermission).
@@ -162,7 +163,7 @@ export async function createQuickAdmission(
   return db.$transaction(async (tx) => {
     if (data.sectorId) {
       const sector = await tx.sector.findFirst({ where: { id: data.sectorId, active: true } });
-      if (!sector) throw new Error("Sector inexistente o inactivo");
+      if (!sector) throw new Error("Nivel de cuidados inexistente o inactivo");
     }
     const code = await nextAdmissionCode(tx, now.getUTCFullYear());
     const patient = await tx.patient.create({ data: { fullName: data.fullName } });
@@ -178,7 +179,13 @@ export async function createQuickAdmission(
     });
     if (data.sectorId)
       await tx.sectorStay.create({
-        data: { admissionId: admission.id, sectorId: data.sectorId, byUserId: actor.userId, startAt: now },
+        data: {
+          admissionId: admission.id,
+          sectorId: data.sectorId,
+          byUserId: actor.userId,
+          reason: "Ingreso",
+          startAt: data.admitDate ? dateAt(data.admitDate) : now,
+        },
       });
     await syncPromoted(tx, admission.id, values);
     await writeAudit(tx, {
@@ -294,37 +301,118 @@ export async function saveSection(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pase de sector (maqueta: «Cambiar de sector», auditado como «Pase interno de sector»).
+// Cambio de nivel de cuidados (maqueta: «Cambiar nivel de cuidados»): fecha y motivo obligatorio. Cierra
+// el período abierto y abre otro; queda en el recorrido y en auditoría como escalada o descenso.
 
-export async function changeSector(
+/** Instante que representa una fecha elegida (mediodía de Argentina: la fecha no cambia con el huso). */
+export const dateAt = (date: string) => new Date(`${date}T12:00:00-03:00`);
+
+const levelChangeInput = z.object({
+  level: z.string().trim().min(1, "Elegí el nivel de cuidados"),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
+  reason: z.string().trim().min(1, "Escribí el motivo del cambio de nivel").max(500),
+});
+
+export async function changeCareLevel(
   db: Db,
   actor: Actor,
   admissionId: string,
-  sectorId: string,
-  reason: string | null,
+  input: { level: string; date: string; reason: string },
   client: Client,
   now: Date = new Date(),
 ) {
+  const data = levelChangeInput.parse(input);
+  const today = arDate(now);
+  if (data.date > today) throw new Error("La fecha del cambio no puede ser futura");
   return db.$transaction(async (tx) => {
     const a = await tx.admission.findUniqueOrThrow({ where: { id: admissionId } });
     if (a.status !== "hospitalizado" && a.status !== "ingreso_incompleto")
-      throw new Error("Solo se cambia de sector a un paciente internado");
-    if (a.sectorId === sectorId) return;
-    const sector = await tx.sector.findFirst({ where: { id: sectorId, active: true } });
-    if (!sector) throw new Error("Sector inexistente o inactivo");
-    await tx.sectorStay.updateMany({ where: { admissionId, endAt: null }, data: { endAt: now } });
-    await tx.sectorStay.create({
-      data: { admissionId, sectorId, reason, byUserId: actor.userId, startAt: now },
+      throw new Error("Solo se cambia el nivel de cuidados de un paciente internado");
+    if (a.sectorId === data.level) throw new Error("El paciente ya está en ese nivel de cuidados");
+    const levels = await tx.sector.findMany({ where: { active: true } });
+    const to = levels.find((l) => l.id === data.level);
+    if (!to) throw new Error("Nivel de cuidados inexistente o inactivo");
+    const open = await tx.sectorStay.findFirst({
+      where: { admissionId, endAt: null },
+      orderBy: { startAt: "desc" },
     });
-    await tx.admission.update({ where: { id: admissionId }, data: { sectorId } });
+    if (open && data.date < arDate(open.startAt))
+      throw new Error("La fecha del cambio no puede ser anterior al último cambio de nivel");
+    let startAt = data.date === today ? now : dateAt(data.date);
+    if (open && startAt <= open.startAt) startAt = new Date(open.startAt.getTime() + 1000);
+    await tx.sectorStay.updateMany({ where: { admissionId, endAt: null }, data: { endAt: startAt } });
+    await tx.sectorStay.create({
+      data: { admissionId, sectorId: to.id, reason: data.reason, byUserId: actor.userId, startAt },
+    });
+    await tx.admission.update({ where: { id: admissionId }, data: { sectorId: to.id } });
+    const kind = levelMoveKind(a.sectorId, to.id, levels);
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
-      action: "admission.sector_changed",
+      action: "admission.care_level_changed",
       entity: "admission",
       entityId: a.code,
       ip: client.ip,
-      diff: { from: a.sectorId, to: sectorId, reason },
+      diff: { from: a.sectorId, to: to.id, kind, date: data.date, reason: data.reason },
+    });
+    return { kind };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Aislamiento (transversal al nivel): tipo, motivo o germen y fecha de inicio; o suspensión.
+
+const isolationInput = z.discriminatedUnion("active", [
+  z.object({
+    active: z.literal(true),
+    type: z.enum(ISOLATION_TYPES, { message: "Elegí el tipo de aislamiento" }),
+    reason: z.string().trim().max(300).optional().default(""),
+    since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
+  }),
+  z.object({ active: z.literal(false) }),
+]);
+
+export async function setIsolation(
+  db: Db,
+  actor: Actor,
+  admissionId: string,
+  input: z.input<typeof isolationInput>,
+  client: Client,
+  now: Date = new Date(),
+) {
+  const data = isolationInput.parse(input);
+  if (data.active && data.since > arDate(now)) throw new Error("La fecha de inicio no puede ser futura");
+  return db.$transaction(async (tx) => {
+    const a = await tx.admission.findUniqueOrThrow({ where: { id: admissionId } });
+    if (a.status !== "hospitalizado" && a.status !== "ingreso_incompleto")
+      throw new Error("El aislamiento se indica a un paciente internado");
+    const before = {
+      active: a.isolationActive,
+      type: a.isolationType,
+      reason: a.isolationReason,
+      since: isoDate(a.isolationSince),
+    };
+    const after = data.active
+      ? { active: true, type: data.type, reason: data.reason || null, since: data.since }
+      : { active: false, type: null, reason: null, since: null };
+    if (!before.active && !after.active) return;
+    await tx.admission.update({
+      where: { id: admissionId },
+      data: {
+        isolationActive: after.active,
+        isolationType: after.type,
+        isolationReason: after.reason,
+        isolationSince: after.since ? new Date(`${after.since}T00:00:00Z`) : null,
+      },
+    });
+    await writeAudit(tx, {
+      userId: actor.userId,
+      role: actor.role,
+      action: after.active ? "admission.isolation_set" : "admission.isolation_ended",
+      entity: "admission",
+      entityId: a.code,
+      ip: client.ip,
+      diff: { from: before, to: after },
     });
   });
 }

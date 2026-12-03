@@ -23,9 +23,14 @@ export type MetaData = {
 
 export const isoDate = (d: Date | null | undefined) => (d ? d.toISOString().slice(0, 10) : null);
 
+/** Fecha en Argentina de un instante (los cambios de nivel guardan fecha y hora). */
+export const arDate = (d: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(d);
+
 const include = {
   patient: true,
   sector: true,
+  stays: { orderBy: { startAt: "asc" as const } },
   sections: true,
   events: { orderBy: { occurredOn: "asc" as const } },
   // Documento vigente de cada tipo (los enmendados quedan como historial).
@@ -65,6 +70,19 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     code: a.code,
     fullName: a.patient.fullName,
     sector: a.sectorId,
+    sectorName: a.sector?.name ?? null,
+    levelHistory: a.stays.map((s, i) => ({
+      date: arDate(s.startAt),
+      level: s.sectorId,
+      from: i ? a.stays[i - 1]!.sectorId : null,
+      reason: s.reason,
+    })),
+    isolation: {
+      active: a.isolationActive,
+      type: a.isolationType,
+      reason: a.isolationReason,
+      since: isoDate(a.isolationSince),
+    },
     status: a.status,
     dischargeDate: isoDate(a.dischargeDate),
     values,

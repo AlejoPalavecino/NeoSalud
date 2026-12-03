@@ -12,6 +12,9 @@ export const metadata = { title: "Inicio · NeoSalud" };
 const ACTION_LABEL: Record<string, string> = {
   "admission.create": "Ingreso rápido",
   "admission.sector_changed": "Pase interno de sector",
+  "admission.care_level_changed": "Cambio de nivel de cuidados",
+  "admission.isolation_set": "Indicación de aislamiento",
+  "admission.isolation_ended": "Suspensión de aislamiento",
   "record.section_saved": "Cambio en la ficha",
   "admission.seed_demo": "Carga de datos de demostración",
 };

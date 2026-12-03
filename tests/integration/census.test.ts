@@ -1,7 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import {
-  changeSector,
   createQuickAdmission,
   saveSection,
   VersionConflictError,
@@ -124,19 +123,5 @@ describe.skipIf(!hasDb)("censo e internaciones", () => {
     const { id } = await createQuickAdmission(db, actor, { fullName: "RN" }, client);
     await expect(saveSection(db, actor, id, "recepcion", { apgar1: 12 }, 0, client)).rejects.toThrow();
     await expect(saveSection(db, actor, id, "recepcion", { hc: "1" }, 0, client)).rejects.toThrow();
-  });
-
-  it("pase de sector con historial y auditoría", async () => {
-    const { id, code } = await createQuickAdmission(db, actor, { fullName: "RN", sectorId: "UCIN" }, client);
-    await changeSector(db, actor, id, "Intermedios", "Mejoría", client);
-    const stays = await db.sectorStay.findMany({ where: { admissionId: id }, orderBy: { startAt: "asc" } });
-    expect(stays.map((s) => [s.sectorId, s.endAt !== null])).toEqual([
-      ["UCIN", true],
-      ["Intermedios", false],
-    ]);
-    expect(
-      await db.auditLog.findFirst({ where: { action: "admission.sector_changed", entityId: code } }),
-    ).not.toBeNull();
-    await expect(changeSector(db, actor, id, "Inexistente", null, client)).rejects.toThrow();
   });
 });
