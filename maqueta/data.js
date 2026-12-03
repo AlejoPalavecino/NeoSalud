@@ -114,12 +114,48 @@
     { id: "residente", label: "Residente", permissions: { createPatient: true, editClinical: true, signDraft: false, importFiles: false, exportFull: false, admin: false } }
   ];
 
+  // Niveles de cuidado (no sectores físicos): el bebé se clasifica por lo que requiere y cambia
+  // de nivel durante la internación según criterios del servicio. `rank` ordena de mayor a menor
+  // complejidad para saber si un pase es escalada o descenso. El campo del paciente sigue
+  // llamándose `sector` por compatibilidad, pero guarda el id del nivel. Capacidades provisorias.
   const SECTORS = [
-    { id: "UCIN", name: "UCIN (Cuidados Intensivos)", capacity: 8 },
-    { id: "Intermedios", name: "Cuidados Intermedios", capacity: 10 },
-    { id: "Pre-alta", name: "Pre-alta / Engorde", capacity: 6 },
-    { id: "Aislamiento", name: "Aislamiento Neonatal", capacity: 3 }
+    { id: "UCI", name: "UCI", full: "Unidad de Cuidados Intensivos", rank: 1, capacity: 6 },
+    { id: "UTI1", name: "UTI 1", full: "Terapia intermedia de alto requerimiento", rank: 2, capacity: 8 },
+    { id: "UTI2", name: "UTI 2", full: "Terapia intermedia de bajo requerimiento", rank: 3, capacity: 8 },
+    { id: "CE", name: "Cuidados especiales", full: "Cuidados especiales", rank: 4, capacity: 6 }
   ];
+  const CAPACITY_TO_CONFIRM = true;
+
+  // El aislamiento es transversal: puede indicarse en cualquier nivel de cuidados.
+  const ISOLATION_TYPES = ["Contacto", "Gotas", "Aéreo", "Contacto y gotas"];
+
+  // Recorrido por niveles cuando el paciente no trae uno: arranca en el nivel que corresponde
+  // a su EG (o en el actual si es más alto) y desciende hasta el nivel actual repartiendo los días.
+  function deriveLevelHistory(p, refDate) {
+    if (!p.sector || !p.admitDate) return [];
+    const rankOf = (id) => (SECTORS.find((s) => s.id === id) || { rank: 4 }).rank;
+    const gw = Number(p.gaWeeks);
+    const startRank = Math.min(rankOf(p.sector), !Number.isFinite(gw) || p.gaWeeks === "" ? rankOf(p.sector) : gw < 32 ? 1 : gw < 35 ? 2 : 3);
+    const path = SECTORS.filter((s) => s.rank >= startRank && s.rank <= rankOf(p.sector)).map((s) => s.id);
+    const end = p.dischargeDate || refDate;
+    const days = Math.max(0, Math.round((Date.parse(end) - Date.parse(p.admitDate)) / 86400000));
+    const weights = [0.4, 0.3, 0.2, 0.1].slice(0, path.length);
+    const total = weights.reduce((a, b) => a + b, 0);
+    let offset = 0;
+    return path.map((level, i) => {
+      const date = new Date(Date.parse(p.admitDate) + offset * 86400000).toISOString().slice(0, 10);
+      offset += Math.round((days * weights[i]) / total);
+      return i === 0
+        ? { date, level, reason: "Ingreso" }
+        : { date, level, from: path[i - 1], reason: "Mejoría clínica" };
+    });
+  }
+
+  function ensureCareFields(p, refDate) {
+    if (!p.isolation) p.isolation = { active: false, type: "", reason: "", since: "" };
+    if (!Array.isArray(p.levelHistory) || !p.levelHistory.length) p.levelHistory = deriveLevelHistory(p, refDate);
+    return p;
+  }
 
   // Diagnósticos con su equivalente SNOMED CT (International Edition 2026-07-01). Cada código se
   // verificó el 28/11/2026 con un servidor de terminología FHIR (activo y con el significado esperado).
@@ -245,7 +281,7 @@
   ];
 
   // Versión del estado guardado en el navegador: si cambia la estructura, se recarga la demo.
-  const STATE_VERSION = 5;
+  const STATE_VERSION = 6;
 
   // Paciente en blanco: todo lo clínico arranca vacío («Sin responder»). Nunca se completa
   // un dato por defecto, porque se leería como un hallazgo registrado.
@@ -263,6 +299,8 @@
       admitDate: i.admitDate || "",
       dischargeDate: "",
       sector: i.sector || "",
+      levelHistory: i.sector && i.admitDate ? [{ date: i.admitDate, level: i.sector, reason: "Ingreso" }] : [],
+      isolation: { active: false, type: "", reason: "", since: "" },
       status: "ingreso_incompleto",
       gaWeeks: i.gaWeeks ?? "",
       gaDays: i.gaDays ?? "",
@@ -308,7 +346,7 @@
         birthTime: "04:15",
         admitDate: "2026-07-28",
         dischargeDate: "2026-11-17",
-        sector: "Pre-alta",
+        sector: "CE",
         status: "egresado",
         gaWeeks: 24,
         gaDays: 2,
@@ -452,7 +490,7 @@
         birthTime: "19:30",
         admitDate: "2026-11-18",
         dischargeDate: "",
-        sector: "UCIN",
+        sector: "UCI",
         status: "hospitalizado",
         gaWeeks: 38,
         gaDays: 4,
@@ -537,7 +575,7 @@
         birthTime: "11:05",
         admitDate: "2026-11-03",
         dischargeDate: "",
-        sector: "UCIN",
+        sector: "UCI",
         status: "hospitalizado",
         gaWeeks: 29,
         gaDays: 1,
@@ -622,7 +660,7 @@
         birthTime: "08:40",
         admitDate: "2026-11-22",
         dischargeDate: "",
-        sector: "Intermedios",
+        sector: "UTI2",
         status: "ingreso_incompleto",
         gaWeeks: 35,
         gaDays: 6,
@@ -699,7 +737,7 @@
         birthTime: "15:10",
         admitDate: "2026-08-25",
         dischargeDate: "2026-11-07",
-        sector: "Pre-alta",
+        sector: "CE",
         status: "egresado",
         gaWeeks: 27,
         gaDays: 4,
@@ -790,7 +828,7 @@
         birthTime: "22:50",
         admitDate: "2026-10-25",
         dischargeDate: "",
-        sector: "Intermedios",
+        sector: "UTI1",
         status: "hospitalizado",
         gaWeeks: 31,
         gaDays: 2,
@@ -881,7 +919,7 @@
         birthTime: "09:20",
         admitDate: "2026-11-12",
         dischargeDate: "2026-11-17",
-        sector: "Pre-alta",
+        sector: "CE",
         status: "egresado",
         gaWeeks: 39,
         gaDays: 2,
@@ -958,7 +996,7 @@
         birthTime: "02:35",
         admitDate: "2026-10-08",
         dischargeDate: "2026-10-17",
-        sector: "UCIN",
+        sector: "UCI",
         status: "fallecido",
         gaWeeks: 25,
         gaDays: 0,
@@ -1066,7 +1104,7 @@
             gaWeeks: 36,
             gaDays: 4,
             birthWeight: 2640,
-            sector: "Intermedios",
+            sector: "UTI2",
             idCheck: { hc: true, sex: true, birthDate: true, status: "new" },
             warnings: [],
             decision: "pending"
@@ -1083,7 +1121,7 @@
             gaWeeks: 35,
             gaDays: 6,
             birthWeight: 2410,
-            sector: "Intermedios",
+            sector: "UTI2",
             tempC: 36.7,
             maternalAge: 30,
             idCheck: { hc: true, sex: true, birthDate: true, status: "verified" },
@@ -1102,7 +1140,7 @@
             gaWeeks: 38,
             gaDays: 4,
             birthWeight: 3280,
-            sector: "UCIN",
+            sector: "UCI",
             idCheck: { hc: true, sex: false, birthDate: true, status: "blocked" },
             warnings: ["BLOQUEO 3-ID: Sexo en planilla (F) no coincide con ficha activa (M). Importación impedida para evitar cruce de pacientes."],
             decision: "rejected"
@@ -1112,7 +1150,7 @@
     };
 
     const auditLog = [
-      { ts: "2026-11-22 09:05", user: "Lic. Martín Vera", role: "Jefe de Enfermería", action: "Alta rápida de paciente", target: "NEO-2026-000004 (Lucas Pereyra)", detail: "Creado en estado Ingreso incompleto · Sector Intermedios" },
+      { ts: "2026-11-22 09:05", user: "Lic. Martín Vera", role: "Jefe de Enfermería", action: "Alta rápida de paciente", target: "NEO-2026-000004 (Lucas Pereyra)", detail: "Creado en estado Ingreso incompleto · Nivel UTI 2" },
       { ts: "2026-11-21 18:40", user: "Dra. Elena Torres", role: "Neonatóloga de planta", action: "Edición de ficha de ingreso", target: "NEO-2026-000006 (Thiago Fernández)", detail: "Temperatura ingreso: 36.6 °C → 36.1 °C (borrador marcado desfasado)" },
       { ts: "2026-11-18 21:10", user: "Dr. Lucas Benítez", role: "Médico de guardia", action: "Validación de ingreso", target: "NEO-2026-000002 (Mateo Cabrera)", detail: "Firma registrada · Estado actualizado a Hospitalizado" },
       { ts: "2026-11-17 15:20", user: "Dra. Elena Torres", role: "Neonatóloga de planta", action: "Validación de epicrisis", target: "NEO-2026-000001 (Alma Ríos)", detail: "Epicrisis firmada (112 días de internación) · Estado Egresado" }
@@ -1142,6 +1180,9 @@
     EXTRA_USERS,
     EXTRA_ROLES,
     SECTORS,
+    CAPACITY_TO_CONFIRM,
+    ISOLATION_TYPES,
+    ensureCareFields,
     CIE10_CATALOG,
     FINANCIERS,
     INDICATION_TEMPLATES,

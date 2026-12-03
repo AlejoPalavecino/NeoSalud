@@ -54,9 +54,10 @@ Un tablero para empezar la guardia: internados y cunas libres, ingresos y egreso
 
 - **Para resolver:** firmas pendientes, registros con problemas (por ejemplo, un cambio respiratorio sin modalidad) y cronologías abiertas. Cada línea abre al paciente en la pestaña justa.
 - **Actividad reciente:** lo último que quedó en la bitácora.
-- **Mapa de cunas** por sector, con búsqueda por nombre, HC o DNI de la madre. Una **cuna libre** abre el ingreso rápido con el sector ya elegido.
+- **Mapa de cunas** por nivel de cuidados (UCI, UTI 1, UTI 2, Cuidados especiales), con búsqueda por nombre, HC o DNI de la madre. Una **cuna libre** abre el ingreso rápido con el nivel ya elegido. Los bebés en aislamiento llevan una insignia, sin importar el nivel.
+- En la historia del paciente, **Cambiar nivel de cuidados** pide fecha y motivo y lo deja en el recorrido (visible en el Resumen de Internación); **Indicar aislamiento** registra tipo, motivo y fecha.
 
-**Preguntar:** ¿qué quieren ver primero al empezar una guardia? ¿Los sectores y la cantidad de cunas son los reales?
+**Preguntar:** ¿qué quieren ver primero al empezar una guardia? ¿Cuántas cunas tiene cada nivel de cuidados? ¿Qué criterios usan para escalar o descender de nivel? ¿Qué tipos de aislamiento registran?
 
 ### 3.2 Ingreso
 
@@ -138,7 +139,7 @@ Siete secciones:
 
 ### 3.8 Configuración y Administración
 
-- **Configuración** (todos): «Mi perfil profesional» (el nombre y la matrícula con que se firma), datos institucionales, sectores y camas, catálogos y la descarga de una copia de seguridad. Con la jefatura, la **incidencia local de sepsis precoz** cambia el resultado de Kaiser.
+- **Configuración** (todos): «Mi perfil profesional» (el nombre y la matrícula con que se firma), datos institucionales, niveles de cuidado y cunas, catálogos y la descarga de una copia de seguridad. Con la jefatura, la **incidencia local de sepsis precoz** cambia el resultado de Kaiser.
 - **Administración** (solo jefatura): **usuarios** (alta, edición, desactivar y reactivar), **roles y permisos** (una tabla de casillas que se aplica al instante) y la **bitácora de auditoría**. Para mostrarlo: quitarle «Firmar» a Guardia médica, entrar como *Dr. Lucas Benítez* y ver que «Validar ingreso» queda deshabilitado. La jefatura no puede quitarse la administración ni desactivarse a sí misma.
 
 **Preguntar:** ¿quién da de alta a los usuarios? ¿Hace falta un rol más (por ejemplo, kinesiología o nutrición)? ¿Cuál es la incidencia de sepsis precoz del hospital? ¿Qué tiempo de cierre de sesión necesitan en las PC compartidas de guardia?

@@ -1134,6 +1134,8 @@
       if (f.sex && f.sex !== "all" && p.sex !== f.sex) return false;
       if (f.origin && f.origin !== "all" && (p.admission && p.admission.origin) !== f.origin) return false;
       if (f.sector && f.sector !== "all" && p.sector !== f.sector) return false;
+      if (f.isolation === "si" && !(p.isolation && p.isolation.active)) return false;
+      if (f.isolation === "no" && p.isolation && p.isolation.active) return false;
       if (f.gaGroup && f.gaGroup !== "all") {
         const ga = num(p.gaWeeks);
         if (ga === null) return false;

@@ -11,7 +11,7 @@ Inspirada en `DocNeo-Demo` (dos grupos claros en barra lateral fija + barra supe
 | Grupo | Sección | Ruta sugerida | Rol principal |
 | :--- | :--- | :--- | :--- |
 | **Clínica** | 1. Inicio (Censo y Alertas) | `/inicio` | Todos |
-| **Clínica** | 2. Pacientes (Padrón y Sectores) | `/pacientes` | Todos |
+| **Clínica** | 2. Pacientes (Padrón y Niveles de cuidado) | `/pacientes` | Todos |
 | **Clínica** | 3. Ficha de Ingreso | `/pacientes/:id/ingreso` | Medicina / Enfermería |
 | **Clínica** | 4. Hospitalización y Líneas de Tiempo | `/pacientes/:id/hospitalizacion` | Medicina / Enfermería |
 | **Clínica** | 5. Egreso y Epicrisis | `/pacientes/:id/epicrisis` | Medicina / Jefatura |
@@ -28,7 +28,9 @@ Inspirada en `DocNeo-Demo` (dos grupos claros en barra lateral fija + barra supe
 
 ### 2.1. Inicio · Censo y Tablero Operativo
 - **4 KPIs principales:** En la unidad (internados hoy), Ingresos incompletos, Epicrisis pendientes de validación, Estadía promedio del período.
-- **Ocupación por sector:** barras limpias por área (`UCIN`, `Cuidados Intermedios`, `Pre-alta / Engorde`, `Aislamiento`).
+- **Ocupación por nivel de cuidados:** barras por nivel (`UCI`, `UTI 1` alto requerimiento, `UTI 2` bajo requerimiento, `Cuidados especiales`). Se clasifica por nivel de cuidados, no por sector físico (pedido del servicio, 03/12/2026).
+- **Aislamiento transversal:** no es un sector; es una condición del paciente (tipo: contacto, gotas, aéreo, contacto y gotas; motivo o germen; fecha de inicio) que puede indicarse en cualquier nivel y se ve como insignia en la cuna y en la historia.
+- **Cambio de nivel de cuidados:** cada pase registra fecha, nivel de origen y destino, si es escalada o descenso y el motivo; queda en el recorrido del paciente, en auditoría y alimenta «días de internación por nivel». Los criterios formales de traslado están pendientes de definir con el servicio.
 - **Panel de alertas accionables:** ingresos sin firmar, borradores desfasados respecto a los datos, cronologías incompletas en pacientes próximos al alta.
 - **Actividad reciente:** acceso en un clic al paciente o a su borrador pendiente.
 
@@ -90,7 +92,7 @@ Organizada en sub-pestañas o acordeón lateral por sistema, siempre con **resum
 
 ### 2.9. Administración y Auditoría
 - Usuarios, roles y matrículas profesionales.
-- Catálogos (sectores/camas, CIE-10, gérmenes, antibióticos).
+- Catálogos (niveles de cuidado/cunas, CIE-10, gérmenes, antibióticos).
 - Bitácora de auditoría filtrable por usuario, paciente y tipo de acción.
 - Estado de backups y parámetros institucionales (nombre del hospital/clínica, logo para PDFs, timeout de sesión).
 

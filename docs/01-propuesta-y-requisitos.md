@@ -8,7 +8,7 @@ NeoSalud es un sistema web de registro clínico, control evolutivo y estadístic
 
 | En alcance (Fase 1) | Fuera de alcance (Fase 1) |
 | :--- | :--- |
-| Gestión de censo, sectores y padrón de recién nacidos. | Asistentes de chat con IA, resúmenes generativos por LLM y dictado por voz. |
+| Gestión de censo por nivel de cuidados (UCI, UTI 1, UTI 2, Cuidados especiales), aislamiento transversal y padrón de recién nacidos. | Asistentes de chat con IA, resúmenes generativos por LLM y dictado por voz. |
 | Ficha de ingreso condicional + calculadoras determinísticas (`Fenton 2025`, `Kaiser 2024`, `CRIB II`) + catálogo CIE-10. | Integración en tiempo real con HIS, LIS o PACS (HL7 / FHIR). |
 | Líneas de tiempo por eventos (respiratoria, nutricional, IAAS, catéteres, transfusiones), tablas (ROP, cirugías) y crecimiento. | OCR con servicios cloud externos sobre fotos manuscritas. |
 | Generadores determinísticos de borrador de **Ingreso** y **Epicrisis** con detector de desfasaje, validación médica y PDF. | Prescripción electrónica de farmacia o facturación hospitalaria. |
@@ -61,7 +61,7 @@ NeoSalud es un sistema web de registro clínico, control evolutivo y estadístic
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Neonatólogo/a de Planta** | Sí | Sí | **Sí** | Sí | Sí | Institucional / Anonimizado | No |
 | **Médico/a de Guardia / Residente** | Sí | Sí | Según política (propios o co-firma) | Propone / revisa | Sí | Solo PDF clínico | No |
-| **Enfermería / Jefatura Enfermería** | Sí | Sí (ingresos básicos, sectores, vías, nutrición, respiratorio, pesquisas) | No | Sí (en campos habilitados) | Sí | Reportes operativos | No |
+| **Enfermería / Jefatura Enfermería** | Sí | Sí (ingresos básicos, nivel de cuidados y aislamiento, vías, nutrición, respiratorio, pesquisas) | No | Sí (en campos habilitados) | Sí | Reportes operativos | No |
 | **Jefatura de Neonatología** | Sí | Sí | **Sí** (incluye enmiendas auditadas) | Sí | Completo | **Completo y anonimizado** | Lectura de auditoría clínica |
 | **Dirección / Estadística / Comité IAAS** | Solo lectura | No | No | No | Completo | Agregados / pseudonimizado | No |
 | **Administrador TI** | Sin texto clínico | No | No | No | Salud del sistema | Solo backups cifrados | **Sí** |
