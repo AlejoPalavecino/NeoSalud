@@ -7,12 +7,15 @@ import { PLACEHOLDER } from "../src/clinical-engine/drafts";
 import { generateAdmissionDraft, generateEpicrisisDraft } from "../src/clinical-engine/drafts";
 import type { PrismaClient } from "../src/generated/prisma/client";
 import { writeAudit } from "../src/server/audit/audit";
-import { syncPromoted } from "../src/server/clinical/census";
+import { dateAt, syncPromoted } from "../src/server/clinical/census";
 import { SERIES_SECTION } from "../src/server/clinical/events";
 import { loadAdmission, META_SECTION } from "../src/server/clinical/record";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Cohort = { sectors: { id: string; name: string; capacity: number }[]; cohort: any[] };
+type Cohort = {
+  levels: { id: string; name: string; description: string; rank: number; capacity: number }[];
+  cohort: any[];
+};
 
 // Firmantes de la maqueta → usuarios demo.
 const SIGNERS: Record<string, string> = {
@@ -27,12 +30,13 @@ const dateOf = (s: unknown) =>
   typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
 
 export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
-  const { sectors, cohort } = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")) as Cohort;
-  for (const [i, s] of sectors.entries())
+  const { levels, cohort } = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")) as Cohort;
+  // Niveles de cuidado (la migración ya los crea; acá solo se asegura que existan).
+  for (const [i, s] of levels.entries())
     await prisma.sector.upsert({
       where: { id: s.id },
       update: {},
-      create: { id: s.id, name: s.name, capacity: s.capacity, sortOrder: i },
+      create: { ...s, sortOrder: i },
     });
   // Incidencia local de sepsis precoz de la maqueta (0,5 / 1.000, «A confirmar» con el servicio).
   await prisma.institutionSettings.updateMany({
@@ -56,6 +60,10 @@ export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
           status: c.status,
           sectorId: c.sector,
           dischargeDate: dateOf(c.dischargeDate),
+          isolationActive: Boolean(c.isolation),
+          isolationType: c.isolation?.type ?? null,
+          isolationReason: c.isolation?.reason ?? null,
+          isolationSince: dateOf(c.isolation?.since),
         },
       });
       for (const [section, data] of Object.entries(c.sections))
@@ -92,12 +100,18 @@ export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
             occurredOn: dateOf(e.data.date ?? e.data.insertDate),
           },
         });
-      if (c.sector)
+      // Recorrido por niveles: cada período termina donde empieza el siguiente (o al egreso). Un
+      // segundo de diferencia por orden conserva la secuencia si dos cambios caen el mismo día.
+      const hist = c.levelHistory as { date: string; level: string; reason: string | null }[];
+      const at = (i: number) => new Date(dateAt(hist[i]!.date).getTime() + i * 1000);
+      for (const [i, h] of hist.entries())
         await tx.sectorStay.create({
           data: {
             admissionId: admission.id,
-            sectorId: c.sector,
-            startAt: dateOf(values.admitDate) ?? new Date(),
+            sectorId: h.level,
+            reason: h.reason,
+            startAt: at(i),
+            endAt: i + 1 < hist.length ? at(i + 1) : c.dischargeDate ? dateAt(c.dischargeDate) : null,
           },
         });
       await syncPromoted(tx, admission.id, values);

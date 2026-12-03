@@ -37,6 +37,37 @@ describe.skipIf(!hasDb)("cohorte ficticia en la base", () => {
       );
   });
 
+  it("nivel de cuidados, recorrido y aislamiento iguales a la maqueta", async () => {
+    const byCode = new Map((await loadAdmissions(db)).map((a) => [a.record.code, a.record]));
+    const levels = await db.sector.findMany({ orderBy: { rank: "asc" } });
+    expect(levels.map((l) => [l.id, l.rank])).toEqual([
+      ["UCI", 1],
+      ["UTI1", 2],
+      ["UTI2", 3],
+      ["CE", 4],
+    ]);
+    let isolated = 0;
+    for (const p of preparedPatients()) {
+      const r = byCode.get(p.id)!;
+      expect(r.sector, p.id).toBe(p.sector || null);
+      expect(r.levelHistory, p.id).toEqual(
+        p.levelHistory.map((h: { date: string; level: string; from?: string; reason: string }) => ({
+          date: h.date,
+          level: h.level,
+          from: h.from ?? null,
+          reason: h.reason,
+        })),
+      );
+      expect(r.isolation, p.id).toEqual(
+        p.isolation.active
+          ? { active: true, type: p.isolation.type, reason: p.isolation.reason, since: p.isolation.since }
+          : { active: false, type: null, reason: null, since: null },
+      );
+      if (p.isolation.active) isolated++;
+    }
+    expect(isolated).toBeGreaterThan(0);
+  });
+
   it("los firmados de la maqueta quedan firmados, sin marcadores pendientes, y no se pueden modificar", async () => {
     const signed = await db.clinicalDocument.findMany({ where: { status: "validated" } });
     expect(signed.length).toBeGreaterThan(0);
