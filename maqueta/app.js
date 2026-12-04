@@ -3195,16 +3195,16 @@
       "Guion de la reunión con el servicio",
       `<p class="field-hint" style="margin:0 0 12px">Objetivo: salir con respuestas a cuatro preguntas. ¿Falta alguna variable? ¿Sobra alguna? ¿El borrador se redactaría distinto? ¿Las tasas son las que informan a Jefatura?</p>
       <ol class="guide-steps">
-        <li><strong>Perfiles e Inicio (2 min).</strong> Pantalla de perfiles con sus permisos, tablero de Inicio y mapa de cunas. Tocá tu nombre arriba a la derecha y entrá como <em>Dirección</em> para mostrar la vista de solo lectura.
-          <span class="guide-ask">Mostrar: las 12 cunas intercambiables, el nivel elegido por el médico y el aislamiento con precauciones combinables (contacto, gotas, respiratorio, protector).</span></li>
-        <li><strong>Ficha de ingreso (4 min).</strong> Desde <em>Ingreso</em>, creá un paciente solo con el nombre. Abrí <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). Abrí y cerrá la rama de embarazo gemelar.
-          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Cargan el SIP?</span></li>
-        <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: Resumen, línea respiratoria (agregá un cambio), evaluación nutricional y quincenales. <em>Martina Álvarez</em>: sífilis congénita. Generá la epicrisis y leé dos secciones.
+        <li><strong>Inicio (2 min).</strong> Las 12 cunas del servicio, los internados por nivel y las cunas libres. <em>Thiago Fernández</em>: aislamiento protector; combiná dos precauciones en otro bebé.
+          <span class="guide-ask">Preguntar: ¿cuál es el enlace al protocolo de niveles (Configuración)?</span></li>
+        <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: cargá una recepción con «foto de la planilla» e internala; los datos pasan a la ficha sin volver a cargarse.
+          <span class="guide-ask">Preguntar: ¿quién carga la recepción hoy? Pedir la planilla en blanco.</span></li>
+        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo de indicaciones Básico + Ictericia y el borrador.
+          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Nos pasan los textos de sus modelos?</span></li>
+        <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
           <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan?</span></li>
-        <li><strong>Importar (2 min).</strong> Pestaña <em>Documento</em>: procesá la nota de sala de partos y aceptá o rechazá campos.
-          <span class="guide-ask">Preguntar: ¿tienen planillas históricas o derivaciones en PDF / Word?</span></li>
-        <li><strong>Estadísticas y exportación (2 min).</strong> Tasas con denominador, filtro &lt; 1.500 g y las 7 hojas del Excel.
-          <span class="guide-ask">Preguntar: ¿son las tasas que informan? ¿Falta alguna?</span></li>
+        <li><strong>Estadísticas y exportación (3 min).</strong> Ocupación sobre las 12 cunas y tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
+          <span class="guide-ask">Preguntar: ¿son las tasas que informan? ¿Falta alguna columna?</span></li>
         <li><strong>Cierre (2 min).</strong> Volvé a las cuatro preguntas y anotá las respuestas. El diccionario CSV (Exportación) sirve como planilla de relevamiento.</li>
       </ol>`
     );

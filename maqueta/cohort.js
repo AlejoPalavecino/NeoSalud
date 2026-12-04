@@ -131,37 +131,42 @@
   //   adm/los: fecha de ingreso y días de estadía (egresados)
   // ---------------------------------------------------------------------------
   const PROFILES = [
-    // ----- Internados (15) -----
-    { ga: [25, 3], sex: "M", st: "hospitalizado", sec: "UCI", ago: 18, resp: [[0, "VMC", 55], [9, "NIPPV", 35], [14, "CPAP", 30]], respCov: "incompleta",
-      dx: ["P07.0", "P07.2", "P22.0", "Q25.0"], us: "HIV grado II", echo: { dap: "Sí", dapMed: "Ibuprofeno" }, cath: [["CVU", 0, 7], ["PICC", 7, ""]], resus: "full" },
+    // Demo para recorrer el flujo completo (PED-07): 12 cunas, 11 internados (6 casos guía + 5 de acá).
+    // ----- Internados (5) -----
     { ga: [26, 5], sex: "F", st: "hospitalizado", sec: "UTI1", ago: 32,
       lv: [[0, "UCI", "Ingreso"], [10, "UTI1", "Extubada, en CPAP estable"], [15, "UCI", "Sepsis tardía con inestabilidad hemodinámica"], [24, "UTI1", "Sepsis resuelta, sin inotrópicos"]], resp: [[0, "VMC", 50], [6, "CPAP", 30], [22, "CNAF", 28]], respCov: "completa",
       dx: ["P07.0", "P07.2", "P22.0", "P36.8"], us: "HIV grado III", echo: { dap: "Sí", dapMed: "Paracetamol" }, cath: [["CVU", 0, 6], ["PICC", 6, 24]],
       iaas: { day: 15, syndrome: "Sepsis tardía asociada a catéter", germ: "Staphylococcus epidermidis (SCN)", abx1: "Vancomicina", abx2: "Amikacina", days: 10, catheterRelated: "Sí" },
       rop: [[30, 1, "II", "No", "Control"]], transf: 2, resus: "full" },
-    { ga: [28, 2], sex: "M", st: "hospitalizado", sec: "UTI2", ago: 21, resp: [[0, "CPAP", 40], [8, "CNAF", 30], [17, "AA", 21]], respCov: "completa",
-      dx: ["P07.1", "P07.3", "P22.0", "P77"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 8]], nec: "II (confirmada)", rop: [[20, 0, "II", "No", "Control"]], resus: "vppi" },
-    { ga: [29, 4], sex: "F", st: "hospitalizado", sec: "UTI1", ago: 26, resp: [[0, "CPAP", 35], [4, "CNAF", 28], [10, "AA", 21]], respCov: "completa",
-      dx: ["P07.1", "P07.3", "P22.0"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 5]], rop: [[24, 0, "II", "No", "Control"]], twin: true },
-    { ga: [30, 6], sex: "M", st: "hospitalizado", sec: "UTI1", ago: 6, resp: [[0, "CPAP", 30], [3, "AA", 21]], respCov: "incompleta",
-      dx: ["P07.1", "P07.3", "P22.0"], us: "", echo: { dap: "No" }, missingToxo: true },
-    { ga: [31, 3], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Hisopado de vigilancia positivo para KPC", 8], ago: 12, resp: [], respCov: "completa",
-      dx: ["P07.1", "P07.3", "P59.9"], us: "Normal", echo: { dap: "No" } },
-    { ga: [33, 1], sex: "M", st: "hospitalizado", sec: "UTI2", ago: 9, resp: [[0, "CPAP", 30], [2, "AA", 21]], respCov: "completa",
-      dx: ["P07.3", "P22.1"], us: "Normal", echo: { dap: "No" } },
-    { ga: [34, 0], sex: "F", st: "hospitalizado", sec: "UTI2", ago: 5, resp: [], respCov: "completa",
-      dx: ["P07.3", "P59.9"], us: "Normal", chagas: true },
-    { ga: [35, 2], sex: "M", st: "hospitalizado", sec: "CE", ago: 14, resp: [], respCov: "completa", dx: ["P07.3", "P59.9"] },
-    { ga: [35, 6], sex: "F", st: "hospitalizado", sec: "CE", ago: 11, resp: [], respCov: "completa", dx: ["P07.3", "P70.4", "P08.1"], diabetes: true, lga: true },
-    { ga: [36, 5], sex: "M", st: "hospitalizado", sec: "CE", ago: 7, resp: [], respCov: "completa", dx: ["P05.1", "P07.3"], peg: true, missingToxo: true },
+    { ga: [31, 3], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Klebsiella pneumoniae KPC en hemocultivo", 9], ago: 16, respCov: "completa",
+      resp: [[0, "CPAP", 30], [5, "AA", 21], [9, "CNAF", 30], [13, "AA", 21]], cath: [["PICC", 2, ""]],
+      lv: [[0, "UTI1", "Ingreso"], [9, "UCI", "Sepsis tardía por KPC con inestabilidad hemodinámica"], [13, "UTI2", "Estable, sin inotrópicos ni soporte respiratorio"]],
+      iaas: { day: 9, syndrome: "Sepsis", germ: "Klebsiella pneumoniae", abx1: "Meropenem", abx2: "Amikacina", days: 14, catheterRelated: "Sí" },
+      dx: ["P07.1", "P07.3", "P36.4"], us: "Normal", echo: { dap: "No" }, rop: [[14, 0, "II", "No", "Control"]], transf: 1 },
     { ga: [37, 2], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Sífilis congénita con lesiones cutáneas, en tratamiento", 0], ago: 4, resp: [], respCov: "completa", dx: ["P59.9"], syphilis: true },
-    { ga: [38, 6], sex: "M", st: "hospitalizado", sec: "UCI", ago: 2, resp: [[0, "CPAP", 30], [1, "AA", 21]], respCov: "incompleta",
-      dx: ["P39.9", "P36.9"], earlySepsis: true },
+    { ga: [35, 2], sex: "M", st: "hospitalizado", sec: "CE", ago: 2, resp: [], respCov: "completa", dx: ["P07.3", "P59.9"], icter: true, phototherapy: "Sí" },
     { ga: [40, 1], sex: "F", st: "ingreso_incompleto", sec: "UCI", ago: 1, resp: [[0, "VMC", 40]], respCov: "incompleta",
-      dx: ["P21.0", "P91.6"], asphyxia: true, resus: "advanced" },
-    { ga: [41, 0], sex: "M", st: "hospitalizado", sec: "UTI1", ago: 3, resp: [[0, "CPAP", 40], [3, "AA", 21]], respCov: "completa",
-      dx: ["P24.0"], meconium: true, missingToxo: true },
-    // ----- Egresados (7) -----
+      dx: ["P21.0", "P91.6"], asphyxia: true, resus: "advanced", hypothermia: true },
+    // ----- Egresados (17) -----
+    { ga: [25, 3], sex: "M", st: "egresado", adm: "2026-07-15", los: 110, resp: [[0, "VMC", 55], [9, "NIPPV", 35], [14, "CPAP", 30], [60, "CNAF", 25], [80, "AA", 21]], respCov: "completa",
+      dx: ["P07.0", "P07.2", "P22.0", "P27.1", "Q25.0"], us: "HIV grado II", echo: { dap: "Sí", dapMed: "Ibuprofeno" }, cath: [["CVU", 0, 7], ["PICC", 7, 38]],
+      rop: [[35, 2, "II", "No", "Control"], [56, 3, "II", "Sí", "Láser"], [84, 0, "III", "No", "Alta oftalmológica"]], transf: 3, feeding: "Alimentación mixta", resus: "full" },
+    { ga: [28, 2], sex: "M", st: "egresado", adm: "2026-08-20", los: 62, resp: [[0, "CPAP", 40], [8, "CNAF", 30], [17, "AA", 21]], respCov: "completa", feeding: "Alimentación mixta",
+      dx: ["P07.1", "P07.3", "P22.0", "P77"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 8]], nec: "II (confirmada)", rop: [[20, 0, "II", "No", "Control"]], resus: "vppi" },
+    { ga: [29, 4], sex: "F", st: "egresado", adm: "2026-09-01", los: 55, feeding: "Lactancia materna exclusiva", resp: [[0, "CPAP", 35], [4, "CNAF", 28], [10, "AA", 21]], respCov: "completa",
+      dx: ["P07.1", "P07.3", "P22.0"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 5]], rop: [[24, 0, "II", "No", "Control"]], twin: true },
+    { ga: [30, 6], sex: "M", st: "egresado", adm: "2026-10-01", los: 38, resp: [[0, "CPAP", 30], [3, "AA", 21]], respCov: "completa",
+      dx: ["P07.1", "P07.3", "P22.0"], us: "Normal", echo: { dap: "No" }, rop: [[28, 0, "II", "No", "Control"]], feeding: "Lactancia materna exclusiva" },
+    { ga: [33, 1], sex: "M", st: "egresado", adm: "2026-10-10", los: 18, feeding: "Alimentación mixta", resp: [[0, "CPAP", 30], [2, "AA", 21]], respCov: "completa",
+      dx: ["P07.3", "P22.1"], us: "Normal", echo: { dap: "No" } },
+    { ga: [34, 0], sex: "F", st: "egresado", adm: "2026-10-25", los: 12, feeding: "Lactancia materna exclusiva", resp: [], respCov: "completa",
+      dx: ["P07.3", "P59.9"], us: "Normal", chagas: true },
+    { ga: [35, 6], sex: "F", st: "egresado", adm: "2026-11-01", los: 8, feeding: "Alimentación mixta", resp: [], respCov: "completa", dx: ["P07.3", "P70.4", "P08.1"], diabetes: true, lga: true },
+    { ga: [36, 5], sex: "M", st: "egresado", adm: "2026-11-05", los: 9, resp: [], respCov: "completa", dx: ["P05.1", "P07.3"], peg: true },
+    { ga: [38, 6], sex: "M", st: "egresado", adm: "2026-11-08", los: 9, resp: [[0, "CPAP", 30], [1, "AA", 21]], respCov: "completa",
+      dx: ["P39.9", "P36.9"], earlySepsis: true },
+    { ga: [41, 0], sex: "M", st: "egresado", adm: "2026-11-12", los: 6, resp: [[0, "CPAP", 40], [3, "AA", 21]], respCov: "completa",
+      dx: ["P24.0"], meconium: true },
     { ga: [27, 1], sex: "F", st: "egresado", adm: "2026-06-02", los: 78, resp: [[0, "VMC", 50], [3, "CPAP", 30], [12, "CNAF", 28], [24, "AA", 21]],
       respCov: "completa", dx: ["P07.0", "P07.2", "P22.0", "P27.1", "H35.1"], us: "Normal", echo: { dap: "No" }, cath: [["CVU", 0, 7], ["PICC", 7, 30]],
       rop: [[35, 1, "II", "No", "Control"], [49, 2, "II", "No", "Control"], [70, 0, "III", "No", "Alta oftalmológica"]], transf: 2, feeding: "Alimentación mixta", resus: "full" },
@@ -261,6 +266,7 @@
       if (pr.twin) { a.chorionicity = "Bicorial biamniótico"; a.birthOrder = 2; }
       if (pr.diabetes) { a.diabetesType = "Gestacional"; a.diabetesTx = rnd() < 0.5 ? "Insulina" : "Dieta"; }
       if (pr.syphilis) a.syphilisTx = "Sin tratamiento";
+      if (pr.icter) { a.indicationProfile = "tpl-basico"; a.indicationAddons = ["tpl-icter"]; }
       if (a.rpo === "Sí") { a.rpoHours = pr.earlySepsis ? 30 : between(19, 40); a.chorio = pr.earlySepsis ? "Sí" : "No"; }
       else a.rpoHours = (i * 5) % 13; // sin usar el generador aleatorio: no altera el resto de la cohorte
       a.maternalAbx = a.gbs === "Positivo" ? "Ampicilina >= 4 h" : a.rpo === "Sí" ? "Sin antibióticos / < 2 h" : "No requerido";
@@ -296,6 +302,8 @@
         if (gw < 34) { h.minWeight = Math.round(birthWeight * 0.9 / 5) * 5; h.minWeightDay = between(3, 6); }
         h.cardio = { echo: pr.echo ? "Sí" : "", chd: pr.echo ? "No" : "", dap: pr.echo ? pr.echo.dap : "", dapMed: pr.echo && pr.echo.dapMed ? pr.echo.dapMed : "", dapInvasive: pr.echo && pr.echo.dap === "Sí" ? "No" : "" };
         h.neuro = { apnea: gw < 32 ? "Sí" : "No", seizures: pr.asphyxia ? "Sí" : "No", cranialUs: pr.us === undefined ? "" : pr.us, mri: "", hydrocephalus: pr.us ? "No" : "", hydroSurgery: "" };
+        if (pr.hypothermia) h.neuro.therapeuticHypothermia = "Sí";
+        if (pr.phototherapy) h.phototherapy = pr.phototherapy;
         if (pr.chagas) h.chagasRn = "Micrométodo negativo · serología a los 10 meses";
         if (pr.syphilis) h.syphilisRn = "Penicilina 10 días";
       }
@@ -399,6 +407,92 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Demo completa (PED-07): completa las variables que la cohorte dejaba vacías con valores ficticios
+  // coherentes con el perfil de cada bebé, para que el médico recorra el flujo entero. Los ingresos
+  // pendientes (demoGaps) quedan con huecos a propósito: muestran «Sin responder».
+  // ---------------------------------------------------------------------------
+  const FATHERS = ["Matías", "Lucas", "Nicolás", "Diego", "Martín", "Ezequiel", "Gonzalo", "Leandro", "Pablo", "Sebastián", "Cristian", "Hernán"];
+  const DEMO_EXTRAS = {
+    // Aislamiento protector: inmunocomprometido sin infección (pedido del médico, audio 2).
+    "NEO-2026-000006": (p) => { p.isolation = { active: true, types: ["Protector"], reason: "Neutropenia severa (RAN < 500) sin infección", since: addDays(p.admitDate, 3) }; }
+  };
+
+  function completeDemo(p, i) {
+    if (p.status === "ingreso_incompleto") { p.demoGaps = true; return; }
+    const a = p.admission || (p.admission = {});
+    const h = p.hosp || (p.hosp = {});
+    const d = p.discharge || (p.discharge = {});
+    const empty = (v) => v === undefined || v === null || v === "" || (Array.isArray(v) && !v.length);
+    const set = (obj, k, v) => { if (empty(obj[k])) obj[k] = v; };
+    const ga = Number(p.gaWeeks);
+    const bw = Number(p.birthWeight);
+    const preterm = ga < 37;
+    const surname = String(p.fullName || "").split(" ").slice(-1)[0];
+
+    // Ingreso
+    set(a, "fatherName", `${FATHERS[i % FATHERS.length]} ${surname}`);
+    set(a, "idBand", "Sí");
+    set(a, "gaMethod", i % 4 === 1 ? "FUM confiable" : "Ecografía precoz (< 20 sem)");
+    set(a, "substanceUse", i % 11 === 7 ? "Tabaco" : "No");
+    set(a, "veganDiet", "No");
+    set(a, "otherSerology", "No se solicitaron otras");
+    set(a, "cordClamping", ga < 32 || a.resuscitation === "Sí" ? "Inmediato (< 30 s)" : "Tardío (≥ 30–60 s)");
+    if (Number(a.apgar5) < 7) set(a, "apgar10", Math.min(10, Number(a.apgar5) + 2));
+    set(a, "chorioHisto", "No");
+    if (a.resuscitation === "Sí") set(a, "drSurfactant", ga < 28 ? "Sí" : "No");
+    set(a, "toxo", "IgG reactiva (inmune)");
+    set(a, "rpoHours", a.rpo === "Sí" ? 20 : 0);
+    set(a, "hba1c", 5.8);
+    if (bw >= 500 && bw <= 1500) set(a, "lifeThreateningMalformation", "No");
+    if (ga >= 34) set(a, "examStatus", a.resuscitation === "Sí" ? "Equívoco" : "Buen aspecto");
+
+    // Hospitalización
+    set(h, "sdr", ga < 34 && (h.respEvents || []).some((e) => e.modality !== "AA") ? "Sí" : "No");
+    set(h, "surfactant", h.surfactantDoses ? "Sí" : "No");
+    set(h, "pneumothorax", "No");
+    set(h, "earlySepsis", "No");
+    set(h, "nec", "No");
+    set(h, "sip", "No");
+    set(h, "colonization", (p.isolation && p.isolation.active && /KPC/.test(p.isolation.reason || "")) ? "Sí" : "No");
+    if (h.colonization === "Sí") set(h, "colonizationDetail", "Klebsiella pneumoniae productora de carbapenemasa (KPC)");
+    set(h, "npt", ga < 32 ? "Sí" : "No");
+    set(h, "enteralFullDay", ga < 28 ? 16 : ga < 32 ? 10 : ga < 35 ? 4 : 1);
+    set(h, "b12Study", "No");
+    if (ga < 34) { set(h, "zincDay", 14); set(h, "ironDay", 28); set(h, "vitDDay", 14); }
+    else { set(h, "ironDay", 30); set(h, "vitDDay", 7); }
+    if (ga < 32 || bw < 1500) set(h, "biweeklyLabs", "Sí");
+    set(h, "minWeight", Math.round((bw * (preterm ? 0.9 : 0.94)) / 5) * 5);
+    set(h, "minWeightDay", preterm ? 5 : 3);
+    h.cardio = h.cardio || {};
+    set(h.cardio, "echo", ga < 32 ? "Sí" : "No");
+    set(h.cardio, "chd", "No");
+    h.neuro = h.neuro || {};
+    set(h.neuro, "apnea", ga < 32 ? "Sí" : "No");
+    set(h.neuro, "seizures", "No");
+    // Formato viejo de la guía («Normal», «No realizada») → «¿Se realizó?» + hallazgo; si no, la poda lo borraría.
+    const legacy = (doneKey, valKey) => {
+      const v = h.neuro[valKey];
+      if (!empty(h.neuro[doneKey]) || empty(v)) return false;
+      h.neuro[doneKey] = v === "No realizada" ? "No" : "Sí";
+      h.neuro[valKey] = v === "No realizada" ? "" : v === "Normal" ? "Sin hallazgos" : v;
+      return true;
+    };
+    if (!legacy("usDone", "cranialUs") && empty(h.neuro.usDone)) {
+      if (ga < 34) { h.neuro.usDone = "Sí"; h.neuro.cranialUs = "Sin hallazgos"; } else h.neuro.usDone = "No";
+    }
+    if (!legacy("mriDone", "mri") && empty(h.neuro.mriDone)) h.neuro.mriDone = "No";
+    if (h.neuro.usDone === "Sí" || h.neuro.mriDone === "Sí") set(h.neuro, "hydrocephalus", "No");
+    set(h, "otherProcedures", "No");
+    if (h.nec === "Sí") { set(h, "necStage", "II (confirmada)"); set(h, "necSurgery", "No"); }
+
+    // Egreso
+    if (p.status === "fallecido") set(d, "deathImmediate", "Falla multiorgánica");
+    if (d.homeO2 === "Sí") set(d, "homeO2Flow", 0.5);
+
+    if (DEMO_EXTRAS[p.id]) DEMO_EXTRAS[p.id](p);
+  }
+
+  // ---------------------------------------------------------------------------
   // Recepciones (PED-06): libro de todos los nacimientos recibidos en sala de partos, se internen o no.
   // Los internados nacidos en el último mes en la institución tienen su recepción vinculada; el resto
   // son recién nacidos que fueron a internación conjunta con su madre. Datos 100 % ficticios.
@@ -449,5 +543,5 @@
     return out.map((r, i) => Object.assign({ id: `REC-2026-${String(out.length - i).padStart(4, "0")}` }, r));
   }
 
-  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, generateReceptions, REC_KEYS, REC_PATIENT_KEYS };
+  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, completeDemo, generateReceptions, REC_KEYS, REC_PATIENT_KEYS };
 })(window);

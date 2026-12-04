@@ -56,11 +56,11 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - **Blocker:** none
 
 ### TASK-006 — Demo completa y guía (PED-07)
-- **State:** IN_PROGRESS
-- **Depends on:** TASK-001..TASK-005
+- **State:** DONE
+- **Depends on:** TASK-001, TASK-002, TASK-003, TASK-004, TASK-005
 - **Owner:** orchestrator
 - **Acceptance:** ≤ 12 internados, fichas completas, recorridos de punta a punta, guía y guion actualizados.
-- **Evidence:** —
+- **Evidence:** `node maqueta/tests/verificar-demo.js` → «30 pacientes, 9 internados, completitud media 95 %, 29 recepciones · todo verde»: ≤ 12 internados; cada ficha ≥ 90 % de las preguntas que corresponden (salvo los dos ingresos pendientes, a propósito); todas las pestañas con datos; recorridos presentes (24+2 por los cuatro niveles hasta el alta, 31+3 con sepsis tardía por KPC y contacto, protector, CE + Ictericia, fallecido, ingreso pendiente, hipotermia terapéutica, recepción sin internación); antibióticos dentro de la lista cerrada (RED con «Colistina», que la ficha no permite elegir; GREEN con Amikacina). `verificar-exportacion.js` y `verificar-calculadoras.js` verdes. Navegador con la maqueta reiniciada: Inicio «9 internados · 3 cunas libres de 12 · 3 en aislamiento»; Thiago con aislamiento protector; Juan Cruz con Básico + Ictericia; el guion nuevo se ve en «Guion de recorridos»; consola sin errores nuevos. Se corrigió de paso que la poda de ramas borraba la ecografía y la RMN de las fichas de la guía (formato viejo sin «¿se realizó?»). Contraste: 36/265 fallan a propósito (`drafts.test.ts` 30, `stats-tabs.test.ts` 6).
 - **Blocker:** none
 
 ### TASK-007 — Confirmar con el médico (D5–D7)

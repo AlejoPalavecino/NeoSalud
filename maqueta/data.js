@@ -1094,6 +1094,7 @@
     const SCH = global.NEOSALUD_SCHEMA;
     if (SCH) patients.forEach((p) => SCH.migrateAdmissionV4(p));
     if (COHORT && COHORT.fillV4Demo) patients.forEach((p, i) => COHORT.fillV4Demo(p, i));
+    if (COHORT && COHORT.completeDemo) patients.forEach((p, i) => COHORT.completeDemo(p, i));
     if (SCH) patients.forEach((p) => SCH.discardClosedBranches(p));
 
     const sampleImportBatches = {

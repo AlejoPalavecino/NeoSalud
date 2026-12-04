@@ -54,10 +54,11 @@ Un tablero para empezar la guardia: internados y cunas libres, ingresos y egreso
 
 - **Para resolver:** firmas pendientes, registros con problemas (por ejemplo, un cambio respiratorio sin modalidad) y cronologías abiertas. Cada línea abre al paciente en la pestaña justa.
 - **Actividad reciente:** lo último que quedó en la bitácora.
-- **Mapa de cunas** por nivel de cuidados (UCI, UTI 1, UTI 2, Cuidados especiales), con búsqueda por nombre, HC o DNI de la madre. Una **cuna libre** abre el ingreso rápido con el nivel ya elegido. Los bebés en aislamiento llevan una insignia, sin importar el nivel.
-- En la historia del paciente, **Cambiar nivel de cuidados** pide fecha y motivo y lo deja en el recorrido (visible en el Resumen de Internación); **Indicar aislamiento** registra tipo, motivo y fecha.
+- **Las 12 cunas del servicio** son intercambiables: el mapa agrupa a los internados por el nivel que eligió el médico (UCI, UTI 1, UTI 2, Cuidados especiales) y aparte muestra las **cunas libres** («3 de 12» en la demo). Una cuna libre abre el ingreso rápido y el nivel se elige ahí. Si hay más internados que cunas, la maqueta **avisa la sobreocupación sin bloquear** el ingreso. La cantidad de cunas se cambia en Configuración.
+- En la historia del paciente, **Cambiar nivel de cuidados** pide fecha y motivo y lo deja en el recorrido (visible en el Resumen de Internación). Si en Configuración se carga el enlace al protocolo de niveles, aparece «Ver protocolo» junto al selector.
+- **Indicar aislamiento** permite combinar **contacto, gotas, respiratorio y protector** (este último para el inmunocomprometido sin infección: *Thiago Fernández*). *Emilia Flores* está en aislamiento de contacto por KPC.
 
-**Preguntar:** ¿qué quieren ver primero al empezar una guardia? ¿Cuántas cunas tiene cada nivel de cuidados? ¿Qué criterios usan para escalar o descender de nivel? ¿Qué tipos de aislamiento registran?
+**Preguntar:** ¿qué quieren ver primero al empezar una guardia? ¿Cuál es el enlace al protocolo de niveles que usan?
 
 ### 3.2 Ingreso
 
@@ -75,11 +76,12 @@ Seis secciones que se pliegan: identificación y nacimiento, edad gestacional y 
 2. **Antropometría:** peso, talla y PC con Z-score y percentil en **Fenton 2025 e Intergrowth-21st** lado a lado; avisa si las dos referencias no coinciden en PEG/AEG/GEG.
 3. **Patologías obstétricas (modelo Santa María):** 22 casillas más **HTA crónica**; «Sin patología» desmarca las demás. SHIE abre sus seis categorías, y SHIE o HTA crónica se agrupan en **«Trastornos hipertensivos del embarazo»** (*Sofía Benítez*). Diabetes, RPO / Infección ovular (corioamnionitis clínica e histológica, aun sin RPO), Embarazo múltiple y Otros abren su bloque. Marcar «Portadora de EGB» deja EGB = Positivo. Corticoides con «curso completo + refuerzo» y **medicación materna** en texto libre.
 4. **Serologías:** se suman **HCV**, **CMV** (IgG+/IgM− · IgG− · IgG+/IgM+) y **otras** en texto libre.
-5. **Calculadoras:** *Mateo Cabrera (38+4)* muestra **Kaiser** con la fórmula verificada contra la calculadora oficial (40 casos), las 4 categorías de antibióticos, la conducta para cada examen clínico y el botón **«Verificar en la calculadora oficial»**. *Francisco Herrera (25+3, 660 g)* muestra **CRIB II** (EG 22–32 sem; el EB sale de **Gases en sangre**) y los dos predictores **Neocosur** (muerte, 500–1.500 g; HIC grave, 500–1.249 g) con los datos tomados de la ficha y el botón para calcularlos en neocosur.org.
+5. **Calculadoras:** *Mateo Cabrera (38+4)* muestra **Kaiser** con la fórmula verificada contra la calculadora oficial (40 casos), las 4 categorías de antibióticos, la conducta para cada examen clínico y el botón **«Verificar en la calculadora oficial»**. *Alma Ríos (24+2, 640 g)* muestra **CRIB II** (EG 22–32 sem; el EB sale de **Gases en sangre**) y los dos predictores **Neocosur** (muerte, 500–1.500 g; HIC grave, 500–1.249 g) con los datos tomados de la ficha y el botón para calcularlos en neocosur.org.
 6. **Recepción:** sin «asfixia perinatal» (pasa a diagnóstico P21); VPPI, CPAP, TET, masaje, adrenalina, FiO₂ y surfactante solo con «Reanimación: Sí»; **gases en sangre** (cordón o punción arterial/venosa) con pH, HCO₃ y EB. La hipotermia terapéutica está en Hospitalización → Neurológico.
 7. **Diagnósticos:** **SNOMED CT obligatorio** y CIE-10 opcional; se busca por cualquiera de los dos códigos o por texto. Si no hay equivalente 1:1 (p. ej. P36.0) se pide el concepto a mano, y se pueden agregar conceptos SNOMED CT sin CIE-10. Sin SNOMED CT no se valida el ingreso.
-8. **Borrador:** sin cobertura ni procedencia; antecedentes maternos (edad, fórmula, patologías, serologías, medicación), parto y recepción, antropometría con las dos referencias, **examen físico por sistema** (respiratorio, cardiovascular, abdomen, neurológico, genitales) y, con **«Perfil de indicaciones»**, la plantilla elegida más las sugerencias automáticas.
-5. **Desfasaje y enmienda:** en un ingreso firmado, cambiar una serología muestra qué cambió. El documento firmado no se toca: **Crear enmienda** pide un motivo y conserva la versión anterior.
+8. **Indicaciones:** el modelo viene **preseleccionado por el nivel** (UCI, UTI o Básico) y se cambia con un clic. Se le suman complementos: **Respiratorio** (solo si el bebé tiene soporte; si no, aparece deshabilitado con el motivo) e **Ictericia** (*Juan Cruz Fernández*, cuidados especiales con luminoterapia). Los textos de los modelos son de ejemplo hasta que el servicio mande los suyos.
+9. **Borrador:** sin cobertura ni procedencia; antecedentes maternos (edad, fórmula, patologías, serologías, medicación), parto y recepción, antropometría con las dos referencias, **examen físico por sistema** (respiratorio, cardiovascular, abdomen, neurológico, genitales) y la sección «Indicaciones de ingreso · Modelo X + complementos».
+10. **Desfasaje y enmienda:** en un ingreso firmado, cambiar una serología muestra qué cambió. El documento firmado no se toca: **Crear enmienda** pide un motivo y conserva la versión anterior.
 
 **Preguntar:**
 
@@ -92,15 +94,15 @@ Seis secciones que se pliegan: identificación y nacimiento, edad gestacional y 
 
 A la izquierda, los pacientes (internados, egresados o todos, con buscador); a la derecha, la cabecera del bebé y una pestaña por sistema: **Resumen, Respiratorio, Cardiovascular, Infeccioso, Nutrición y crecimiento, Prematurez, Neurológico, Hematología, Accesos vasculares, Procedimientos y Epicrisis y egreso**. Cada pestaña muestra cuántas preguntas quedan sin responder. Incluye todo lo relevado del sistema de referencia (ver `docs/07-hospitalizacion-epicrisis-referencia.md`).
 
-**Mostrar con *Alma Ríos (24+2)*:**
+**Mostrar con *Alma Ríos (24+2)*,** que recorrió UCI → UTI 1 → UTI 2 → Cuidados especiales hasta el alta, con ROP, DBP y dos IAAS:
 
 1. **Resumen:** una tarjeta por sistema con su estado y los datos clave.
 2. **Respiratorio:** la línea de tiempo con su resumen calculado (días por modalidad, O₂ al día 28 y a las 36 semanas, **DBP Jensen y Bancalari**). «Agregar cambio» abre el formulario con el mosaico de 10 modalidades; con cánula aparece el flujo y con «Fecha y hora» aparece la hora. Guardar un cambio sin modalidad muestra el aviso con «Ir al cambio».
 3. **Sí / No con un clic:** marcar «Neumotórax: Sí» abre «Requirió drenaje pleural»; volver a «No» lo descarta y queda en la auditoría.
 4. **Nutrición y crecimiento:** la evaluación nutricional seriada calcula sola la ganancia de peso (g/kg/día y g/semana) y el crecimiento de talla y perímetro cefálico.
 5. **Prematurez:** exámenes quincenales del día 15 al 120, con aviso cuando un control cae fuera de la ventana de ± 4 días; controles de ROP con el peor estadio calculado. En un bebé de término la pestaña dice «No aplica» y por qué.
-6. **Infeccioso:** episodios de IAAS con germen y antibióticos de lista cerrada; ramas de **transmisión vertical** si la serología materna fue reactiva (*Delfina Herrera*, Chagas; *Martina Álvarez*, sífilis congénita).
-7. **Epicrisis y egreso:** condición y destino; con *Fallecido* se abren causas, lugar y autopsia. Pesquisas (FEI, OEA, oximetría, reflejo rojo) y vacunas. **Generar epicrisis** arma el texto por sistemas, incluida la secuencia de soporte respiratorio cambio por cambio. Lo que falta responder lleva a cada campo.
+6. **Infeccioso:** episodios de IAAS con germen y antibióticos de lista cerrada; ramas de **transmisión vertical** si la serología materna fue reactiva (*Mía Medina*, Chagas; *Julieta Herrera*, sífilis sin tratamiento materno).
+7. **Epicrisis y egreso:** condición y destino; con *Fallecido* se abren causas, lugar y autopsia (*Bautista Silva*). Pesquisas (FEI, OEA, oximetría, reflejo rojo) y vacunas. **Generar epicrisis** arma el texto por sistemas, incluida la secuencia de soporte respiratorio cambio por cambio. Lo que falta responder lleva a cada campo.
 
 **Preguntar:** ¿registran por evento (cuando algo cambia) o día por día? ¿Usan los laboratorios quincenales del prematuro? ¿El orden de la epicrisis es el que usan? ¿Qué pesquisas y vacunas controlan al alta? ¿Quién firma la epicrisis de un fallecido?
 
@@ -127,12 +129,14 @@ Siete secciones:
 - **Morbilidad por EG:** una tabla cruzada por grupo de edad gestacional (mortalidad, DBP, HIV III–IV, NEC, ROP grave, sepsis tardía y estadía).
 - **Pacientes:** la lista de la cohorte; cada fila abre al bebé en Hospitalización y epicrisis y se descarga en CSV (sin nombres para los roles que no exportan datos identificados).
 
-**Mostrar:** con la cohorte completa, DBP 2/5 (40 %) y mortalidad 9,1 %. Filtrar por peso `< 1.500 g` (11 pacientes, DBP 2/4) y después sumar «Últimos 30 días». Abrir *Morbilidad por EG*.
-**Preguntar:** ¿estas son las tasas que informan a Jefatura y Dirección? ¿Falta alguna (ocupación y giro cama, mortalidad por franja de peso, hipotermia al ingreso)? ¿Qué población define el riesgo para HIV y DAP? ¿Qué cortes de período usan (mensual, anual)?
+**Mostrar:** con la cohorte completa, las tasas con su denominador y la **ocupación del servicio** sobre las 12 cunas (Población). Filtrar por peso `< 1.500 g` y después sumar «Últimos 30 días». Abrir *Morbilidad por EG*.
+**Preguntar:** ¿estas son las tasas que informan a Jefatura y Dirección? ¿Falta alguna (giro cama, mortalidad por franja de peso, hipotermia al ingreso)? ¿Qué población define el riesgo para HIV y DAP? ¿Qué cortes de período usan (mensual, anual)?
 
 ### 3.7 Exportación
 
 **Mostrar:** el Excel maestro de **7 hojas**, con «Cómo leer los valores», «Tasas de morbilidad» y el **diccionario de datos**, que lista todas las variables con su estado (núcleo, a confirmar o derivada). El diccionario se descarga en CSV.
+
+La **base maestra** y la **pseudonimizada** traen **todas las variables** (una columna por cada pregunta de las fichas, 175) más **42 derivadas**: días en UCI / UTI 1 / UTI 2 / CE, cambios de nivel, días por modalidad respiratoria (VM, VAFO, VNI, CPAP, CNAF, O₂), DBP, días de cada catéter, IAAS, días de antibióticos, ROP, nutrición, estadía. Vacío = sin responder; **NA** = no corresponde (rama cerrada o sección que no aplica). Nunca se completa con 0 ni «No». La pseudonimizada saca nombres, DNI, HC y hora de nacimiento y deja las fechas en mes/año.
 **Preguntar:** ¿a quién le envían datos (red neonatal, Ministerio, comité de infecciones) y en qué formato?
 
 > **Tip para la reunión:** descargar el diccionario CSV antes de empezar. Sirve como planilla de relevamiento: una fila por variable para marcar si se usa, si sobra o si falta algo.
@@ -146,13 +150,40 @@ Siete secciones:
 
 ---
 
+### 3.9 Recepciones (libro de nacimientos)
+
+Una sección propia con **todos los nacimientos** del hospital, se internen o no (la demo trae los del último mes). Arriba, indicadores de recepción (reanimación, internados, prematuros); abajo, la lista con buscador y filtro por destino (internación conjunta, neonatología, derivado).
+
+**Mostrar:** «Nueva recepción» y la variante **«Cargar foto de la planilla»**, que muestra una planilla ficticia al lado del formulario: la carga sigue siendo a mano (no hay lectura automática de la foto, «A confirmar»). «¿Requirió reanimación? Sí» abre VPPI, CPAP, TET, masaje y adrenalina. En un nacimiento con destino Neonatología, **«Internar»** crea el ingreso con los datos de la recepción: en la ficha quedan **leídos, «tomados de Recepciones»**, porque cada dato se carga una sola vez.
+
+**Preguntar:** ¿quién carga la recepción hoy? ¿La planilla en papel tiene más campos que estos? (Pedir una en blanco.)
+
+### Casos de la demo
+
+| Para mostrar | Paciente |
+| --- | --- |
+| Prematuro extremo que recorre los cuatro niveles hasta el alta | *Alma Ríos* (24+2), *Facundo Aguirre* (25+3, láser por ROP) |
+| Sube y baja de nivel | *Guadalupe Herrera* (26+5): UCI → UTI 1 → UCI → UTI 1 |
+| Prematuro moderado con sepsis tardía por KPC y aislamiento de contacto | *Emilia Flores* (31+3) |
+| Aislamiento protector | *Thiago Fernández* (31+2) |
+| Ictericia en cuidados especiales (modelo Básico + Ictericia) | *Juan Cruz Fernández* (35+2) |
+| Sífilis materna sin tratamiento | *Julieta Herrera* (37+2) |
+| Asfixia con hipotermia terapéutica, ingreso pendiente | *Agustina Medina* (40+1) |
+| Ingreso pendiente con datos por completar | *Lucas Pereyra* (35+6) |
+| Fallecido | *Bautista Silva* (25+0) |
+| Kaiser | *Mateo Cabrera* (38+4) |
+
+Las fichas de la demo están completas (95 % de las preguntas que corresponden, en promedio): lo que queda «Sin responder» es a propósito (los ingresos pendientes) o no se haría en la práctica (Apgar a los 10 minutos con Apgar 5 normal). `node maqueta/tests/verificar-demo.js` lo comprueba.
+
+---
+
 ## 4. Guion sugerido de 15 minutos
 
-1. **0–2 · Perfiles e Inicio:** la pantalla de perfiles con sus permisos; entrar como jefatura y recorrer el tablero. Volver a perfiles y entrar como *Dirección* para mostrar la vista de solo lectura.
-2. **2–6 · Ingreso:** crear un paciente con solo el nombre desde Ingreso. Abrir *Mateo Cabrera* (Kaiser y verificación oficial) y *Francisco Herrera* (CRIB II y los dos Neocosur). Marcar y desmarcar patologías obstétricas (Embarazo múltiple, Infección ovular). Elegir un perfil de indicaciones y regenerar el borrador. Recorrer las etiquetas «A confirmar» y preguntar cuáles usan.
-3. **6–9 · Hospitalización y epicrisis:** *Alma Ríos* → Resumen, línea respiratoria (agregar un cambio), evaluación nutricional y quincenales. *Martina Álvarez* → sífilis congénita. Generar la epicrisis y leer dos secciones en voz alta.
-4. **9–11 · Importación:** procesar la nota de sala de partos y aceptar o rechazar campos.
-5. **11–13 · Estadísticas y exportación:** tasas con denominador y las 7 hojas del Excel.
+1. **0–2 · Perfiles e Inicio:** entrar como jefatura; las 12 cunas, los internados por nivel y las cunas libres. Abrir *Thiago Fernández* y mostrar el aislamiento protector; combinar dos precauciones en otro bebé.
+2. **2–4 · Recepciones:** el libro de nacimientos, cargar una recepción con «foto de la planilla» e internar un nacimiento: los datos pasan a la ficha sin cargarse de nuevo.
+3. **4–7 · Ingreso:** *Mateo Cabrera* (Kaiser) y *Alma Ríos* (CRIB II). En *Juan Cruz Fernández*, el modelo de indicaciones Básico + Ictericia y el borrador. Recorrer las etiquetas «A confirmar».
+4. **7–10 · Hospitalización y epicrisis:** *Alma Ríos* → recorrido por los cuatro niveles, línea respiratoria, quincenales y ROP; generar la epicrisis. *Emilia Flores* → sepsis por KPC. *Julieta Herrera* → sífilis.
+5. **10–13 · Estadísticas y exportación:** ocupación sobre 12 cunas y tasas con denominador; descargar la base maestra y mostrar los días por nivel, por modalidad respiratoria y por catéter.
 6. **13–15 · Cierre:** volver a las cuatro preguntas y anotar las respuestas.
 
 ---
