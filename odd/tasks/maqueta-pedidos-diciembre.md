@@ -48,15 +48,15 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - **Blocker:** none
 
 ### TASK-005 — Recepciones (PED-06)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Libro de nacimientos, alta por formulario o foto simulada, «Internar» sin duplicar datos.
-- **Evidence:** —
+- **Evidence:** Navegador: sección «Recepciones» en el menú con 34 nacimientos ficticios del último mes (16 vinculados a internados, «Ver ingreso»), KPIs de reanimación 18 %, internados 47 %, prematuros; buscador y filtro por destino. «Cargar foto de la planilla» abre la planilla ficticia junto al formulario (sin OCR, «A confirmar»); «¿Requirió reanimación? Sí» abre VPPI/CPAP/TET… y «Destino Neonatología» abre el nivel; al guardar, lo de ramas cerradas se descarta. «Internar» crea `RN de Valeria Quiroga` en UTI 1 con 16 datos tomados de la recepción, que en la ficha quedan deshabilitados con «Tomado de Recepciones (REC-2026-0035, 21/11/2026)»; queda en la auditoría. Dirección no ve los botones de alta. Desvío de la spec: los indicadores de recepciones están en la propia sección, no en Estadísticas.
 - **Blocker:** none
 
 ### TASK-006 — Demo completa y guía (PED-07)
-- **State:** PLANNED
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-001..TASK-005
 - **Owner:** orchestrator
 - **Acceptance:** ≤ 12 internados, fichas completas, recorridos de punta a punta, guía y guion actualizados.

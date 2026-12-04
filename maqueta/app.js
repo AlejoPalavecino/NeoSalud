@@ -3,6 +3,7 @@
   const ENG = window.NEOSALUD_ENGINE;
   const SCHEMA = window.NEOSALUD_SCHEMA;
   const TL = window.NEOSALUD_TIMELINES;
+  const COHORT = window.NEOSALUD_COHORT;
   const STORAGE_KEY = "neosalud.maqueta.v1";
 
   let state = loadState();
@@ -103,6 +104,7 @@
     }
     if (!st.kaiserVersion) st.kaiserVersion = "2024";
     if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
+    if (!Array.isArray(st.receptions)) st.receptions = null; // se genera al final, con los pacientes ya preparados
     if (st.levelProtocol === undefined) st.levelProtocol = "";
     st.patients.forEach((p) => {
       SCHEMA.migrateAdmissionV4(p);
@@ -112,6 +114,7 @@
       fillDerivedAnswers(p);
       DATA.ensureCareFields(p, ENG.REF_DATE);
     });
+    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
 
@@ -250,6 +253,7 @@
     const paths = {
       home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
       users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      baby: '<circle cx="12" cy="8" r="4"/><path d="M6 21v-1a6 6 0 0 1 12 0v1"/><path d="M10.5 7.5h.01M13.5 7.5h.01"/>',
       clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="M9 11h6M9 15h4"/>',
       activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
       file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
@@ -302,6 +306,8 @@
 
   function closeModal() {
     document.getElementById("modal-backdrop").hidden = true;
+    document.querySelector(".modal-dialog")?.classList.remove("modal-wide");
+    ui.recDraft = null;
   }
 
   function renderNav() {
@@ -312,6 +318,7 @@
     // Accesos por tarea (docs/08 §2). Administración solo para quien administra usuarios.
     const items = [
       { id: "unidad", label: "Inicio", icon: "home", count: activeCount, hint: "internados" },
+      { id: "recepciones", label: "Recepciones", icon: "baby", count: null },
       { id: "ingresos", label: "Ingreso", icon: "clipboard", count: unsignedAdm || null, hint: "ingresos sin firmar" },
       { id: "he", label: "Hospitalización y epicrisis", icon: "activity", count: null },
       { id: "importar", label: "Importar datos", icon: "upload", count: pendingImport || null, hint: "filas por revisar" },
@@ -343,6 +350,7 @@
 
     const titles = {
       unidad: "Inicio",
+      recepciones: "Recepciones",
       ingresos: "Ingreso",
       he: "Hospitalización y epicrisis",
       importar: "Importar datos",
@@ -547,6 +555,9 @@
     const v = SCHEMA.readField(p, f);
     const id = `fx-${f.key}`;
     const dataAttr = `data-sfield="${f.key}"`;
+    // Dato único: lo cargado en Recepciones se muestra leído en la ficha, no se vuelve a cargar.
+    const fromRec = fromReception(p, f.key);
+    if (fromRec) canEdit = false;
     const dis = canEdit ? "" : "disabled";
     let control;
     if (f.type === "yesno") {
@@ -597,7 +608,9 @@
       : "";
     const mark = parent ? `<span class="branch-mark" aria-hidden="true">↳</span>` : "";
     const wide = f.type === "textarea" || f.type === "checkgroup" ? " field-wide" : "";
-    const help = f.help ? `<span class="field-hint">${esc(f.help)}</span>` : "";
+    const help = fromRec
+      ? `<span class="field-hint from-reception">Tomado de Recepciones (${esc(fromRec.id)}, ${esc(ENG.fmtDate(fromRec.date))}): se carga una sola vez.</span>`
+      : f.help ? `<span class="field-hint">${esc(f.help)}</span>` : "";
     const rowStart = f.rowStart ? " row-start" : "";
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
@@ -1694,6 +1707,213 @@
           ${active.some((p) => !p.sector) ? `<section class="sector"><h3 class="sector-title">Sin nivel de cuidados asignado</h3><div class="cuna-grid">${active.filter((p) => !p.sector).map(cunaHtml).join("")}</div></section>` : ""}
         </div>
       </section>`;
+  }
+
+  // ===================== RECEPCIONES (PED-06) =====================
+  // Libro de recepción de nacimientos: todos los recién nacidos recibidos, se internen o no.
+  // Se carga con un formulario corto o transcribiendo la foto de la planilla (simulación: sin OCR).
+  const REC_DESTINATIONS = ["Internación conjunta", "Neonatología", "Derivado a otra institución", "Fallecido en sala de partos"];
+
+  function fromReception(p, key) {
+    const link = p && p.admission && p.admission.fromReception;
+    if (!link || !(link.keys || []).includes(key)) return null;
+    return (state.receptions || []).find((r) => r.id === link.id) || null;
+  }
+
+  function recFields() {
+    return COHORT.REC_PATIENT_KEYS.concat(COHORT.REC_KEYS).map((k) => SCHEMA.FIELD_BY_KEY[k]).filter(Boolean);
+  }
+
+  function recVisible(f, vals) {
+    const c = f.showIf;
+    if (!c) return true;
+    const parent = SCHEMA.FIELD_BY_KEY[c.key];
+    if (parent && parent.showIf && !recVisible(parent, vals)) return false;
+    const v = vals[c.key];
+    return c.eq !== undefined ? v === c.eq : c.in ? c.in.includes(v) : true;
+  }
+
+  function recDisplay(r, key) {
+    const v = r.f[key];
+    if (v === "" || v === undefined || v === null) return "—";
+    const f = SCHEMA.FIELD_BY_KEY[key];
+    return f ? fieldDisplayValue(f, v) : String(v);
+  }
+
+  function viewRecepciones() {
+    const r = activeRole();
+    const canAdd = r.permissions.createPatient;
+    const all = state.receptions || [];
+    const q = fold(ui.recSearch || "");
+    const dest = ui.recDest || "all";
+    const list = all.filter((x) => (dest === "all" || x.destination === dest)
+      && (!q || fold(`${x.id} ${x.f.motherName} ${x.f.motherDni} ${x.receivedBy}`).includes(q)))
+      .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+    const n = all.length;
+    const pct = (k) => (n ? Math.round((100 * k) / n) : 0);
+    const resus = all.filter((x) => x.f.resuscitation === "Sí").length;
+    const toNeo = all.filter((x) => x.destination === "Neonatología").length;
+    const preterm = all.filter((x) => ENG.num(x.f.gaWeeks) !== null && ENG.num(x.f.gaWeeks) < 37).length;
+    const lbw = all.filter((x) => ENG.num(x.f.birthWeight) !== null && ENG.num(x.f.birthWeight) < 2500).length;
+    const recKpi = (label, value, note) => `
+      <div class="kpi kpi-static"><span class="kpi-label">${esc(label)}</span><span class="kpi-value num">${value}</span><span class="kpi-note">${esc(note)}</span></div>`;
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Recepciones</h1>
+          <p class="page-desc">Libro de recepción de nacimientos: todos los recién nacidos recibidos en sala de partos, se internen o no. Si se internan, «Internar» abre el ingreso con estos datos ya cargados.</p>
+        </div>
+        <div class="page-actions">
+          ${canAdd ? `<button class="btn btn-secondary" type="button" data-rec-new="foto">Cargar foto de la planilla</button>
+          <button class="btn btn-primary" type="button" data-rec-new="formulario">Nueva recepción</button>` : ""}
+        </div>
+      </div>
+      <div class="kpis">
+        ${recKpi("Nacimientos recibidos", n, "Últimos 30 días")}
+        ${recKpi("Reanimación", `${pct(resus)} %`, `${resus} de ${n}`)}
+        ${recKpi("Internados en Neo", `${pct(toNeo)} %`, `${toNeo} de ${n}`)}
+        ${recKpi("Prematuros (< 37 sem)", preterm, `${lbw} con menos de 2.500 g`)}
+      </div>
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2 class="panel-title">Nacimientos</h2><p class="panel-sub">${list.length} de ${n} · de lo más reciente a lo más antiguo</p></div>
+          <div class="rec-filters">
+            <input class="input" id="rec-search" type="search" placeholder="Buscar por madre, DNI o quién recibió" value="${esc(ui.recSearch || "")}" aria-label="Buscar recepción" />
+            <select class="select" id="rec-dest" aria-label="Filtrar por destino">
+              <option value="all">Todos los destinos</option>
+              ${REC_DESTINATIONS.map((d) => `<option ${d === dest ? "selected" : ""}>${esc(d)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="panel-body tight">
+          <div class="table-wrap">
+            <table class="clinical-table">
+              <thead><tr><th>Fecha y hora</th><th>Madre</th><th>Sexo</th><th>EG</th><th>Peso</th><th>Apgar</th><th>Reanimación</th><th>Destino</th><th>Recibió</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+              <tbody>
+                ${list.map((x) => {
+                  const p = x.patientId ? state.patients.find((pp) => pp.id === x.patientId) : null;
+                  const action = p
+                    ? `<button class="btn btn-ghost btn-sm" type="button" data-open-patient="${esc(p.id)}" data-target-route="ingreso">Ver ingreso</button>`
+                    : x.destination === "Neonatología" && canAdd
+                      ? `<button class="btn btn-secondary btn-sm" type="button" data-rec-admit="${esc(x.id)}">Internar</button>`
+                      : "";
+                  return `<tr>
+                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? ` <span class="badge-soft" title="Transcripta de la foto de la planilla">foto</span>` : ""}</td>
+                    <td>${esc(x.f.motherName || "—")}</td>
+                    <td>${esc(recDisplay(x, "sex"))}</td>
+                    <td class="num">${esc(ENG.fmtGa(x.f.gaWeeks, x.f.gaDays, "—"))}</td>
+                    <td class="num">${esc(ENG.fmtWeight(x.f.birthWeight, "—"))}</td>
+                    <td class="num">${esc(`${x.f.apgar1 === "" ? "—" : x.f.apgar1} / ${x.f.apgar5 === "" ? "—" : x.f.apgar5}`)}</td>
+                    <td>${esc(recDisplay(x, "resuscitation"))}</td>
+                    <td>${esc(x.destination || "—")}${x.level ? ` · ${esc(sectorName(x.level))}` : ""}</td>
+                    <td>${esc(x.receivedBy || "—")}</td>
+                    <td>${action}</td>
+                  </tr>`;
+                }).join("") || `<tr><td colspan="10" class="empty-state">No hay recepciones con ese filtro.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  // Planilla de recepción de EJEMPLO (ficticia) para la simulación de la foto.
+  function receptionPhotoSvg() {
+    const line = (y, label, value) => `<text x="24" y="${y}" class="ph-l">${label}</text><line x1="190" y1="${y + 4}" x2="460" y2="${y + 4}" class="ph-r"/><text x="196" y="${y}" class="ph-h">${value}</text>`;
+    return `<svg class="rec-photo" viewBox="0 0 480 560" role="img" aria-label="Foto de ejemplo de una planilla de recepción completada a mano (ficticia)">
+      <rect x="6" y="6" width="468" height="548" rx="6" class="ph-bg" transform="rotate(-0.8 240 280)"/>
+      <text x="24" y="44" class="ph-t">PLANILLA DE RECEPCIÓN DEL RECIÉN NACIDO</text>
+      <text x="24" y="64" class="ph-l">Servicio de Neonatología · EJEMPLO FICTICIO</text>
+      ${line(104, "Fecha / hora", "21/11/2026   03:40")}
+      ${line(140, "Madre", "Valeria Quiroga")}
+      ${line(176, "DNI madre", "38.204.117")}
+      ${line(212, "Sexo", "Masc.")}
+      ${line(248, "EG (sem+días)", "33+4")}
+      ${line(284, "Peso (g)", "1.980")}
+      ${line(320, "Tipo de parto", "Cesárea urgencia")}
+      ${line(356, "Líquido amniótico", "Claro")}
+      ${line(392, "Apgar 1 / 5", "6 / 8")}
+      ${line(428, "Reanimación", "Sí · VPPI + CPAP, FiO₂ 40 %")}
+      ${line(464, "Destino", "Neo · UTI 1")}
+      ${line(500, "Recibió", "Dra. Torres")}
+    </svg>`;
+  }
+
+  function receptionFormHtml(vals, extra, withPhoto) {
+    const fields = recFields().filter((f) => recVisible(f, vals));
+    const ctl = (f) => {
+      const v = vals[f.key] === undefined ? "" : vals[f.key];
+      const id = `rec-${f.key}`;
+      if (f.type === "select") {
+        return `<div class="field${v === "" ? " is-empty" : ""}"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" data-rfield="${f.key}"><option value="">Sin responder</option>${optionPairs(f).map(([val, lab]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></div>`;
+      }
+      const type = f.type === "number" ? "number" : "text";
+      return `<div class="field${v === "" ? " is-empty" : ""}"><label for="${id}">${esc(f.label)}</label><input class="input${type === "number" ? " num" : ""}" id="${id}" type="${type}" data-rfield="${f.key}" value="${esc(v)}" placeholder="Sin responder" ${f.min !== undefined ? `min="${f.min}"` : ""} ${f.max !== undefined ? `max="${f.max}"` : ""} ${f.step ? `step="${f.step}"` : ""} /></div>`;
+    };
+    const form = `
+      <div class="form-grid">
+        <div class="field"><label for="rec-date">Fecha de nacimiento <span class="req">*</span></label><input class="input" id="rec-date" type="date" value="${esc(extra.date || "")}" max="${ENG.REF_DATE}" /></div>
+        <div class="field"><label for="rec-time">Hora</label><input class="input" id="rec-time" type="time" value="${esc(extra.time || "")}" /></div>
+        ${fields.map(ctl).join("")}
+        <div class="field"><label for="rec-destination">Destino <span class="req">*</span></label><select class="select" id="rec-destination" data-rextra="destination"><option value="">Sin responder</option>${REC_DESTINATIONS.map((d) => `<option ${d === extra.destination ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
+        ${extra.destination === "Neonatología" ? `<div class="field"><label for="rec-level">Nivel de cuidados</label><select class="select" id="rec-level"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === extra.level ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>` : ""}
+        <div class="field"><label for="rec-by">Recibió</label><input class="input" id="rec-by" value="${esc(extra.receivedBy || "")}" /></div>
+      </div>`;
+    return withPhoto
+      ? `<p class="field-hint" style="margin:0 0 12px">Transcribí la planilla al formulario. <span class="badge-confirm">A confirmar</span> En la maqueta no se lee la foto automáticamente: si se hace en producción es una decisión pendiente (ADR-001).</p>
+         <div class="rec-photo-split"><div>${receptionPhotoSvg()}</div><div>${form}</div></div>`
+      : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». Con destino Neonatología, «Internar» abre el ingreso con estos datos.</p>${form}`;
+  }
+
+  function readReceptionForm() {
+    const vals = {};
+    document.querySelectorAll("[data-rfield]").forEach((el) => {
+      const f = SCHEMA.FIELD_BY_KEY[el.getAttribute("data-rfield")];
+      vals[f.key] = f.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value;
+    });
+    const extra = {
+      date: document.getElementById("rec-date")?.value || "",
+      time: document.getElementById("rec-time")?.value || "",
+      destination: document.getElementById("rec-destination")?.value || "",
+      level: document.getElementById("rec-level")?.value || "",
+      receivedBy: (document.getElementById("rec-by")?.value || "").trim()
+    };
+    return { vals, extra };
+  }
+
+  function openReceptionModal(source, vals, extra) {
+    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.REF_DATE, receivedBy: activeRole().name } };
+    openModal(
+      source === "foto" ? "Nueva recepción desde la foto de la planilla" : "Nueva recepción",
+      receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, source === "foto"),
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
+       <button class="btn btn-primary" type="button" id="rec-save">Guardar recepción</button>`
+    );
+    document.querySelector(".modal-dialog")?.classList.toggle("modal-wide", source === "foto");
+  }
+
+  // Al internar se crea el ingreso con lo ya cargado; esos campos quedan «tomados de Recepciones».
+  function admitFromReception(rec) {
+    const newId = nextCorrelativeId();
+    const f = rec.f;
+    const p = DATA.createBlankPatient({
+      id: newId, fullName: `RN de ${f.motherName || "madre sin consignar"}`, motherName: f.motherName || "", sex: f.sex || "",
+      birthDate: rec.date, admitDate: rec.date, sector: rec.level || "", gaWeeks: f.gaWeeks, gaDays: f.gaDays, birthWeight: f.birthWeight
+    });
+    p.birthTime = rec.time || "";
+    p.motherDni = f.motherDni || "";
+    const keys = ["birthDate", "birthTime"];
+    for (const k of COHORT.REC_PATIENT_KEYS) if (f[k] !== "" && f[k] !== undefined) { p[k] = f[k]; keys.push(k); }
+    for (const k of COHORT.REC_KEYS) if (f[k] !== "" && f[k] !== undefined) { p.admission[k] = f[k]; keys.push(k); }
+    p.admission.origin = "Intramuros";
+    p.admission.originSector = "Sala de partos";
+    p.admission.fromReception = { id: rec.id, keys };
+    DATA.ensureCareFields(p, ENG.REF_DATE);
+    state.patients.unshift(p);
+    rec.patientId = newId;
+    saveState();
+    logAudit("Internación desde Recepciones", `${newId} (${p.fullName})`, `${rec.id} · ${keys.length} datos tomados de la recepción`);
+    return p;
   }
 
   // ===================== INGRESO =====================
@@ -2956,6 +3176,7 @@
       pacientes: viewInicio,
       ingreso: viewIngreso,
       ingresos: viewIngresos,
+      recepciones: viewRecepciones,
       he: viewHE,
       admin: viewAdmin,
       importar: viewImportar,
@@ -3241,6 +3462,18 @@
     if (btnMissing) btnMissing.onclick = () => { ui.unitFilter = ui.unitFilter === "missing" ? "" : "missing"; render(); };
 
     // Búsqueda en Unidad
+    const recSearch = document.getElementById("rec-search");
+    if (recSearch) {
+      recSearch.oninput = () => {
+        ui.recSearch = recSearch.value;
+        render();
+        const again = document.getElementById("rec-search");
+        if (again) { again.focus(); again.setSelectionRange(ui.recSearch.length, ui.recSearch.length); }
+      };
+    }
+    const recDest = document.getElementById("rec-dest");
+    if (recDest) recDest.onchange = () => { ui.recDest = recDest.value; render(); };
+
     const unitSearch = document.getElementById("unit-search");
     if (unitSearch) {
       unitSearch.oninput = () => {
@@ -3736,6 +3969,36 @@
   // Global delegated clicks (nav, modals, patient buttons, tabs)
   document.addEventListener("click", (e) => {
     const t = e.target;
+
+    const recNew = t.closest("[data-rec-new]");
+    if (recNew) { openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
+    if (t.id === "rec-save") {
+      const { vals, extra } = readReceptionForm();
+      if (!extra.date) { toast("La fecha de nacimiento es obligatoria."); return; }
+      if (!extra.destination) { toast("Elegí el destino del recién nacido."); return; }
+      // Cero datos huérfanos: lo que quedó en una rama cerrada no se guarda.
+      for (const f of recFields()) if (!recVisible(f, vals)) delete vals[f.key];
+      const num = (state.receptions || []).length + 1;
+      const rec = { id: `REC-2026-${String(num).padStart(4, "0")}`, date: extra.date, time: extra.time, f: vals, destination: extra.destination,
+        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, source: ui.recDraft ? ui.recDraft.source : "formulario" };
+      state.receptions = [rec].concat(state.receptions || []);
+      saveState();
+      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? " · transcripta de la foto" : ""}`);
+      closeModal();
+      ui.recDraft = null;
+      toast(`Recepción ${rec.id} guardada.`);
+      render();
+      return;
+    }
+    const recAdmit = t.closest("[data-rec-admit]");
+    if (recAdmit) {
+      const rec = (state.receptions || []).find((x) => x.id === recAdmit.getAttribute("data-rec-admit"));
+      if (!rec || rec.patientId) return;
+      const p = admitFromReception(rec);
+      toast(`${p.fullName} internado (${p.id}) con los datos de la recepción.`);
+      navigate("ingreso", p.id);
+      return;
+    }
 
     const freeCuna = t.closest("[data-new-patient-sector]");
     if (freeCuna) { showNewPatientModal(freeCuna.getAttribute("data-new-patient-sector")); return; }
@@ -4233,6 +4496,20 @@
 
   // Administración: permisos por rol (se aplican al instante) y ayuda del rol en el alta de usuario.
   document.addEventListener("change", (e) => {
+    const rf = e.target.closest && e.target.closest("[data-rfield], [data-rextra]");
+    if (rf && ui.recDraft) {
+      const { vals, extra } = readReceptionForm();
+      ui.recDraft.vals = Object.assign(ui.recDraft.vals, vals);
+      ui.recDraft.extra = extra;
+      const body = document.querySelector(".modal-body");
+      const key = rf.getAttribute("data-rfield") || rf.getAttribute("data-rextra");
+      const opensBranch = key === "destination" || recFields().some((f) => f.showIf && f.showIf.key === key);
+      if (body && opensBranch) {
+        body.innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, ui.recDraft.source === "foto");
+        document.getElementById(rf.id)?.focus();
+      }
+      return;
+    }
     const cb = e.target.closest && e.target.closest("[data-perm-role]");
     if (cb) {
       const role = roleOf(cb.getAttribute("data-perm-role"));

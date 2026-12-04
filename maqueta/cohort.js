@@ -398,5 +398,56 @@
     if (p.hosp.neuro.therapeuticHypothermia === undefined) p.hosp.neuro.therapeuticHypothermia = "No";
   }
 
-  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo };
+  // ---------------------------------------------------------------------------
+  // Recepciones (PED-06): libro de todos los nacimientos recibidos en sala de partos, se internen o no.
+  // Los internados nacidos en el último mes en la institución tienen su recepción vinculada; el resto
+  // son recién nacidos que fueron a internación conjunta con su madre. Datos 100 % ficticios.
+  // ---------------------------------------------------------------------------
+  const REC_KEYS = ["deliveryType", "presentation", "amnioticFluid", "apgar1", "apgar5", "apgar10", "resuscitation", "vppi", "drCpap",
+    "intubation", "chestCompressions", "adrenaline", "adrenalineDoses", "maxO2Delivery", "drSurfactant"];
+  const REC_PATIENT_KEYS = ["motherName", "motherDni", "sex", "gaWeeks", "gaDays", "birthWeight"];
+
+  function generateReceptions(patients, receivedByList) {
+    const rnd = makeRng(20261203);
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const between = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+    const who = receivedByList && receivedByList.length ? receivedByList : DOCTORS;
+    const since = addDays(REF_DATE, -30);
+    const out = [];
+    const fromPatient = patients.filter((p) => p.birthDate && p.birthDate >= since && p.birthDate <= REF_DATE
+      && (p.admission || {}).origin !== "Derivado de otra institución");
+    for (const p of fromPatient) {
+      const f = {};
+      for (const k of REC_PATIENT_KEYS) f[k] = p[k] === undefined ? "" : p[k];
+      for (const k of REC_KEYS) f[k] = (p.admission || {})[k] === undefined ? "" : p.admission[k];
+      out.push({ date: p.birthDate, time: p.birthTime || "", f, destination: "Neonatología", level: p.levelHistory && p.levelHistory[0] ? p.levelHistory[0].level : p.sector || "",
+        patientId: p.id, receivedBy: pick(who), source: "formulario" });
+    }
+    // Recién nacidos sanos que van con la madre (no se internan).
+    const target = Math.max(28, out.length + 18);
+    while (out.length < target) {
+      const gw = between(36, 41);
+      const sex = rnd() < 0.5 ? "F" : "M";
+      const surname = pick(SURNAMES);
+      const cesarean = rnd() < 0.35;
+      const date = addDays(REF_DATE, -between(0, 30));
+      const resus = rnd() < 0.08;
+      const f = {
+        motherName: `${pick(MOTHERS)} ${surname}`, motherDni: String(between(28000000, 46000000)).replace(/\B(?=(\d{3})+(?!\d))/g, "."),
+        sex, gaWeeks: gw, gaDays: between(0, 6), birthWeight: Math.round(((MEAN_WEIGHT[gw] || 3300) * (0.88 + rnd() * 0.24)) / 5) * 5,
+        deliveryType: cesarean ? (rnd() < 0.5 ? "Cesárea programada" : "Cesárea de urgencia") : "Vaginal espontáneo",
+        presentation: rnd() < 0.93 ? "Cefálica" : "Podálica / pelviana", amnioticFluid: rnd() < 0.88 ? "Claro" : "Meconial",
+        apgar1: resus ? between(5, 7) : between(8, 9), apgar5: between(9, 10), apgar10: "",
+        resuscitation: resus ? "Sí" : "No", vppi: resus ? "Sí" : "", drCpap: resus ? "No" : "", intubation: resus ? "No" : "",
+        chestCompressions: resus ? "No" : "", adrenaline: resus ? "No" : "", adrenalineDoses: "", maxO2Delivery: resus ? 30 : "", drSurfactant: resus ? "No" : ""
+      };
+      const dest = out.length % 13 === 5 ? "Derivado a otra institución" : "Internación conjunta";
+      out.push({ date, time: `${String(between(0, 23)).padStart(2, "0")}:${String(between(0, 59)).padStart(2, "0")}`, f, destination: dest, level: "", patientId: "",
+        receivedBy: pick(who), source: out.length % 6 === 2 ? "foto" : "formulario" });
+    }
+    out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    return out.map((r, i) => Object.assign({ id: `REC-2026-${String(out.length - i).padStart(4, "0")}` }, r));
+  }
+
+  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, generateReceptions, REC_KEYS, REC_PATIENT_KEYS };
 })(window);
