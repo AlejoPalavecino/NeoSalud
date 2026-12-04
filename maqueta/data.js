@@ -127,7 +127,11 @@
   const CAPACITY_TO_CONFIRM = true;
 
   // El aislamiento es transversal: puede indicarse en cualquier nivel de cuidados.
-  const ISOLATION_TYPES = ["Contacto", "Gotas", "Aéreo", "Contacto y gotas"];
+  // Precauciones que usa el servicio (audio del 03/12/2026). Se pueden combinar.
+  const ISOLATION_TYPES = ["Contacto", "Gotas", "Respiratorio", "Protector"];
+  const ISOLATION_HINTS = { Protector: "Paciente inmunocomprometido sin infección" };
+  // Tipos viejos de la maqueta → tipos actuales.
+  const LEGACY_ISOLATION = { "Aéreo": ["Respiratorio"], "Contacto y gotas": ["Contacto", "Gotas"] };
 
   // Recorrido por niveles cuando el paciente no trae uno: arranca en el nivel que corresponde
   // a su EG (o en el actual si es más alto) y desciende hasta el nivel actual repartiendo los días.
@@ -152,7 +156,12 @@
   }
 
   function ensureCareFields(p, refDate) {
-    if (!p.isolation) p.isolation = { active: false, type: "", reason: "", since: "" };
+    if (!p.isolation) p.isolation = { active: false, types: [], reason: "", since: "" };
+    if (!Array.isArray(p.isolation.types)) {
+      const old = p.isolation.type || "";
+      p.isolation.types = old ? (LEGACY_ISOLATION[old] || [old]).filter((t) => ISOLATION_TYPES.includes(t)) : [];
+    }
+    delete p.isolation.type;
     if (!Array.isArray(p.levelHistory) || !p.levelHistory.length) p.levelHistory = deriveLevelHistory(p, refDate);
     return p;
   }
@@ -300,7 +309,7 @@
       dischargeDate: "",
       sector: i.sector || "",
       levelHistory: i.sector && i.admitDate ? [{ date: i.admitDate, level: i.sector, reason: "Ingreso" }] : [],
-      isolation: { active: false, type: "", reason: "", since: "" },
+      isolation: { active: false, types: [], reason: "", since: "" },
       status: "ingreso_incompleto",
       gaWeeks: i.gaWeeks ?? "",
       gaDays: i.gaDays ?? "",
@@ -1182,6 +1191,7 @@
     SECTORS,
     CAPACITY_TO_CONFIRM,
     ISOLATION_TYPES,
+    ISOLATION_HINTS,
     ensureCareFields,
     CIE10_CATALOG,
     FINANCIERS,

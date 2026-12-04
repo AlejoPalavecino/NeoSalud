@@ -358,7 +358,7 @@
         p.levelHistory = []; // se deriva de la EG y el nivel actual al preparar el estado
       }
       if (pr.iso) {
-        p.isolation = { active: true, type: pr.iso[0], reason: pr.iso[1], since: addDays(admitDate, pr.iso[2]) };
+        p.isolation = { active: true, types: [].concat(pr.iso[0]), reason: pr.iso[1], since: addDays(admitDate, pr.iso[2]) };
       }
       out.push(p);
     });

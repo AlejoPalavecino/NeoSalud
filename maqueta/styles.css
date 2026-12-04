@@ -2649,3 +2649,8 @@ body.is-login .main-canvas { padding-top: 0; }
   margin-bottom: 16px;
 }
 .care-summary-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+
+/* Aislamiento: precauciones combinables */
+.iso-types { border: 0; padding: 0; margin: 0 0 12px; grid-column: 1 / -1; }
+.iso-types legend { font-weight: 600; margin-bottom: 6px; }
+.iso-types .check-line { display: flex; align-items: baseline; gap: 6px; margin: 4px 0; }

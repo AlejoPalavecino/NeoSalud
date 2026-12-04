@@ -422,7 +422,8 @@
   }
 
   function isolationText(p) {
-    return isIsolated(p) ? `Aislamiento${p.isolation.type ? `: ${p.isolation.type.toLowerCase()}` : ""}` : "";
+    const types = (p.isolation && p.isolation.types) || [];
+    return isIsolated(p) ? `Aislamiento${types.length ? `: ${types.join(" + ").toLowerCase()}` : ""}` : "";
   }
 
   // Días en cada nivel según el recorrido registrado (hasta el egreso o la fecha de la demo).
@@ -2324,7 +2325,7 @@
           ${(() => {
             const iso = cohort.filter((p) => isActive(p) && isIsolated(p));
             return statPanel("Aislamiento en internados", "Transversal: se indica en cualquier nivel de cuidados",
-              iso.length ? barRowsHtml(DATA.ISOLATION_TYPES.map((t) => [t, iso.filter((p) => p.isolation.type === t).length]).filter(([, c]) => c), 0)
+              iso.length ? barRowsHtml(DATA.ISOLATION_TYPES.map((t) => [t, iso.filter((p) => (p.isolation.types || []).includes(t)).length]).filter(([, c]) => c), 0)
                 + `<p class="field-hint">${iso.length} de ${cohort.filter(isActive).length} internados · ${DATA.SECTORS.map((s) => [s.name, iso.filter((p) => p.sector === s.id).length]).filter(([, c]) => c).map(([l, c]) => `${c} en ${l}`).join(", ")}</p>`
                 : `<p class="field-hint">Ningún internado de la cohorte está en aislamiento.</p>`);
           })()}
@@ -3941,10 +3942,10 @@
       const iso = p.isolation || {};
       openModal(
         `Aislamiento · ${p.fullName}`,
-        `<p class="field-hint" style="margin:0 0 12px">El aislamiento es independiente del nivel de cuidados: el bebé sigue en ${esc(p.sector ? sectorName(p.sector) : "su nivel")}. <span class="badge-confirm">Tipos a confirmar</span></p>
+        `<p class="field-hint" style="margin:0 0 12px">Es una indicación del paciente, no un sector: el bebé sigue en ${esc(p.sector ? sectorName(p.sector) : "su nivel")}. Se pueden combinar precauciones.</p>
         <label class="check-line"><input type="checkbox" id="iso-active" ${iso.active ? "checked" : ""} /> En aislamiento</label>
         <div class="form-grid">
-          <div class="field"><label for="iso-type">Tipo</label><select class="select" id="iso-type">${DATA.ISOLATION_TYPES.map((x) => `<option ${x === iso.type ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+          <fieldset class="field iso-types"><legend>Precauciones</legend>${DATA.ISOLATION_TYPES.map((x) => `<label class="check-line"><input type="checkbox" name="iso-type" value="${esc(x)}" ${(iso.types || []).includes(x) ? "checked" : ""} /> ${esc(x)}${DATA.ISOLATION_HINTS[x] ? ` <span class="field-hint">· ${esc(DATA.ISOLATION_HINTS[x])}</span>` : ""}</label>`).join("")}</fieldset>
           <div class="field"><label for="iso-since">Desde</label><input class="input" id="iso-since" type="date" value="${esc(iso.since || ENG.REF_DATE)}" max="${ENG.REF_DATE}" /></div>
         </div>
         <div class="field"><label for="iso-reason">Motivo o germen</label><input class="input" id="iso-reason" value="${esc(iso.reason || "")}" placeholder="Ej. Hisopado de vigilancia positivo para KPC" /></div>`,
@@ -3960,9 +3961,11 @@
       if (!p) return;
       const before = isIsolated(p) ? isolationText(p) : "Sin aislamiento";
       const active = !!document.getElementById("iso-active")?.checked;
+      const types = Array.from(document.querySelectorAll('input[name="iso-type"]:checked')).map((x) => x.value);
+      if (active && !types.length) { toast("Marcá al menos una precaución."); return; }
       p.isolation = active
-        ? { active: true, type: document.getElementById("iso-type")?.value || "", reason: (document.getElementById("iso-reason")?.value || "").trim(), since: document.getElementById("iso-since")?.value || ENG.REF_DATE }
-        : { active: false, type: "", reason: "", since: "" };
+        ? { active: true, types, reason: (document.getElementById("iso-reason")?.value || "").trim(), since: document.getElementById("iso-since")?.value || ENG.REF_DATE }
+        : { active: false, types: [], reason: "", since: "" };
       saveState();
       logAudit(active ? "Indicación de aislamiento" : "Suspensión de aislamiento", `${p.id} (${p.fullName})`, `${before} → ${active ? `${isolationText(p)}${p.isolation.reason ? ` · ${p.isolation.reason}` : ""}` : "Sin aislamiento"}`);
       toast(active ? `${isolationText(p)} registrado.` : "Aislamiento suspendido.");
