@@ -63,6 +63,14 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - **Evidence:** `node maqueta/tests/verificar-demo.js` → «30 pacientes, 9 internados, completitud media 95 %, 29 recepciones · todo verde»: ≤ 12 internados; cada ficha ≥ 90 % de las preguntas que corresponden (salvo los dos ingresos pendientes, a propósito); todas las pestañas con datos; recorridos presentes (24+2 por los cuatro niveles hasta el alta, 31+3 con sepsis tardía por KPC y contacto, protector, CE + Ictericia, fallecido, ingreso pendiente, hipotermia terapéutica, recepción sin internación); antibióticos dentro de la lista cerrada (RED con «Colistina», que la ficha no permite elegir; GREEN con Amikacina). `verificar-exportacion.js` y `verificar-calculadoras.js` verdes. Navegador con la maqueta reiniciada: Inicio «9 internados · 3 cunas libres de 12 · 3 en aislamiento»; Thiago con aislamiento protector; Juan Cruz con Básico + Ictericia; el guion nuevo se ve en «Guion de recorridos»; consola sin errores nuevos. Se corrigió de paso que la poda de ramas borraba la ecografía y la RMN de las fichas de la guía (formato viejo sin «¿se realizó?»). Contraste: 36/265 fallan a propósito (`drafts.test.ts` 30, `stats-tabs.test.ts` 6).
 - **Blocker:** none
 
+### TASK-008 — La app no inventa respuestas al abrir
+- **State:** DONE
+- **Depends on:** TASK-006
+- **Owner:** orchestrator
+- **Acceptance:** Un paciente creado por el usuario queda «Sin responder» en todo lo que nadie cargó; la demo ficticia conserva sus respuestas.
+- **Evidence:** `fillDerivedAnswers` (app.js, en cada carga y para todos los pacientes) se partió: la app solo migra formato viejo (ecografía/RMN, DAP) y calcula DBP a las 36 semanas con EG y días; lo deducido (Coombs, hipoglucemia, fototerapia, IAAS, accesos, estado al egreso…) pasó a `deriveDemoAnswers` en cohort.js y corre solo al crear la demo. Navegador: «RN de Prueba Ficticia» (30 sem, 1.400 g) recargado tiene Coombs, hipoglucemia, fototerapia, IAAS, etc. sin responder (antes: Negativo / Sí / Sí / No). De paso: la poda borraba la medicación al alta de 20 egresados (se respondía «¿requiere?» después); «Sin medicación» ya no queda con «Requiere: Sí»; nuevo caso de alta pendiente (*Juan Cruz Martínez*, falta la medicación al alta). `verificar-demo.js`, `verificar-exportacion.js` verdes; contraste igual que antes (36/265, los mismos dos archivos).
+- **Blocker:** none
+
 ### TASK-007 — Confirmar con el médico (D5–D7)
 - **State:** BLOCKED
 - **Depends on:** TASK-006
