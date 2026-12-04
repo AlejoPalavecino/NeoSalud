@@ -1,0 +1,58 @@
+# Feature: Producto · Pedidos del médico de diciembre
+
+- **Spec:** docs/11-pedidos-medico-diciembre.md
+- **Design:** #diseno-tecnico
+- **Approval:** approved
+
+Pone al día el producto con lo que la rama `maqueta-pedidos-diciembre` (PR #3) hizo en la maqueta (D1–D4 aprobadas el 04/12/2026). La maqueta es la especificación: `tests/contrast/*` tiene que quedar en verde (al empezar fallaban 36/265: `drafts.test.ts` 30, `stats-tabs.test.ts` 6).
+
+## Diseno tecnico
+
+- Rama de trabajo sobre `maqueta-pedidos-diciembre`; un commit por tarea con `pnpm check` en verde; sin merge a `main` (publica Pages).
+- Aislamiento: `admissions.isolationTypes text[]` reemplaza `isolationType`; la migración traduce los tipos viejos (Aéreo → Respiratorio; Contacto y gotas → Contacto + Gotas) y deja vacío lo que no tenía tipo (no se inventa).
+- Capacidad: `institution_settings.serviceBeds` (12) y `levelProtocol`; se quita `sectors.capacity`. Sobreocupación avisa, no bloquea (D2).
+- Indicaciones: `indication_templates` suma `kind` (base / addon), `levels` y `requires`; las plantillas de ejemplo por patología se reemplazan por los modelos UCI / UTI / Básico + Respiratorio e Ictericia (D4). `_meta.indicationAddons` en la ficha. Motor puro `resolveIndications`.
+- Exportación: `buildExportTable` portado al motor (columnas del esquema + derivadas); el servidor solo arma los registros.
+- Recepciones: módulo `src/server/receptions` (autorizar → validar → podar → guardar con versión → auditar) y «Internar» que crea la internación con los datos tomados de la recepción.
+
+## Tasks
+
+### TASK-001 — Aislamiento con precauciones combinables
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Contacto, Gotas, Respiratorio y Protector combinables; al menos una al indicar; migración de los tipos viejos sobre datos preexistentes; estadística por tipo igual a la maqueta.
+- **Evidence:** `tests/integration/migration-december.test.ts` (4 casos sobre base propia con las migraciones previas: Contacto, Gotas, Aéreo → Respiratorio, Contacto y gotas → las dos, sin tipo o desconocido → activo sin precaución inventada). `tests/integration/care-levels.test.ts`: Protector + Contacto se guarda ordenado y auditado; vacío → «Marcá al menos una precaución»; «Aéreo» rechazado; Dirección rechazada por la Server Action. `tests/contrast/stats-tabs.test.ts` 10/10 (antes 6 rojos). `care-levels.test.ts` con texto «contacto + protector» y migración de tipos. `prisma migrate diff` → vacía. Commit junto con TASK-002 (la cohorte exportada de la maqueta trae los dos cambios; el seed no anda con uno solo). E2E `censo.spec.ts` actualizado, no corrido (sin servidor local en esta sesión).
+- **Blocker:** none
+
+### TASK-002 — Cunas del servicio y ocupación
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Una sola capacidad editable (12); mapa por nivel sin tope; aviso de sobreocupación sin bloqueo; ocupación del servicio en Estadísticas.
+- **Evidence:** Migración `20261204121000_cunas_del_servicio` probada en `migration-december.test.ts` (12 cunas, sin enlace, `sectors.capacity` eliminada, niveles intactos). `serviceOccupancy` con test (19/12 = 158 %, 7 de más). `saveServiceBeds` valida ≥ 1 y enlace https y audita `config.service_beds_saved`. Inicio: KPI «n cunas libres de 12» o «Sobreocupación…», mapa por nivel con «n internados», «Cunas libres n de 12» aparte, banner ámbar sin bloquear; «Ver protocolo» junto a los selectores de nivel (ingreso rápido y cambio de nivel). Estadísticas → Población con «Ocupación del servicio». `pnpm check`: lint, tipos y formato verdes; tests 424/454, los 30 rojos son `drafts.test.ts` (TASK-003). No verificado en navegador.
+- **Blocker:** none
+
+### TASK-003 — Indicaciones por modelo de nivel y complementos
+- **State:** PLANNED
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Modelo base por nivel o elegido; Respiratorio solo con soporte; borrador con encabezado «Modelo X + Complemento»; contraste de borradores verde.
+- **Evidence:** —
+- **Blocker:** none
+
+### TASK-004 — Exportación con todas las variables
+- **State:** PLANNED
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** Base y pseudonimizada con las columnas del esquema más las derivadas, iguales a `buildExportTable` de la maqueta; vacío = sin responder.
+- **Evidence:** —
+- **Blocker:** none
+
+### TASK-005 — Recepciones e «Internar»
+- **State:** PLANNED
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Libro de nacimientos; alta sin internar; «Internar» crea la internación con los datos tomados de la recepción, sin duplicarlos; auditoría; Dirección no da altas.
+- **Evidence:** —
+- **Blocker:** none

@@ -54,7 +54,7 @@ export async function setIsolationAction(_prev: CareState, form: FormData): Prom
       active
         ? {
             active: true,
-            type: String(form.get("type") ?? "") as "Contacto",
+            types: form.getAll("types").map(String) as "Contacto"[],
             reason: String(form.get("reason") ?? ""),
             since: String(form.get("since") ?? ""),
           }

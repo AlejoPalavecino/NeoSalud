@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { setIsolationAction } from "@/app/(app)/pacientes/[code]/actions";
-import { ISOLATION_TYPES, type Isolation } from "@/clinical-engine/care-levels";
+import { ISOLATION_HINTS, ISOLATION_TYPES, type Isolation } from "@/clinical-engine/care-levels";
 
 // Aislamiento: condición del paciente, independiente del nivel de cuidados (maqueta: modal
 // «Aislamiento · …»). Al destildar «En aislamiento» se suspende.
@@ -62,8 +62,8 @@ export function IsolationDialog({
               <div className="modal-body">
                 <input type="hidden" name="code" value={code} />
                 <p className="field-hint" style={{ margin: "0 0 12px" }}>
-                  El aislamiento es independiente del nivel de cuidados: el bebé sigue en{" "}
-                  {levelName ?? "su nivel"}. <span className="badge-confirm">Tipos a confirmar</span>
+                  Es una indicación del paciente, no un sector: el bebé sigue en {levelName ?? "su nivel"}. Se
+                  pueden combinar precauciones.
                 </p>
                 <label className="check-line">
                   <input
@@ -77,23 +77,21 @@ export function IsolationDialog({
                 </label>
                 <fieldset disabled={!active} className="contents">
                   <div className="form-grid">
-                    <div className="field">
-                      <label htmlFor="iso-type">Tipo</label>
-                      <select
-                        className="select"
-                        id="iso-type"
-                        name="type"
-                        defaultValue={isolation.type ?? ""}
-                        required
-                      >
-                        <option value="" disabled>
-                          Elegí el tipo
-                        </option>
-                        {ISOLATION_TYPES.map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </select>
-                    </div>
+                    <fieldset className="field iso-types">
+                      <legend>Precauciones</legend>
+                      {ISOLATION_TYPES.map((t) => (
+                        <label key={t} className="check-line">
+                          <input
+                            type="checkbox"
+                            name="types"
+                            value={t}
+                            defaultChecked={isolation.types.includes(t)}
+                          />{" "}
+                          {t}
+                          {ISOLATION_HINTS[t] && <span className="field-hint"> · {ISOLATION_HINTS[t]}</span>}
+                        </label>
+                      ))}
+                    </fieldset>
                     <div className="field">
                       <label htmlFor="iso-since">Desde</label>
                       <input

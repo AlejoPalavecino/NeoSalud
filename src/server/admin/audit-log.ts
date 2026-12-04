@@ -39,6 +39,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "document.pdf": "Descarga de PDF",
   "config.settings_saved": "Configuración institucional",
   "config.sector_saved": "Cunas de un nivel de cuidados",
+  "config.service_beds_saved": "Cunas del servicio",
   "config.financiers_saved": "Lista de financiadores",
   "config.template_saved": "Plantilla de indicaciones",
   "config.template_created": "Plantilla de indicaciones nueva",

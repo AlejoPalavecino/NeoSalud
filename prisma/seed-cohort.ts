@@ -13,7 +13,7 @@ import { loadAdmission, META_SECTION } from "../src/server/clinical/record";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Cohort = {
-  levels: { id: string; name: string; description: string; rank: number; capacity: number }[];
+  levels: { id: string; name: string; description: string; rank: number }[];
   cohort: any[];
 };
 
@@ -61,7 +61,7 @@ export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
           sectorId: c.sector,
           dischargeDate: dateOf(c.dischargeDate),
           isolationActive: Boolean(c.isolation),
-          isolationType: c.isolation?.type ?? null,
+          isolationTypes: c.isolation?.types ?? [],
           isolationReason: c.isolation?.reason ?? null,
           isolationSince: dateOf(c.isolation?.since),
         },

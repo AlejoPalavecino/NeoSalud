@@ -9,14 +9,18 @@ import { fold, gaWeight } from "./format";
 const STEP_ROUTE = { ingreso: "ingreso", hosp: "internacion", egreso: "egreso" } as const;
 
 // Mapa de cunas por nivel de cuidados con buscador (maqueta viewInicio, «Mapa de cunas por nivel de
-// cuidados»). El aislamiento se marca en la cuna: no es un nivel.
+// cuidados»). Las cunas son del servicio e intercambiables: cada bebé aparece en el nivel que le asignó
+// el médico, sin tope por nivel; las cunas libres se muestran una vez, aparte. Con más internados que
+// cunas se avisa (sobreocupación), sin bloquear el ingreso (D2). El aislamiento se marca en la cuna.
 export function UnitMap({
   sectors,
   active,
+  totalBeds,
   canCreate,
 }: {
-  sectors: { id: string; name: string; description: string | null; capacity: number }[];
+  sectors: { id: string; name: string; description: string | null }[];
   active: UnitPatient[];
+  totalBeds: number;
   canCreate: boolean;
 }) {
   const [q, setQ] = useState("");
@@ -51,13 +55,16 @@ export function UnitMap({
   };
   const unassigned = active.filter((p) => !p.sectorId);
   const isolated = active.filter((p) => p.isolation.active).length;
+  const free = Math.max(0, totalBeds - active.length);
+  const over = active.length - totalBeds;
   return (
     <section className="panel" id="mapa">
       <div className="panel-head">
         <div>
           <h2 className="panel-title">Mapa de cunas por nivel de cuidados</h2>
           <p className="panel-sub">
-            Tocá una cuna para abrir al bebé, o una libre para ingresar a uno nuevo en ese nivel
+            {totalBeds} cunas intercambiables: cada bebé aparece en el nivel que le asignó el médico. Tocá una
+            cuna para abrirlo, o una libre para ingresar a uno nuevo
             {isolated ? ` · ${isolated} en aislamiento` : ""}
           </p>
         </div>
@@ -70,10 +77,17 @@ export function UnitMap({
           aria-label="Buscar paciente"
         />
       </div>
+      {over > 0 && (
+        <div className="banner banner-warn" role="status" style={{ margin: "0 20px 12px" }}>
+          <div>
+            <strong>Sobreocupación:</strong> {active.length} internados para {totalBeds} cunas. El ingreso no
+            se bloquea; revisá altas o derivaciones.
+          </div>
+        </div>
+      )}
       <div className="panel-body unit-map">
         {sectors.map((sec) => {
           const here = active.filter((p) => p.sectorId === sec.id);
-          const free = Math.max(0, sec.capacity - here.length);
           return (
             <section className="sector" aria-labelledby={`sec-${sec.id}`} key={sec.id}>
               <h3 className="sector-title" id={`sec-${sec.id}`}>
@@ -82,30 +96,40 @@ export function UnitMap({
                   <span className="sector-desc">{sec.description}</span>
                 )}{" "}
                 <span className="sector-count">
-                  {here.length} de {sec.capacity}
+                  {here.length} {here.length === 1 ? "internado" : "internados"}
                 </span>
               </h3>
               <div className="cuna-grid">
-                {here.map(cuna)}
-                {Array.from({ length: free }, (_, i) =>
-                  canCreate ? (
-                    <Link
-                      key={`free-${i}`}
-                      className="cuna cuna-free"
-                      href={`/ingresos?sector=${encodeURIComponent(sec.id)}#ingreso-rapido`}
-                    >
-                      Cuna libre<span>Ingresar aquí</span>
-                    </Link>
-                  ) : (
-                    <div key={`free-${i}`} className="cuna cuna-free" aria-label="Cuna libre">
-                      Cuna libre
-                    </div>
-                  ),
-                )}
+                {here.length ? here.map(cuna) : <p className="empty-state">Nadie en este nivel.</p>}
               </div>
             </section>
           );
         })}
+        <section className="sector" aria-labelledby="sec-libres">
+          <h3 className="sector-title" id="sec-libres">
+            Cunas libres{" "}
+            <span className="sector-count">
+              {free} de {totalBeds}
+            </span>
+          </h3>
+          <div className="cuna-grid">
+            {free ? (
+              Array.from({ length: free }, (_, i) =>
+                canCreate ? (
+                  <Link key={`free-${i}`} className="cuna cuna-free" href="/ingresos#ingreso-rapido">
+                    Cuna libre<span>Ingresar y elegir nivel</span>
+                  </Link>
+                ) : (
+                  <div key={`free-${i}`} className="cuna cuna-free" aria-label="Cuna libre">
+                    Cuna libre
+                  </div>
+                ),
+              )
+            ) : (
+              <p className="empty-state">No quedan cunas libres.</p>
+            )}
+          </div>
+        </section>
         {unassigned.length > 0 && (
           <section className="sector">
             <h3 className="sector-title">Sin nivel de cuidados asignado</h3>

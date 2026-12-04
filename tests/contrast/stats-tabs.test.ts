@@ -25,7 +25,7 @@ import { maqueta, preparedPatients, toRecord } from "./records";
 const REF_DATE = "2026-11-22";
 const ENG = maqueta.engine;
 const TL = maqueta.timelines;
-const SECTORS = maqueta.data.SECTORS as { id: string; name: string; capacity: number; rank: number }[];
+const SECTORS = maqueta.data.SECTORS as { id: string; name: string; rank: number }[];
 const patients = preparedPatients().map((p) => prepareLikeApp(maqueta, p));
 const records: CohortRecord[] = patients.map((p: any) => ({
   ...toRecord(p),
@@ -135,7 +135,7 @@ describe("contraste con la maqueta: pestañas de Estadísticas", () => {
     expect(pop.levels.isolationByType).toEqual(
       maqueta.data.ISOLATION_TYPES.map((t: string) => ({
         label: t,
-        n: iso.filter((p: any) => p.isolation.type === t).length,
+        n: iso.filter((p: any) => p.isolation.types.includes(t)).length,
       })).filter((b: any) => b.n),
     );
 

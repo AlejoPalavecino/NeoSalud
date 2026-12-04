@@ -143,7 +143,8 @@ enum AdmissionStatus {
 }
 
 /// Nivel de cuidados (no sector físico): UCI, UTI1, UTI2, CE. El modelo conserva el nombre «Sector»
-/// por compatibilidad. El aislamiento no es un nivel: es una condición de la internación.
+/// por compatibilidad. El aislamiento no es un nivel: es una condición de la internación. Los niveles
+/// no tienen cunas propias: las cunas son del servicio (InstitutionSettings.serviceBeds).
 model Sector {
   /// Código corto: UCI, UTI1, UTI2, CE.
   id          String  @id
@@ -153,8 +154,6 @@ model Sector {
   description String?
   /// Complejidad: 1 = mayor (UCI). Un pase a un rank menor es escalada; a uno mayor, descenso.
   rank        Int     @default(99)
-  /// Cantidad de cunas (provisoria, a confirmar con el servicio).
-  capacity    Int
   sortOrder   Int     @default(0)
   active      Boolean @default(true)
 
@@ -204,9 +203,10 @@ model Admission {
   gaWeeks         Int?
   gaDays          Int?
   birthWeight     Int?
-  /// Aislamiento: transversal al nivel de cuidados (tipo, motivo o germen, fecha de inicio).
+  /// Aislamiento: transversal al nivel de cuidados (precauciones, motivo o germen, fecha de inicio).
   isolationActive Boolean         @default(false)
-  isolationType   String?
+  /// Precauciones combinables: Contacto, Gotas, Respiratorio, Protector. Vacío = sin registrar.
+  isolationTypes  String[]        @default([])
   isolationReason String?
   isolationSince  DateTime?       @db.Date
   createdById     String?         @db.Uuid
@@ -323,6 +323,10 @@ model InstitutionSettings {
   /// Incidencia local de sepsis precoz por 1.000 nacidos vivos. Null = sin configurar (Kaiser no calcula).
   eosIncidence   Float?
   sessionIdleMin Int    @default(30)
+  /// Cunas del servicio, intercambiables entre niveles (médico, 03/12/2026). Sobreocupación avisa, no bloquea.
+  serviceBeds    Int    @default(12)
+  /// Enlace opcional al protocolo de categorización por niveles («Ver protocolo» junto al selector).
+  levelProtocol  String?
 
   @@map("institution_settings")
 }

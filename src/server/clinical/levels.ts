@@ -11,6 +11,5 @@ export async function careLevels(db: Db) {
     name: s.name,
     description: s.description,
     rank: s.rank,
-    capacity: s.capacity,
   }));
 }

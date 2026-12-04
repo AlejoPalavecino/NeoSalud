@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { isolationText, levelDays, levelLabel, levelMoveKind, normalizeLevel } from "./care-levels";
+import {
+  isolationText,
+  levelDays,
+  migrateIsolationType,
+  serviceOccupancy,
+  levelLabel,
+  levelMoveKind,
+  normalizeLevel,
+} from "./care-levels";
 
 const LEVELS = [
   { id: "UCI", name: "UCI", description: "Unidad de Cuidados Intensivos", rank: 1 },
@@ -42,12 +50,28 @@ describe("niveles de cuidado", () => {
     expect(levelLabel(LEVELS[3]!)).toBe("Cuidados especiales");
   });
 
-  it("aislamiento: texto solo si está activo; el tipo sin dato no se inventa", () => {
-    expect(isolationText({ active: true, type: "Contacto", reason: "KPC", since: "2026-11-01" })).toBe(
+  it("aislamiento: texto solo si está activo; precauciones combinadas; sin tipo no se inventa", () => {
+    expect(isolationText({ active: true, types: ["Contacto"], reason: "KPC", since: "2026-11-01" })).toBe(
       "Aislamiento: contacto",
     );
-    expect(isolationText({ active: true, type: null, reason: null, since: null })).toBe("Aislamiento");
-    expect(isolationText({ active: false, type: "Gotas", reason: null, since: null })).toBe("");
+    expect(isolationText({ active: true, types: ["Contacto", "Protector"], reason: null, since: null })).toBe(
+      "Aislamiento: contacto + protector",
+    );
+    expect(isolationText({ active: true, types: [], reason: null, since: null })).toBe("Aislamiento");
+    expect(isolationText({ active: false, types: ["Gotas"], reason: null, since: null })).toBe("");
+  });
+
+  it("ocupación del servicio: 19 internados en 12 cunas = 158 %, sin cunas libres", () => {
+    expect(serviceOccupancy(19, 12)).toEqual({ active: 19, beds: 12, pct: 158, free: 0, over: 7 });
+    expect(serviceOccupancy(9, 12)).toEqual({ active: 9, beds: 12, pct: 75, free: 3, over: 0 });
+  });
+
+  it("tipos viejos: Aéreo → Respiratorio, Contacto y gotas → las dos; lo desconocido no se inventa", () => {
+    expect(migrateIsolationType("Aéreo")).toEqual(["Respiratorio"]);
+    expect(migrateIsolationType("Contacto y gotas")).toEqual(["Contacto", "Gotas"]);
+    expect(migrateIsolationType("Gotas")).toEqual(["Gotas"]);
+    expect(migrateIsolationType("Cohorte")).toEqual([]);
+    expect(migrateIsolationType(null)).toEqual([]);
   });
 
   it("planillas: código, nombre o sector viejo; Aislamiento no es un nivel", () => {

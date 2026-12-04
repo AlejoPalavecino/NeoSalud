@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { quickAdmissionAction } from "@/app/(app)/ingresos/actions";
 import { levelLabel } from "@/clinical-engine/care-levels";
+import { LevelProtocolHint } from "./level-protocol-hint";
 
 // Ingreso rápido (maqueta quickAdmissionFields): solo el nombre es obligatorio; lo que no se completa
 // queda «Sin responder». La app nunca inventa datos clínicos.
@@ -10,10 +11,12 @@ export function QuickAdmissionForm({
   sectors,
   presetSector,
   today,
+  protocolUrl,
 }: {
   sectors: { id: string; name: string; description?: string | null }[];
   presetSector?: string;
   today: string;
+  protocolUrl?: string | null;
 }) {
   const [state, action, pending] = useActionState(quickAdmissionAction, undefined);
   // Tras crear, el formulario se vacía para seguir ingresando.
@@ -91,6 +94,7 @@ export function QuickAdmissionForm({
               </option>
             ))}
           </select>
+          <LevelProtocolHint url={protocolUrl} />
         </div>
         <div className="field">
           <label htmlFor="np-gaw">EG semanas</label>

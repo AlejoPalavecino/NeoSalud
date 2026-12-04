@@ -67,7 +67,7 @@ export const WT_BINS: readonly [string, (w: number) => boolean][] = [
 export function populationTab(
   cohort: readonly ClinicalRecord[],
   asOf: string,
-  sectors: readonly { id: string; name: string; capacity: number; rank?: number }[],
+  sectors: readonly { id: string; name: string; rank?: number }[],
 ) {
   const knownGa = cohort.filter((r) => ga(r) !== null);
   const knownWt = cohort.filter((r) => bw(r) !== null);
@@ -109,7 +109,6 @@ export function populationTab(
     sectors: sectors.map((s) => ({
       label: s.name,
       n: cohort.filter((r) => isActive(r) && r.sector === s.id).length,
-      note: `de ${s.capacity} cunas`,
     })),
     levels: careLevelStats(cohort, asOf, sectors),
   };
@@ -135,12 +134,15 @@ export function careLevelStats(
     escalations: moves.filter((h) => levelMoveKind(h.from, h.level, ranked) === "Escalada").length,
     activeCount: active.length,
     isolated: iso.length,
-    isolationByType: [...ISOLATION_TYPES, null]
-      .map((t) => ({
-        label: t ?? "Tipo sin dato",
-        n: iso.filter((r) => (r.isolation?.type ?? null) === t).length,
-      }))
-      .filter((b) => b.n),
+    // Cada precaución cuenta por separado (un paciente puede tener varias). Los aislamientos sin
+    // precaución registrada (migrados de la versión vieja) se muestran aparte; no se inventa el tipo.
+    isolationByType: [
+      ...ISOLATION_TYPES.map((t) => ({
+        label: t as string,
+        n: iso.filter((r) => r.isolation?.types.includes(t)).length,
+      })),
+      { label: "Precaución sin registrar", n: iso.filter((r) => !r.isolation?.types.length).length },
+    ].filter((b) => b.n),
     isolationByLevel: levels
       .map((l) => ({ label: l.name, n: iso.filter((r) => r.sector === l.id).length }))
       .filter((b) => b.n),

@@ -360,12 +360,17 @@ export async function changeCareLevel(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Aislamiento (transversal al nivel): tipo, motivo o germen y fecha de inicio; o suspensión.
+// Aislamiento (transversal al nivel): precauciones combinables, motivo o germen y fecha de inicio;
+// o suspensión.
 
 const isolationInput = z.discriminatedUnion("active", [
   z.object({
     active: z.literal(true),
-    type: z.enum(ISOLATION_TYPES, { message: "Elegí el tipo de aislamiento" }),
+    types: z
+      .array(z.enum(ISOLATION_TYPES, { message: "Precaución de aislamiento inválida" }))
+      .min(1, "Marcá al menos una precaución")
+      // Sin repetidas y en el orden de la lista (Contacto + Gotas, nunca Gotas + Contacto).
+      .transform((ts) => ISOLATION_TYPES.filter((t) => ts.includes(t))),
     reason: z.string().trim().max(300).optional().default(""),
     since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
   }),
@@ -388,19 +393,19 @@ export async function setIsolation(
       throw new Error("El aislamiento se indica a un paciente internado");
     const before = {
       active: a.isolationActive,
-      type: a.isolationType,
+      types: a.isolationTypes,
       reason: a.isolationReason,
       since: isoDate(a.isolationSince),
     };
     const after = data.active
-      ? { active: true, type: data.type, reason: data.reason || null, since: data.since }
-      : { active: false, type: null, reason: null, since: null };
+      ? { active: true, types: data.types as string[], reason: data.reason || null, since: data.since }
+      : { active: false, types: [] as string[], reason: null, since: null };
     if (!before.active && !after.active) return;
     await tx.admission.update({
       where: { id: admissionId },
       data: {
         isolationActive: after.active,
-        isolationType: after.type,
+        isolationTypes: after.types,
         isolationReason: after.reason,
         isolationSince: after.since ? new Date(`${after.since}T00:00:00Z`) : null,
       },

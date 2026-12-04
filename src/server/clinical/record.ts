@@ -79,7 +79,7 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     })),
     isolation: {
       active: a.isolationActive,
-      type: a.isolationType,
+      types: a.isolationTypes,
       reason: a.isolationReason,
       since: isoDate(a.isolationSince),
     },

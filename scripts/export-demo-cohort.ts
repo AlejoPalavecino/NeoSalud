@@ -36,6 +36,8 @@ const SECTION_VALUE_MAP: Record<string, Record<string, string>> = {
   screenOximetry: { Negativa: "Normal" },
   screenRedReflex: { Presente: "Normal", "Presente (post láser)": "Normal" },
   "cardio.dapInvasive": { Quirúrgico: "Ligadura quirúrgica" },
+  // TET = tubo endotraqueal. «neuro.hydroSurgery: Sí» no dice cuál cirugía: queda sin dato.
+  surfactantRoute: { TET: "Por tubo en ventilación mecánica" },
 };
 
 function fixRecord(id: TimelineId, r: Record<string, any>, notes: string[]) {
@@ -141,7 +143,7 @@ const cohort = patients.map((p: any) => {
     })),
     isolation: p.isolation?.active
       ? {
-          type: p.isolation.type || null,
+          types: [...(p.isolation.types ?? [])],
           reason: p.isolation.reason || null,
           since: p.isolation.since || null,
         }
@@ -182,7 +184,6 @@ writeFileSync(
         name: s.name,
         description: s.full,
         rank: s.rank,
-        capacity: s.capacity,
       })),
       cohort,
     },

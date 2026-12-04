@@ -60,8 +60,13 @@ describe.skipIf(!hasDb)("cohorte ficticia en la base", () => {
       );
       expect(r.isolation, p.id).toEqual(
         p.isolation.active
-          ? { active: true, type: p.isolation.type, reason: p.isolation.reason, since: p.isolation.since }
-          : { active: false, type: null, reason: null, since: null },
+          ? {
+              active: true,
+              types: p.isolation.types,
+              reason: p.isolation.reason || null,
+              since: p.isolation.since,
+            }
+          : { active: false, types: [], reason: null, since: null },
       );
       if (p.isolation.active) isolated++;
     }
