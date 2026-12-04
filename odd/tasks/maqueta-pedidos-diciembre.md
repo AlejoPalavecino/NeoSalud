@@ -23,15 +23,15 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - **Blocker:** none
 
 ### TASK-002 — Nivel elegido por el médico y 12 cunas del servicio (PED-01, PED-02)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Capacidad única editable (12); mapa por nivel sin tope; aviso de sobreocupación sin bloqueo; sin preguntas de criterios.
-- **Evidence:** —
+- **Evidence:** Navegador: con la demo actual (19 internados) Inicio muestra «Sobreocupación: 7 más que las 12 cunas» y el aviso ámbar; el mapa lista UCI/UTI 1/UTI 2/CE con «n internados» y «Cunas libres 0 de 12». Configuración: cunas = 22 → «3 cunas libres de 22» y 3 cunas libres que abren el ingreso rápido sin nivel preelegido; cunas = 0 se rechaza; enlace al protocolo muestra «Ver protocolo» junto al selector. Estadísticas → Población: «Ocupación del servicio: 19 / 12 (158 %)». Consola sin errores. La demo baja a ≤ 12 internados en TASK-006.
 - **Blocker:** none
 
 ### TASK-003 — Indicaciones: modelos UCI / UTI / Básico + Respiratorio e Ictericia (PED-04)
-- **State:** PLANNED
+- **State:** IN_PROGRESS
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Modelo preseleccionado por nivel; Respiratorio solo con soporte; borrador suma base + complementos; auditoría.

@@ -119,12 +119,14 @@
   // complejidad para saber si un pase es escalada o descenso. El campo del paciente sigue
   // llamándose `sector` por compatibilidad, pero guarda el id del nivel. Capacidades provisorias.
   const SECTORS = [
-    { id: "UCI", name: "UCI", full: "Unidad de Cuidados Intensivos", rank: 1, capacity: 6 },
-    { id: "UTI1", name: "UTI 1", full: "Terapia intermedia de alto requerimiento", rank: 2, capacity: 8 },
-    { id: "UTI2", name: "UTI 2", full: "Terapia intermedia de bajo requerimiento", rank: 3, capacity: 8 },
-    { id: "CE", name: "Cuidados especiales", full: "Cuidados especiales", rank: 4, capacity: 6 }
+    { id: "UCI", name: "UCI", full: "Unidad de Cuidados Intensivos", rank: 1 },
+    { id: "UTI1", name: "UTI 1", full: "Terapia intermedia de alto requerimiento", rank: 2 },
+    { id: "UTI2", name: "UTI 2", full: "Terapia intermedia de bajo requerimiento", rank: 3 },
+    { id: "CE", name: "Cuidados especiales", full: "Cuidados básicos", rank: 4 }
   ];
-  const CAPACITY_TO_CONFIRM = true;
+  // Las cunas son del servicio y son intercambiables: el nivel no tiene cunas propias
+  // (médico, 03/12/2026). Se edita en Configuración.
+  const SERVICE_BEDS = 12;
 
   // El aislamiento es transversal: puede indicarse en cualquier nivel de cuidados.
   // Precauciones que usa el servicio (audio del 03/12/2026). Se pueden combinar.
@@ -1170,6 +1172,8 @@
       activeRoleId: "planta",
       institutionName: "Clínica Materno-Infantil · Servicio de Neonatología",
       sessionTimeoutMin: 25,
+      serviceBeds: SERVICE_BEDS,
+      levelProtocol: "",
       eosIncidence: 0.5,
       kaiserVersion: "2024",
       financiers: JSON.parse(JSON.stringify(FINANCIERS)),
@@ -1189,7 +1193,7 @@
     EXTRA_USERS,
     EXTRA_ROLES,
     SECTORS,
-    CAPACITY_TO_CONFIRM,
+    SERVICE_BEDS,
     ISOLATION_TYPES,
     ISOLATION_HINTS,
     ensureCareFields,

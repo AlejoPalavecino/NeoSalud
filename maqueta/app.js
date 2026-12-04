@@ -91,6 +91,8 @@
     if (!st.financiers) st.financiers = JSON.parse(JSON.stringify(DATA.FINANCIERS));
     if (!st.indicationTemplates) st.indicationTemplates = DATA.INDICATION_TEMPLATES.map((t) => Object.assign({}, t));
     if (!st.kaiserVersion) st.kaiserVersion = "2024";
+    if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
+    if (st.levelProtocol === undefined) st.levelProtocol = "";
     st.patients.forEach((p) => {
       SCHEMA.migrateAdmissionV4(p);
       p.hosp = p.hosp || {};
@@ -398,6 +400,15 @@
   }
 
   // Nombre corto más descripción, para listas desplegables («UTI 1 · Terapia intermedia…»).
+  // El nivel lo elige el médico según el protocolo del servicio; la maqueta no sugiere ninguno.
+  function levelProtocolHint(inline) {
+    const url = (state.levelProtocol || "").trim();
+    const link = /^https?:\/\//i.test(url) ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Ver protocolo</a>` : "";
+    return inline
+      ? `según el protocolo de categorización del servicio.${link}`
+      : `<span class="field-hint">Según el protocolo de categorización del servicio.${link}</span>`;
+  }
+
   function levelOptionLabel(s) {
     return s.full && s.full !== s.name ? `${s.name} · ${s.full}` : s.name;
   }
@@ -1539,7 +1550,9 @@
     const r = activeRole();
     const today = ENG.REF_DATE;
     const active = state.patients.filter(isActive);
-    const totalBeds = DATA.SECTORS.reduce((a, s) => a + s.capacity, 0);
+    const totalBeds = Number(state.serviceBeds) || DATA.SERVICE_BEDS;
+    const freeBeds = Math.max(0, totalBeds - active.length);
+    const overBeds = active.length - totalBeds;
     const admittedToday = state.patients.filter((p) => p.admitDate === today);
     const dischargedToday = state.patients.filter((p) => p.dischargeDate === today);
     const unsignedAdm = state.patients.filter((p) => p.status === "ingreso_incompleto" || (isActive(p) && !p.admissionDraft.validated));
@@ -1592,7 +1605,7 @@
       </div>
 
       <div class="kpis">
-        ${kpi("Internados", active.length, `${totalBeds - active.length} cunas libres de ${totalBeds}`, 'data-scroll-to="mapa"')}
+        ${kpi("Internados", active.length, overBeds > 0 ? `Sobreocupación: ${overBeds} más que las ${totalBeds} cunas` : `${freeBeds} cunas libres de ${totalBeds}`, 'data-scroll-to="mapa"', overBeds > 0 ? "action" : "")}
         ${kpi("Ingresos de hoy", admittedToday.length, admittedToday.length ? `Último: ${admittedToday[0].fullName}` : "Sin ingresos todavía", 'data-nav="ingresos"')}
         ${kpi("Egresos de hoy", dischargedToday.length, dischargedToday.length ? "Ver en Hospitalización" : "Sin egresos todavía", 'data-he-filter-go="egresados"')}
         ${kpi("Ingresos sin firmar", unsignedAdm.length, unsignedAdm.length ? "Incompletos o sin validar" : "Todo firmado", 'data-nav="ingresos"', unsignedAdm.length ? "action" : "")}
@@ -1625,24 +1638,29 @@
 
       <section class="panel" id="mapa">
         <div class="panel-head">
-          <div><h2 class="panel-title">Mapa de cunas por nivel de cuidados</h2><p class="panel-sub">Tocá una cuna para abrir al bebé, o una libre para ingresar a uno nuevo en ese nivel${active.some(isIsolated) ? ` · ${active.filter(isIsolated).length} en aislamiento` : ""}</p></div>
+          <div><h2 class="panel-title">Mapa de cunas por nivel de cuidados</h2><p class="panel-sub">${totalBeds} cunas intercambiables: cada bebé aparece en el nivel que le asignó el médico. Tocá una cuna para abrirlo, o una libre para ingresar a uno nuevo${active.some(isIsolated) ? ` · ${active.filter(isIsolated).length} en aislamiento` : ""}</p></div>
           <input class="input unit-search" id="unit-search" type="search" placeholder="Buscar por nombre, HC o DNI de la madre" value="${esc(ui.unitSearch || "")}" aria-label="Buscar paciente" />
         </div>
+        ${overBeds > 0 ? `<div class="banner banner-warn" role="status" style="margin:0 20px 12px"><div><strong>Sobreocupación:</strong> ${active.length} internados para ${totalBeds} cunas. El ingreso no se bloquea; revisá altas o derivaciones.</div></div>` : ""}
         <div class="panel-body unit-map">
           ${DATA.SECTORS.map((sec) => {
             const here = active.filter((p) => p.sector === sec.id);
-            const free = Math.max(0, sec.capacity - here.length);
             return `
               <section class="sector" aria-labelledby="sec-${esc(sec.id)}">
-                <h3 class="sector-title" id="sec-${esc(sec.id)}">${esc(sec.name)}${sec.full && sec.full !== sec.name ? ` <span class="sector-desc">${esc(sec.full)}</span>` : ""} <span class="sector-count">${here.length} de ${sec.capacity}</span></h3>
+                <h3 class="sector-title" id="sec-${esc(sec.id)}">${esc(sec.name)}${sec.full && sec.full !== sec.name ? ` <span class="sector-desc">${esc(sec.full)}</span>` : ""} <span class="sector-count">${here.length} ${here.length === 1 ? "internado" : "internados"}</span></h3>
                 <div class="cuna-grid">
-                  ${here.map(cunaHtml).join("")}
-                  ${Array.from({ length: free }, () => r.permissions.createPatient
-                    ? `<button class="cuna cuna-free" type="button" data-new-patient-sector="${esc(sec.id)}">Cuna libre<span>Ingresar aquí</span></button>`
-                    : `<div class="cuna cuna-free" aria-label="Cuna libre">Cuna libre</div>`).join("")}
+                  ${here.length ? here.map(cunaHtml).join("") : `<p class="empty-state">Nadie en este nivel.</p>`}
                 </div>
               </section>`;
           }).join("")}
+          <section class="sector" aria-labelledby="sec-libres">
+            <h3 class="sector-title" id="sec-libres">Cunas libres <span class="sector-count">${freeBeds} de ${totalBeds}</span></h3>
+            <div class="cuna-grid">
+              ${freeBeds ? Array.from({ length: freeBeds }, () => r.permissions.createPatient
+                ? `<button class="cuna cuna-free" type="button" data-new-patient-sector="">Cuna libre<span>Ingresar y elegir nivel</span></button>`
+                : `<div class="cuna cuna-free" aria-label="Cuna libre">Cuna libre</div>`).join("") : `<p class="empty-state">No quedan cunas libres.</p>`}
+            </div>
+          </section>
           ${active.some((p) => !p.sector) ? `<section class="sector"><h3 class="sector-title">Sin nivel de cuidados asignado</h3><div class="cuna-grid">${active.filter((p) => !p.sector).map(cunaHtml).join("")}</div></section>` : ""}
         </div>
       </section>`;
@@ -1660,7 +1678,7 @@
         <div class="field"><label for="np-mother">Nombre de la madre</label><input class="input" id="np-mother" placeholder="Opcional" /></div>
         <div class="field"><label for="np-bdate">Fecha de nacimiento</label><input class="input" id="np-bdate" type="date" /></div>
         <div class="field"><label for="np-adate">Fecha de ingreso a la unidad</label><input class="input" id="np-adate" type="date" value="${ENG.REF_DATE}" /></div>
-        <div class="field"><label for="np-sector">Nivel de cuidados</label><select class="select" id="np-sector"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === presetSector ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select></div>
+        <div class="field"><label for="np-sector">Nivel de cuidados</label><select class="select" id="np-sector"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === presetSector ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>
         <div class="field"><label for="np-gaw">EG semanas</label><input class="input num" id="np-gaw" type="number" min="22" max="43" placeholder="Opcional" /></div>
         <div class="field"><label for="np-gad">EG días</label><input class="input num" id="np-gad" type="number" min="0" max="6" placeholder="Opcional" /></div>
         <div class="field"><label for="np-wt">Peso al nacer (g)</label><input class="input num" id="np-wt" type="number" min="350" max="5500" placeholder="Opcional" /></div>
@@ -2312,7 +2330,8 @@
               <div><span>Máxima</span><strong class="num">${Math.max(...stays)} d</strong></div>
             </div>` : `<p class="field-hint">Sin egresos en la cohorte.</p>`)}
           ${statPanel("Internados por nivel de cuidados", "Ocupación actual de los internados de la cohorte",
-            barRowsHtml(DATA.SECTORS.map((s) => [s.name, cohort.filter((p) => isActive(p) && p.sector === s.id).length, `de ${s.capacity} cunas`]), 0))}
+            barRowsHtml(DATA.SECTORS.map((s) => [s.name, cohort.filter((p) => isActive(p) && p.sector === s.id).length]), 0) +
+            `<p class="field-hint" style="margin-top:10px">Ocupación del servicio: ${state.patients.filter(isActive).length} internados / ${Number(state.serviceBeds) || DATA.SERVICE_BEDS} cunas (${Math.round((100 * state.patients.filter(isActive).length) / (Number(state.serviceBeds) || DATA.SERVICE_BEDS))} %)</p>`)}
           ${(() => {
             const days = {};
             cohort.forEach((p) => Object.entries(levelDays(p)).forEach(([k, v]) => { days[k] = (days[k] || 0) + v; }));
@@ -2805,18 +2824,30 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Niveles de cuidado y cunas</h2>
-              <p class="panel-sub">Se clasifica por nivel de cuidados, no por sector físico. El aislamiento es aparte y puede indicarse en cualquier nivel ${DATA.CAPACITY_TO_CONFIRM ? `<span class="badge-confirm">Cunas a confirmar</span>` : ""}</p>
+              <p class="panel-sub">Las cunas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es aparte y puede indicarse en cualquier nivel</p>
             </div>
           </div>
-          <div class="panel-body tight">
-            <div class="table-wrap">
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="inst-beds">Cunas del servicio</label>
+                <input class="input num" id="inst-beds" type="number" min="1" max="80" data-inst="serviceBeds" value="${esc(state.serviceBeds)}" ${canAdmin ? "" : "disabled"} />
+                <span class="field-hint">${state.patients.filter(isActive).length} internados hoy</span>
+              </div>
+              <div class="field field-wide">
+                <label for="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
+                <input class="input" id="inst-protocol" type="url" data-inst="levelProtocol" value="${esc(state.levelProtocol || "")}" placeholder="https://…" ${canAdmin ? "" : "disabled"} />
+                <span class="field-hint">Si se carga, «Ver protocolo» aparece junto a cada selector de nivel</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="margin-top:14px">
               <table class="clinical-table">
-                <thead><tr><th>Nivel de cuidados</th><th>Cunas</th><th>Ocupadas</th><th>Libres</th><th>En aislamiento</th></tr></thead>
+                <thead><tr><th>Nivel de cuidados</th><th>Internados</th><th>En aislamiento</th></tr></thead>
                 <tbody>
                   ${DATA.SECTORS.map((sec) => {
                     const occ = state.patients.filter((p) => p.sector === sec.id && (p.status === "hospitalizado" || p.status === "ingreso_incompleto")).length;
                     const iso = state.patients.filter((p) => p.sector === sec.id && isActive(p) && isIsolated(p)).length;
-                    return `<tr><td><strong>${esc(sec.name)}</strong>${sec.full && sec.full !== sec.name ? `<div class="field-hint">${esc(sec.full)}</div>` : ""}</td><td class="num">${sec.capacity}</td><td class="num">${occ}</td><td class="num">${Math.max(0, sec.capacity - occ)}</td><td class="num">${iso}</td></tr>`;
+                    return `<tr><td><strong>${esc(sec.name)}</strong>${sec.full && sec.full !== sec.name ? `<div class="field-hint">${esc(sec.full)}</div>` : ""}</td><td class="num">${occ}</td><td class="num">${iso}</td></tr>`;
                   }).join("")}
                 </tbody>
               </table>
@@ -2918,7 +2949,7 @@
       `<p class="field-hint" style="margin:0 0 12px">Objetivo: salir con respuestas a cuatro preguntas. ¿Falta alguna variable? ¿Sobra alguna? ¿El borrador se redactaría distinto? ¿Las tasas son las que informan a Jefatura?</p>
       <ol class="guide-steps">
         <li><strong>Perfiles e Inicio (2 min).</strong> Pantalla de perfiles con sus permisos, tablero de Inicio y mapa de cunas. Tocá tu nombre arriba a la derecha y entrá como <em>Dirección</em> para mostrar la vista de solo lectura.
-          <span class="guide-ask">Preguntar: ¿cuántas cunas tiene cada nivel (UCI, UTI 1, UTI 2, Cuidados especiales)? ¿Cuáles son los criterios de escalada y descenso entre niveles? ¿Qué tipos de aislamiento usan?</span></li>
+          <span class="guide-ask">Mostrar: las 12 cunas intercambiables, el nivel elegido por el médico y el aislamiento con precauciones combinables (contacto, gotas, respiratorio, protector).</span></li>
         <li><strong>Ficha de ingreso (4 min).</strong> Desde <em>Ingreso</em>, creá un paciente solo con el nombre. Abrí <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). Abrí y cerrá la rama de embarazo gemelar.
           <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Cargan el SIP?</span></li>
         <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: Resumen, línea respiratoria (agregá un cambio), evaluación nutricional y quincenales. <em>Martina Álvarez</em>: sífilis congénita. Generá la epicrisis y leé dos secciones.
@@ -3269,6 +3300,7 @@
     main.querySelectorAll("[data-inst]").forEach((el) => {
       el.onchange = () => {
         const key = el.getAttribute("data-inst");
+        if (key === "serviceBeds" && !(Number(el.value) >= 1)) { toast("El servicio necesita al menos 1 cuna."); el.value = state.serviceBeds; return; }
         const before = state[key];
         state[key] = el.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value.trim();
         saveState();
@@ -3921,7 +3953,7 @@
       if (!p) return;
       openModal(
         `Cambio de nivel de cuidados · ${p.fullName}`,
-        `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. <span class="badge-confirm">Criterios de traslado a definir con el servicio</span></p>
+        `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. Lo decide el médico ${levelProtocolHint(true)}</p>
         <div class="form-grid">
           <div class="field"><label for="tr-sec">Nuevo nivel de cuidados</label><select class="select" id="tr-sec">${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === p.sector ? "selected" : ""}>${esc(levelOptionLabel(s))}${s.id === p.sector ? " (actual)" : ""}</option>`).join("")}</select></div>
           <div class="field"><label for="tr-date">Fecha del cambio</label><input class="input" id="tr-date" type="date" value="${ENG.REF_DATE}" min="${esc(((p.levelHistory || []).slice(-1)[0] || {}).date || p.admitDate || "")}" max="${ENG.REF_DATE}" /></div>
