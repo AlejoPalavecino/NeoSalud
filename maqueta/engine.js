@@ -662,6 +662,7 @@
     }
     snap.diagnoses = (p.admission.diagnoses || []).join(",");
     snap.indicationProfile = p.admission.indicationProfile || "";
+    snap.indicationAddons = (p.admission.indicationAddons || []).join(",");
     return snap;
   }
 
@@ -695,7 +696,8 @@
     resuscitation: "Reanimación",
     maternalAge: "Edad materna",
     diagnoses: "Diagnósticos de ingreso",
-    indicationProfile: "Perfil de indicaciones",
+    indicationProfile: "Modelo de indicaciones",
+    indicationAddons: "Complementos de indicaciones",
     respEvents: "Eventos respiratorios",
     respCoverage: "Cobertura respiratoria",
     nutrEvents: "Eventos nutricionales",
@@ -871,6 +873,29 @@
   }
 
   // Texto de ingreso. Sin cobertura ni procedencia (dato estadístico, no clínico).
+  // ¿Tiene soporte respiratorio? Lo dice la línea respiratoria (modalidad actual distinta de aire
+  // ambiente) o, si todavía no hay línea, la recepción (CPAP, intubación u oxígeno).
+  function hasRespiratorySupport(p) {
+    const events = [...((p.hosp && p.hosp.respEvents) || [])].sort((x, y) => x.day - y.day);
+    if (events.length) return events[events.length - 1].modality !== "AA";
+    const a = p.admission || {};
+    return a.drCpap === "Sí" || a.intubation === "Sí" || (num(a.maxO2Delivery) !== null && num(a.maxO2Delivery) > 21);
+  }
+
+  // Modelo base: el elegido o, si no se eligió, el del nivel actual (es una plantilla, no un dato clínico).
+  function resolveIndications(p, templates) {
+    const tpls = (templates || []).filter((t) => t.active !== false);
+    const a = p.admission || {};
+    const bases = tpls.filter((t) => t.kind === "base");
+    const chosen = bases.find((t) => t.id === a.indicationProfile);
+    const byLevel = bases.find((t) => (t.levels || []).includes(p.sector));
+    const base = chosen || byLevel || null;
+    const resp = hasRespiratorySupport(p);
+    const addons = tpls.filter((t) => t.kind !== "base" && (a.indicationAddons || []).includes(t.id))
+      .filter((t) => t.requires !== "respSupport" || resp);
+    return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp };
+  }
+
   function generateAdmissionDraft(p, templates) {
     const a = p.admission;
     const size = calcBirthSize(p);
@@ -931,10 +956,10 @@
       ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxLine(p, c)}`).join("\n")
       : "1. Sin diagnósticos consignados.";
 
-    // Indicaciones: plantilla elegida («perfil de indicaciones») + sugerencias automáticas.
-    const tpl = (templates || []).find((t) => t.id === a.indicationProfile);
-    const ind = tpl
-      ? tpl.text.split("\n").map((t) => t.trim()).filter(Boolean)
+    // Indicaciones: modelo base + complementos elegidos + sugerencias automáticas.
+    const plan = resolveIndications(p, templates);
+    const ind = plan.base
+      ? [plan.base, ...plan.addons].flatMap((t) => t.text.split("\n").map((x) => x.trim()).filter(Boolean))
       : [
         `Ingreso a nivel de cuidados ${levelName(p.sector) || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
         "Monitorización multiparamétrica continua (FC, FR, SatO2).",
@@ -998,7 +1023,7 @@
       "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)",
       dxLines,
       "",
-      `6. INDICACIONES DE INGRESO${tpl ? ` · Perfil: ${tpl.name}` : ""}`,
+      `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base.name, ...plan.addons.map((t) => t.name)].join(" + ")}` : ""}`,
       ...ind.map((t, i) => `${i + 1}. ${t.replace(/^\d+[.)]\s*/, "")}`),
       ...(sug.length ? ["", "Sugerencias automáticas (revisar):", ...sug.map((t) => `- ${t}`)] : []),
       "",
@@ -1278,6 +1303,8 @@
   }
 
   global.NEOSALUD_ENGINE = {
+    hasRespiratorySupport,
+    resolveIndications,
     REF_DATE,
     setInstitution,
     num,

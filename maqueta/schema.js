@@ -640,6 +640,7 @@
     }
     if (a.dxSnomed === undefined) a.dxSnomed = {};
     if (a.indicationProfile === undefined) a.indicationProfile = "";
+    if (!Array.isArray(a.indicationAddons)) a.indicationAddons = [];
   }
 
   // Respuestas que no son ni Sí ni No (se ofrecen aparte para no ensuciar el botón principal).

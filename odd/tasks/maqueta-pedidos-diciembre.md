@@ -11,6 +11,7 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - Solo `maqueta/` y su guía; el producto (`src/`) es una tarea posterior.
 - Cálculos nuevos en `engine.js` (puro); estado guardado migrado en `prepareState` o con `STATE_VERSION`.
 - Rama `maqueta-pedidos-diciembre`, un commit por tarea, PR contra `main` sin merge (main publica Pages).
+- **Contraste en rojo a propósito** (decisión del usuario, 04/12/2026): `tests/contrast/*` carga la maqueta y compara con el producto; mientras el producto no se pone al día, fallan los casos de aislamiento, indicaciones y lo que cambie después. Se anota en cada tarea; el producto se actualiza en otra rama antes de mergear a `main`.
 
 ## Tasks
 
@@ -31,15 +32,15 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - **Blocker:** none
 
 ### TASK-003 — Indicaciones: modelos UCI / UTI / Básico + Respiratorio e Ictericia (PED-04)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Modelo preseleccionado por nivel; Respiratorio solo con soporte; borrador suma base + complementos; auditoría.
-- **Evidence:** —
+- **Evidence:** Navegador: Thiago Fernández (UTI 1, sin soporte) viene con «UTI» marcado y «+ Respiratorio» deshabilitado con el motivo; elegir Básico + Ictericia queda auditado y el borrador dice «6. INDICACIONES DE INGRESO · Modelo Básico + Ictericia» con las líneas del modelo y después las del complemento. Lucía Fernández (UTI 1 con soporte) arma «Modelo UTI + Respiratorio»; sin soporte el complemento respiratorio se excluye. Estado viejo: plantillas por patología → modelos + complementos y `tpl-icter` del paciente pasa a complemento. Se corrigió un `ReferenceError` propio en el encabezado del borrador. `verificar-calculadoras.js` verde. Contraste: `tests/contrast/drafts.test.ts` y `stats-tabs.test.ts` fallan a propósito (35/265) por aislamiento e indicaciones.
 - **Blocker:** none
 
 ### TASK-004 — Exportación con todas las variables (PED-05)
-- **State:** PLANNED
+- **State:** IN_PROGRESS
 - **Depends on:** TASK-001, TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Base maestra y pseudonimizado con todas las variables del esquema más derivadas; vacío = sin responder; días por nivel suman la estadía.

@@ -90,6 +90,17 @@
     st.roles.sort((a, b) => DATA.ROLE_ORDER.indexOf(a.id) - DATA.ROLE_ORDER.indexOf(b.id));
     if (!st.financiers) st.financiers = JSON.parse(JSON.stringify(DATA.FINANCIERS));
     if (!st.indicationTemplates) st.indicationTemplates = DATA.INDICATION_TEMPLATES.map((t) => Object.assign({}, t));
+    if (!st.indicationTemplates.some((t) => t.kind === "base")) {
+      // Plantillas por patología → modelos por nivel + complementos. Las propias del servicio quedan como complemento.
+      const own = st.indicationTemplates.filter((t) => !DATA.LEGACY_TEMPLATE_IDS.includes(t.id) && t.id !== "tpl-icter").map((t) => Object.assign({ kind: "addon" }, t));
+      st.indicationTemplates = DATA.INDICATION_TEMPLATES.map((t) => Object.assign({}, t)).concat(own);
+      st.patients.forEach((p) => {
+        const a = p.admission || {};
+        if (a.indicationProfile === "tpl-icter") a.indicationAddons = ["tpl-icter"];
+        else if (own.some((t) => t.id === a.indicationProfile)) a.indicationAddons = [a.indicationProfile];
+        if (!st.indicationTemplates.some((t) => t.kind === "base" && t.id === a.indicationProfile)) a.indicationProfile = "";
+      });
+    }
     if (!st.kaiserVersion) st.kaiserVersion = "2024";
     if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
     if (st.levelProtocol === undefined) st.levelProtocol = "";
@@ -745,18 +756,37 @@
     return out.length ? `<div style="display:grid;gap:12px;margin-top:16px">${out.join("")}</div>` : "";
   }
 
+  // Indicaciones al final del ingreso: un modelo base (UCI / UTI / Básico) y complementos.
   function indicationProfileHtml(p, canEdit) {
     const tpls = (state.indicationTemplates || []).filter((t) => t.active !== false);
-    const cur = p.admission.indicationProfile || "";
+    const plan = ENG.resolveIndications(p, state.indicationTemplates);
+    const on = canEdit && !p.admissionDraft.validated;
+    const addonsChosen = p.admission.indicationAddons || [];
+    const baseBtn = (t) => {
+      const sel = plan.base && plan.base.id === t.id;
+      return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-base="${esc(t.id)}" aria-pressed="${sel}" ${on ? "" : "disabled"}>${esc(t.name.replace(/^Modelo /, ""))}</button>`;
+    };
+    const addonBtn = (t) => {
+      const needsResp = t.requires === "respSupport" && !plan.respSupport;
+      const sel = addonsChosen.includes(t.id) && !needsResp;
+      return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-addon="${esc(t.id)}" aria-pressed="${sel}" ${on && !needsResp ? "" : "disabled"} ${needsResp ? `aria-describedby="ind-resp-why"` : ""}>+ ${esc(t.name)}</button>${t.confirm ? ` <span class="badge-confirm">A confirmar</span>` : ""}`;
+    };
+    const anyExample = [plan.base, ...tpls.filter((t) => t.kind !== "base")].some((t) => t && t.example);
     return `
-      <div class="field profile-field">
-        <label for="ind-profile">Perfil de indicaciones</label>
-        <select class="select" id="ind-profile" ${canEdit && !p.admissionDraft.validated ? "" : "disabled"}>
-          <option value="">Sin plantilla (indicaciones generales)</option>
-          ${tpls.map((t) => `<option value="${esc(t.id)}" ${t.id === cur ? "selected" : ""}>${esc(t.name)}${t.example ? " · ejemplo" : ""}</option>`).join("")}
-        </select>
-        <span class="field-hint">Carga la sección 6 del borrador con la plantilla (editable). Las plantillas se administran en Configuración.</span>
-      </div>`;
+      <section class="ind-section" aria-labelledby="ind-title">
+        <h3 class="modal-subtitle" id="ind-title">Indicaciones</h3>
+        <div class="ind-row" role="group" aria-label="Modelo de indicaciones">
+          <span class="ind-label">Modelo</span>
+          ${tpls.filter((t) => t.kind === "base").map(baseBtn).join("")}
+        </div>
+        <div class="ind-row" role="group" aria-label="Complementos de indicaciones">
+          <span class="ind-label">Sumar</span>
+          ${tpls.filter((t) => t.kind !== "base").map(addonBtn).join("")}
+        </div>
+        <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${plan.respSupport ? "Tiene soporte respiratorio: se puede sumar «Respiratorio»." : "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."}</p>
+        ${anyExample ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Los textos son de ejemplo y se editan en Configuración.</p>` : ""}
+        <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
+      </section>`;
   }
 
   // ===================== VIEW 3: INGRESO =====================
@@ -2886,17 +2916,18 @@
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Plantillas de indicaciones</h2>
-            <p class="panel-sub">Se eligen en Ingreso con «Perfil de indicaciones» y llenan la sección 6 del borrador (editable). Una indicación por línea</p>
+            <p class="panel-sub">Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos. Una indicación por línea</p>
           </div>
-          ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar plantilla</button>` : ""}
+          ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar complemento</button>` : ""}
         </div>
         <div class="panel-body">
-          <div class="banner banner-info"><div>Las plantillas marcadas «ejemplo» son provisorias: el médico del servicio va a mandar las suyas.</div></div>
+          <div class="banner banner-info"><div>Los textos marcados «ejemplo» son provisorios: el médico del servicio ya escribió los modelos UCI y Respiratorio y va a mandar UTI y Básico.</div></div>
           <div class="tpl-list">
             ${(state.indicationTemplates || []).map((t) => `
               <div class="tpl-card${t.active === false ? " is-off" : ""}">
                 <div class="tpl-head">
                   <input class="input" aria-label="Nombre de la plantilla" data-tpl="${esc(t.id)}:name" value="${esc(t.name)}" ${canAdmin ? "" : "disabled"} />
+                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.requires === "respSupport" ? "Complemento · solo con soporte respiratorio" : "Complemento"}</span>
                   ${t.example ? `<span class="badge-confirm">ejemplo</span>` : ""}
                   <label class="tpl-active"><input type="checkbox" data-tpl="${esc(t.id)}:active" ${t.active === false ? "" : "checked"} ${canAdmin ? "" : "disabled"} /> Activa</label>
                 </div>
@@ -3335,21 +3366,6 @@
         render();
       };
     });
-
-    // Perfil de indicaciones: cambia la sección 6 del borrador al regenerarlo.
-    const indProfile = document.getElementById("ind-profile");
-    if (indProfile) {
-      indProfile.onchange = () => {
-        const p = activePatient();
-        const prev = p.admission.indicationProfile || "";
-        p.admission.indicationProfile = indProfile.value;
-        saveState();
-        const name = (id) => (state.indicationTemplates.find((t) => t.id === id) || { name: "Sin plantilla" }).name;
-        logAudit("Perfil de indicaciones", `${p.id} (${p.fullName})`, `${name(prev)} → ${name(indProfile.value)}`);
-        toast(p.admissionDraft.text ? "Perfil cambiado: regenerá el borrador para aplicar la plantilla." : "Perfil elegido: se aplica al generar el borrador.");
-        render();
-      };
-    }
 
     // Configuración: financiadores y plantillas de indicaciones (jefatura).
     main.querySelectorAll("[data-fin]").forEach((el) => {
@@ -3910,8 +3926,33 @@
       return;
     }
 
+    const indBase = t.closest("[data-ind-base]");
+    const indAddon = t.closest("[data-ind-addon]");
+    if (indBase || indAddon) {
+      const p = activePatient();
+      if (!p || p.admissionDraft.validated) return;
+      const tname = (id) => (state.indicationTemplates.find((x) => x.id === id) || { name: "—" }).name;
+      if (indBase) {
+        const id = indBase.getAttribute("data-ind-base");
+        const prev = ENG.resolveIndications(p, state.indicationTemplates).base;
+        if (prev && prev.id === id && p.admission.indicationProfile === id) return;
+        p.admission.indicationProfile = id;
+        logAudit("Modelo de indicaciones", `${p.id} (${p.fullName})`, `${prev ? prev.name : "Sin modelo"} → ${tname(id)}`);
+      } else {
+        const id = indAddon.getAttribute("data-ind-addon");
+        const list = p.admission.indicationAddons || (p.admission.indicationAddons = []);
+        const has = list.includes(id);
+        p.admission.indicationAddons = has ? list.filter((x) => x !== id) : list.concat(id);
+        logAudit(has ? "Complemento de indicaciones quitado" : "Complemento de indicaciones sumado", `${p.id} (${p.fullName})`, tname(id));
+      }
+      saveState();
+      toast(p.admissionDraft.text ? "Indicaciones cambiadas: regenerá el borrador para aplicarlas." : "Se aplica al generar el borrador.");
+      render();
+      return;
+    }
+
     if (t.closest("#btn-add-tpl")) {
-      state.indicationTemplates.push({ id: `tpl-${Date.now()}`, name: "Nueva plantilla", text: "", active: true });
+      state.indicationTemplates.push({ id: `tpl-${Date.now()}`, kind: "addon", name: "Nuevo complemento", text: "", active: true });
       saveState();
       logAudit("Alta de plantilla de indicaciones", "Configuración", "Nueva plantilla");
       render();
