@@ -40,15 +40,15 @@ Audios del 03/12/2026. El usuario aprobó D1–D4 el 04/12/2026 y pidió impleme
 - **Blocker:** none
 
 ### TASK-004 — Exportación con todas las variables (PED-05)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-001, TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** Base maestra y pseudonimizado con todas las variables del esquema más derivadas; vacío = sin responder; días por nivel suman la estadía.
-- **Evidence:** —
+- **Evidence:** `node maqueta/tests/verificar-exportacion.js` → «219 columnas (175 del esquema + 42 derivadas), 30 pacientes · todo verde»: columnas presentes (días UCI/UTI/CE, VM, CPAP, O2, CVU, CAU, PICC, CVC, antibióticos, DBP, ROP, NEC, cardiopatía), días por nivel = estadía en toda la cohorte y en un recorrido armado (19/10/0/11, 3 cambios, 1 escalada), antibióticos 10 + 7 = 17 y vacío sin cierre, paciente en blanco sin 0/«No» inventados, pseudonimizado sin identificatorios y fechas mm/aaaa, base con dd/mm/aaaa. Navegador: la descarga de la base trae 219 columnas × 30 filas, la pseudonimizada 211; la hoja «Base» muestra 24 columnas y el total; el diccionario lista 220 variables con las derivadas. `verificar-calculadoras.js` verde.
 - **Blocker:** none
 
 ### TASK-005 — Recepciones (PED-06)
-- **State:** PLANNED
+- **State:** IN_PROGRESS
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Libro de nacimientos, alta por formulario o foto simulada, «Internar» sin duplicar datos.

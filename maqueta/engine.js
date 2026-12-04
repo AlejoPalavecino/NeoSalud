@@ -896,6 +896,122 @@
     return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp };
   }
 
+  // ---------------------------------------------------------------------------
+  // Exportación: una fila por paciente con TODAS las variables del esquema más las derivadas.
+  // Reglas de valores: vacío = sin responder; "NA" = no aplica (rama cerrada o fuera de riesgo);
+  // "SD" = sin dato en una cronología no cerrada. Nunca 0 ni "No" por defecto.
+  // ---------------------------------------------------------------------------
+  const LEVEL_IDS = ["UCI", "UTI1", "UTI2", "CE"];
+  const LEVEL_LABELS = { UCI: "UCI", UTI1: "UTI 1", UTI2: "UTI 2", CE: "Cuidados especiales" };
+
+  // Días en cada nivel según el recorrido (cada período termina donde empieza el siguiente).
+  function deriveLevelDays(p) {
+    const hist = [...(p.levelHistory || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const out = { UCI: 0, UTI1: 0, UTI2: 0, CE: 0 };
+    if (!hist.length) return { known: false, days: out, changes: 0, escalations: 0 };
+    const end = p.dischargeDate || REF_DATE;
+    const rank = (id) => LEVEL_IDS.indexOf(id);
+    let escalations = 0;
+    hist.forEach((h, i) => {
+      const until = i + 1 < hist.length ? hist[i + 1].date : end;
+      if (out[h.level] !== undefined) out[h.level] += diffDays(h.date, until);
+      if (i > 0 && rank(h.level) < rank(hist[i - 1].level)) escalations++;
+    });
+    return { known: true, days: out, changes: hist.length - 1, escalations };
+  }
+
+  // Días de antibióticos: suma de los días de tratamiento de los episodios de IAAS.
+  function deriveAntibioticDays(p) {
+    const eps = (p.hosp && p.hosp.iaasEpisodes) || [];
+    const closed = p.hosp && p.hosp.iaasCoverage === "completa";
+    if (!eps.length) return closed ? 0 : "";
+    if (eps.some((e) => (e.abx1 || e.abx2) && (e.days === "" || e.days === undefined || e.days === null))) return "";
+    return eps.reduce((a, e) => a + (Number(e.days) || 0), 0);
+  }
+
+  function exportFields() {
+    const S = schemaRef();
+    if (!S) return [];
+    return [["ingreso", S.ADMISSION_SECTIONS], ["hosp", S.HOSP_SECTIONS], ["egreso", S.DISCHARGE_SECTIONS]]
+      .flatMap(([mod, secs]) => secs.flatMap((sec) => sec.fields.map((f) => ({ f, sec, mod }))));
+  }
+
+  function sectionApplies(p, applies) {
+    if (!applies) return true;
+    const ga = num(p.gaWeeks);
+    const bw = num(p.birthWeight);
+    const active = p.status === "hospitalizado" || p.status === "ingreso_incompleto";
+    if (applies === "lt36") return ga !== null && ga < 36 && (!active || ga + getPatientStayDays(p) / 7 >= 36);
+    if (applies === "preterm") return (ga !== null && ga < 32) || (bw !== null && bw < 1500);
+    return true;
+  }
+
+  // Columnas derivadas: [clave, etiqueta, cómo se calcula, función].
+  const DERIVED_COLUMNS = [
+    ["eg_semanas_dias", "Edad gestacional (sem+días)", "EG al nacer", (p) => fmtGa(p.gaWeeks, p.gaDays, "")],
+    ["peso_nacer_g", "Peso al nacer (g)", "Dato de la ficha", (p) => (num(p.birthWeight) === null ? "" : num(p.birthWeight))],
+    ["fenton_clasificacion", "Fenton 2025 (PEG / AEG / GEG)", "EG, sexo y peso al nacer", (p) => calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight).classification.split(" ")[0] || ""],
+    ["trastorno_hipertensivo_embarazo", "Trastornos hipertensivos del embarazo", "SHIE o HTA crónica en patologías obstétricas", (p) => { const h = hypertensiveDisorders(p); return h.value + (h.items.length ? ` (${h.items.join("; ")})` : ""); }],
+    ["nivel_actual", "Nivel de cuidados actual o al egreso", "Último período del recorrido", (p) => levelName(p.sector) || ""],
+    ...LEVEL_IDS.map((id) => [`dias_${id.toLowerCase()}`, `Días en ${LEVEL_LABELS[id]}`, "Suma de los períodos del recorrido por niveles", (p) => { const d = deriveLevelDays(p); return d.known ? d.days[id] : ""; }]),
+    ["cambios_nivel", "Cambios de nivel", "Pases registrados en el recorrido", (p) => { const d = deriveLevelDays(p); return d.known ? d.changes : ""; }],
+    ["escaladas_nivel", "Escaladas de nivel", "Pases a un nivel de mayor complejidad", (p) => { const d = deriveLevelDays(p); return d.known ? d.escalations : ""; }],
+    ["aislamiento_actual", "En aislamiento", "Indicación vigente", (p) => (p.isolation && p.isolation.active ? "Sí" : "No")],
+    ["aislamiento_tipos", "Precauciones de aislamiento", "Contacto, gotas, respiratorio, protector", (p) => (p.isolation && p.isolation.active ? (p.isolation.types || []).join(" + ") : "NA")],
+    ["aislamiento_desde", "Aislamiento desde", "Fecha de indicación", (p) => (p.isolation && p.isolation.active ? fmtDate(p.isolation.since) : "NA")],
+    ...[["vm", "ventilación mecánica (VMC + VAFO)", (r) => r.totals.vmc + r.totals.vafo], ["vmc", "VMC", (r) => r.totals.vmc], ["vafo", "VAFO", (r) => r.totals.vafo], ["vni", "VNI (NIPPV / BiPAP)", (r) => r.totals.vni], ["cpap", "CPAP", (r) => r.totals.cpap], ["cnaf", "cánula de alto flujo", (r) => r.totals.cnaf], ["cn", "cánula nasal", (r) => r.totals.cn], ["o2", "oxígeno (cualquier soporte)", (r) => r.totals.o2]]
+      .map(([k, lab, fn]) => [`dias_${k}`, `Días de ${lab}`, "Línea de tiempo respiratoria (cronología cerrada)", (p) => { const r = deriveRespiratory(p); return r.complete ? fn(r) : r.eventCount ? "SD" : ""; }]),
+    ["o2_dia_28", "O2 al día 28", "Línea de tiempo respiratoria", (p) => deriveRespiratory(p).o2Day28],
+    ["o2_36_semanas", "O2 a las 36 sem de EG corregida", "Línea de tiempo respiratoria", (p) => deriveRespiratory(p).o2At36w],
+    ["dbp", "Displasia broncopulmonar", "Jensen 2019 (EG < 32 sem)", (p) => { const r = deriveRespiratory(p); return /^Grado|Sin soporte/.test(r.jensen) ? "Sí" : r.jensen === "Sin DBP" ? "No" : r.jensen; }],
+    ["dbp_jensen", "DBP · grado de Jensen", "O2 y soporte a las 36 sem", (p) => deriveRespiratory(p).jensen],
+    ["dbp_bancalari", "DBP · Bancalari (NICHD 2001)", "O2 y FiO2 a las 36 sem", (p) => deriveRespiratory(p).bancalari],
+    ...[["CVU", "catéter venoso umbilical"], ["CAU", "catéter arterial umbilical"], ["PICC", "vía central percutánea (PICC)"], ["CVC", "otros accesos venosos centrales"]]
+      .map(([t, lab]) => [`dias_${t.toLowerCase()}`, `Días de ${lab}`, "Colocación y retiro de cada catéter", (p) => { const c = deriveCatheters(p); return c.count ? c.byType[t] || 0 : ""; }]),
+    ["dias_cateter_total", "Días-catéter totales", "Suma de todos los catéteres", (p) => { const c = deriveCatheters(p); return c.count ? c.totalDays : ""; }],
+    ["iaas_episodios", "Episodios de IAAS", "Línea de IAAS", (p) => { const e = (p.hosp && p.hosp.iaasEpisodes) || []; return e.length ? e.length : p.hosp && p.hosp.iaasCoverage === "completa" ? 0 : ""; }],
+    ["sepsis_tardia", "Sepsis tardía", "Episodio de IAAS con cuadro «Sepsis»", (p) => { const e = (p.hosp && p.hosp.iaasEpisodes) || []; return e.some((x) => x.syndrome === "Sepsis") ? "Sí" : p.hosp && p.hosp.iaasCoverage === "completa" ? "No" : ""; }],
+    ["dias_antibioticos", "Días de antibióticos", "Suma de días de tratamiento de los episodios", deriveAntibioticDays],
+    ["rop_peor_estadio", "ROP · peor estadio", "Controles oftalmológicos (en riesgo: < 32 sem o ≤ 1.500 g)", (p) => { const r = deriveRopWorst(p); return r.inRisk === false ? "NA" : r.worstStage || (r.inRisk ? "SD" : ""); }],
+    ["rop_tratada", "ROP · tratada", "Algún control con tratamiento", (p) => { const r = deriveRopWorst(p); return r.inRisk === false ? "NA" : r.worstStage ? (r.treated ? "Sí" : "No") : ""; }],
+    ["dias_npt", "Días de nutrición parenteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.complete || n.nptDays ? n.nptDays : ""; }],
+    ["dia_inicio_enteral", "Día de inicio enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.enteralStartDay === null ? "" : n.enteralStartDay; }],
+    ["dia_100cc_kg", "Día de 100 cc/kg/día enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.day100cc === null ? "" : n.day100cc; }],
+    ["estadia_dias", "Días de internación", "Ingreso a egreso (o a la fecha de corte)", (p) => getPatientStayDays(p)],
+    ["estado", "Estado", "Internado, egresado o fallecido", (p) => p.status || ""]
+  ];
+
+  // Identificatorios que no salen en la exportación pseudonimizada.
+  const IDENTIFYING = ["hc", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand"];
+
+  function buildExportTable(patients, opts) {
+    const anon = !!(opts && opts.anon);
+    const S = schemaRef();
+    const fields = exportFields().filter(({ f }) => !(anon && IDENTIFYING.includes(f.key)));
+    const head = anon ? [["codigo_anon", "Código pseudonimizado"]] : [["id", "ID NeoSalud"], ["nombre", "Nombre"]];
+    const headers = head.concat(fields.map(({ f }) => [f.key, f.label]), DERIVED_COLUMNS.map(([k, lab]) => [k, lab]));
+    const cell = (v) => (Array.isArray(v) ? v.join("; ") : v === undefined || v === null ? "" : v);
+    const rows = patients.map((p, idx) => {
+      const lead = anon ? [`ANON-${String(idx + 1).padStart(4, "0")}`] : [p.id, p.fullName || ""];
+      const prim = fields.map(({ f, sec }) => {
+        if (!sectionApplies(p, sec.applies) || (S && !S.conditionMet(p, f))) return "NA";
+        const v = cell(S ? S.readField(p, f) : "");
+        if (f.type !== "date" || !v) return v;
+        return anon ? `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}` : fmtDate(v);
+      });
+      return lead.concat(prim, DERIVED_COLUMNS.map((d) => cell(d[3](p))));
+    });
+    return { headers, rows, derived: DERIVED_COLUMNS.map(([key, label, rule]) => ({ key, label, rule })) };
+  }
+
+  function toCsv(table) {
+    const q = (v) => {
+      const s = String(v);
+      return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    return "﻿" + [table.headers.map((h) => h[0])].concat(table.rows).map((r) => r.map(q).join(";")).join("\n");
+  }
+
   function generateAdmissionDraft(p, templates) {
     const a = p.admission;
     const size = calcBirthSize(p);
@@ -1303,6 +1419,10 @@
   }
 
   global.NEOSALUD_ENGINE = {
+    deriveLevelDays,
+    deriveAntibioticDays,
+    buildExportTable,
+    toCsv,
     hasRespiratorySupport,
     resolveIndications,
     REF_DATE,

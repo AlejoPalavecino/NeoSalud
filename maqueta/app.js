@@ -2588,18 +2588,12 @@
         }
       }
     }
-    const derived = [
-      ["fenton_clasificacion", "Fenton 2025: PEG / AEG / GEG, Z-score y percentil", "Derivada de EG, sexo y peso al nacer"],
+    // Las derivadas salen del motor: las mismas columnas que la base maestra.
+    const derived = ENG.buildExportTable([]).derived.map((d) => [d.key, d.label, d.rule]).concat([
       ["crib2_puntaje", "Score CRIB II", "Derivada si EG de 22 a 32 sem; requiere temperatura y exceso de base (gases)"],
       ["neocosur_mortalidad / neocosur_hic", "Scores Neocosur (muerte · HIC grave)", "Se calculan en neocosur.org con los datos de la ficha (500–1.500 g · 500–1.249 g) y se registra el resultado"],
-      ["trastorno_hipertensivo_embarazo", "Trastornos hipertensivos del embarazo", "Sí si se marcó SHIE (con su tipo) o HTA crónica en patologías obstétricas"],
-      ["kaiser_riesgo_posterior", "Kaiser 2024: riesgo de sepsis precoz", "Derivada si EG ≥ 35 sem; usa la incidencia local institucional"],
-      ["dias_o2 / cpap / vni / vmc / vafo", "Días por modalidad respiratoria", "Derivada de la línea de tiempo respiratoria"],
-      ["dbp_jensen / dbp_bancalari", "Clasificación de displasia broncopulmonar", "Derivada si EG < 32 sem y cronología completa"],
-      ["dias_npt / dia_100cc_kg", "Hitos nutricionales", "Derivada de la línea de tiempo nutricional"],
-      ["dias_cateter", "Días-catéter por tipo", "Derivada de colocación y retiro"],
-      ["rop_peor_estadio", "Peor estadio de ROP", "Derivada de los controles oftalmológicos"]
-    ];
+      ["kaiser_riesgo_posterior", "Kaiser 2024: riesgo de sepsis precoz", "Derivada si EG ≥ 35 sem; usa la incidencia local institucional"]
+    ]);
     for (const [key, label, domain] of derived) rows.push({ key, label, module: "Derivadas (no se cargan)", type: "derivada", domain, status: "Derivada" });
     return rows;
   }
@@ -2641,18 +2635,19 @@
         </table>
       `;
     } else if (sheet === "base") {
+      const table = ENG.buildExportTable(state.patients);
+      const pick = ["id", "nombre", "eg_semanas_dias", "peso_nacer_g", "nivel_actual", "dias_uci", "dias_uti1", "dias_uti2", "dias_ce", "aislamiento_tipos", "dias_vm", "dias_cpap", "dias_o2", "dbp_jensen", "dias_cvu", "dias_cau", "dias_picc", "dias_cvc", "dias_antibioticos", "nec", "rop_peor_estadio", "cardio.chd", "estadia_dias", "estado"];
+      const idx = pick.map((k) => table.headers.findIndex((h) => h[0] === k)).filter((i) => i >= 0);
       previewHtml = `
+        <p class="field-hint" style="margin:0 0 10px">${table.headers.length} columnas por paciente: todas las variables del esquema más ${table.derived.length} derivadas. Acá se ven ${idx.length}; la descarga trae todas. Vacío = sin responder · NA = no aplica · SD = sin dato.</p>
+        <div class="table-wrap">
         <table class="clinical-table">
-          <thead><tr><th>ID</th><th>Sexo</th><th>EG</th><th>Peso (g)</th><th>Fenton</th><th>Días O2</th><th>DBP Jensen</th><th>Días-catéter</th><th>Estado</th></tr></thead>
+          <thead><tr>${idx.map((i) => `<th title="${esc(table.headers[i][0])}">${esc(table.headers[i][1])}</th>`).join("")}</tr></thead>
           <tbody>
-            ${state.patients.map((p) => {
-              const fen = ENG.calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
-              const resp = ENG.deriveRespiratory(p);
-              const cath = ENG.deriveCatheters(p);
-              return `<tr><td class="mono">${esc(p.id)}</td><td>${esc(p.sex)}</td><td class="num">${esc(ENG.fmtGa(p.gaWeeks, p.gaDays, ""))}</td><td class="num">${esc(String(p.birthWeight ?? ""))}</td><td>${esc(fen.classification.split(" ")[0])}</td><td class="num">${resp.totals.o2}</td><td>${esc(resp.jensen)}</td><td class="num">${cath.totalDays}</td><td>${esc(p.status)}</td></tr>`;
-            }).join("")}
+            ${table.rows.map((r) => `<tr>${idx.map((i) => `<td class="${typeof r[i] === "number" ? "num" : ""}">${esc(String(r[i]))}</td>`).join("")}</tr>`).join("")}
           </tbody>
         </table>
+        </div>
       `;
     } else if (sheet === "como-leer") {
       previewHtml = `
@@ -2728,13 +2723,13 @@
           <div class="grid-equal">
             <div class="option-tile">
               <strong>Base maestra (CSV compatible Excel)</strong>
-              <p class="field-hint" style="margin:4px 0 14px">Una fila por paciente con variables primarias y derivadas (Fenton, DBP, días-catéter).</p>
+              <p class="field-hint" style="margin:4px 0 14px">Una fila por paciente con todas las variables cargadas y las derivadas: días por nivel, por soporte respiratorio, por catéter y de antibióticos, DBP, NEC, ROP, cardiopatía.</p>
               <button class="btn btn-primary btn-sm" type="button" id="btn-exp-master" ${!r.permissions.exportFull || ui.exportLoading ? "disabled" : ""}>${ui.exportLoading === "master" ? '<span class="spinner" aria-hidden="true"></span>Preparando...' : "Descargar base maestra"}</button>
               ${!r.permissions.exportFull ? `<span class="field-hint" style="margin-left:8px">Requiere rol Planta o Jefatura</span>` : ""}
             </div>
             <div class="option-tile">
               <strong>CSV pseudonimizado (sin datos filiatorios)</strong>
-              <p class="field-hint" style="margin:4px 0 14px">Excluye nombres, HC y DNI materno. Apto para redes neonatales, Dirección y estadística.</p>
+              <p class="field-hint" style="margin:4px 0 14px">Las mismas variables clínicas sin nombres, HC, DNI ni hora de nacimiento; fechas a año y mes. Apto para redes neonatales, Dirección y estadística.</p>
               <button class="btn btn-secondary btn-sm" type="button" id="btn-exp-anon" ${ui.exportLoading ? "disabled" : ""}>${ui.exportLoading === "anon" ? '<span class="spinner" aria-hidden="true"></span>Preparando...' : "Descargar CSV pseudonimizado"}</button>
             </div>
             <div class="option-tile">
@@ -3698,30 +3693,20 @@
     const bExpMaster = document.getElementById("btn-exp-master");
     if (bExpMaster) {
       bExpMaster.onclick = () => runExportWithSpinner("master", () => {
-        const header = "id,hc,nombre,sexo,eg_sem,eg_dias,peso_g,fenton,trastorno_hipertensivo_embarazo,dias_o2,dbp_jensen,dias_cateter,estado\n";
-        const body = state.patients.map((p) => {
-          const fen = ENG.calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
-          const resp = ENG.deriveRespiratory(p);
-          const cath = ENG.deriveCatheters(p);
-          const htn = ENG.hypertensiveDisorders(p);
-          return [p.id, p.hc, `"${p.fullName}"`, p.sex, p.gaWeeks, p.gaDays, p.birthWeight, `"${fen.classification}"`, `"${htn.value}${htn.items.length ? " (" + htn.items.join("; ") + ")" : ""}"`, resp.totals.o2, `"${resp.jensen}"`, cath.totalDays, p.status].join(",");
-        }).join("\n");
-        downloadFile(`neosalud_base_maestra_${ENG.REF_DATE}.csv`, header + body, "text/csv;charset=utf-8");
-        logAudit("Exportación Base Maestra", "CSV institucional", `${state.patients.length} registros`);
-        toast("Base maestra descargada.");
+        const table = ENG.buildExportTable(state.patients);
+        downloadFile(`neosalud_base_maestra_${ENG.REF_DATE}.csv`, ENG.toCsv(table), "text/csv;charset=utf-8");
+        logAudit("Exportación Base Maestra", "CSV institucional", `${state.patients.length} registros · ${table.headers.length} columnas`);
+        toast(`Base maestra descargada: ${table.headers.length} columnas.`);
       });
     }
 
     const bExpAnon = document.getElementById("btn-exp-anon");
     if (bExpAnon) {
       bExpAnon.onclick = () => runExportWithSpinner("anon", () => {
-        const header = "codigo_anon,sexo,eg_sem,eg_dias,peso_g,dbp_jensen,estado\n";
-        const body = state.patients.map((p, idx) => [
-          `ANON-${String(idx + 1).padStart(4, "0")}`, p.sex, p.gaWeeks, p.gaDays, p.birthWeight, `"${ENG.deriveRespiratory(p).jensen}"`, p.status
-        ].join(",")).join("\n");
-        downloadFile(`neosalud_pseudonimizado_${ENG.REF_DATE}.csv`, header + body, "text/csv;charset=utf-8");
-        logAudit("Exportación pseudonimizada", "CSV sin datos filiatorios", `${state.patients.length} registros`);
-        toast("CSV pseudonimizado descargado.");
+        const table = ENG.buildExportTable(state.patients, { anon: true });
+        downloadFile(`neosalud_pseudonimizado_${ENG.REF_DATE}.csv`, ENG.toCsv(table), "text/csv;charset=utf-8");
+        logAudit("Exportación pseudonimizada", "CSV sin datos filiatorios", `${state.patients.length} registros · ${table.headers.length} columnas`);
+        toast(`CSV pseudonimizado descargado: ${table.headers.length} columnas.`);
       });
     }
 
