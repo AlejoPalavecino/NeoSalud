@@ -13,6 +13,7 @@ import {
 } from "@/server/access";
 import { ACTION_GROUPS, auditPage } from "@/server/admin/audit-log";
 import { prisma } from "@/server/db/client";
+import { Select } from "@/components/ui/select";
 
 export const metadata = { title: "Administración · NeoSalud" };
 
@@ -166,25 +167,25 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
             <input type="hidden" name="tab" value="auditoria" />
             <div className="field">
               <label htmlFor="au-user">Usuario</label>
-              <select className="select" id="au-user" name="usuario" defaultValue={sp.usuario ?? ""}>
+              <Select className="select" id="au-user" name="usuario" defaultValue={sp.usuario ?? ""}>
                 <option value="">Todos</option>
                 {users.map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.fullName}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="field">
               <label htmlFor="au-group">Tipo de acción</label>
-              <select className="select" id="au-group" name="grupo" defaultValue={sp.grupo ?? ""}>
+              <Select className="select" id="au-group" name="grupo" defaultValue={sp.grupo ?? ""}>
                 <option value="">Todas</option>
                 {ACTION_GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="field">
               <label htmlFor="au-reg">Registro (ID de paciente)</label>

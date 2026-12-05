@@ -13,6 +13,7 @@ import {
 } from "@/clinical-schema/timelines";
 import { deleteEventAction, saveEventAction } from "@/app/(app)/pacientes/[code]/internacion/actions";
 import type { MetaData } from "@/server/clinical/record";
+import { Select } from "@/components/ui/select";
 
 // Una cronología en pantalla (maqueta timelineHtml y renderTimelineEditor): tabla, franja calculada,
 // cobertura, avisos con «Ir al registro» y editor para agregar, editar o eliminar.
@@ -374,14 +375,14 @@ function EditorField({
     // Un valor viejo que ya no está en la lista se muestra para no perderlo en silencio.
     if (value && !opts.some(([v]) => v === value)) opts.push([value, `${value} (valor cargado)`]);
     control = (
-      <select className="select" id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+      <Select className="select" id={id} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Sin consignar</option>
         {opts.map(([v, l]) => (
           <option key={v} value={v}>
             {l}
           </option>
         ))}
-      </select>
+      </Select>
     );
   } else {
     const type = f.type === "number" || f.type === "date" || f.type === "time" ? f.type : "text";

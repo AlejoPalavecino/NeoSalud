@@ -14,6 +14,7 @@ import { displayValue, FieldControl } from "@/components/admission/field-control
 import { fold } from "@/components/clinical/format";
 import { LevelProtocolHint } from "@/components/clinical/level-protocol-hint";
 import type { ReceptionRow } from "@/server/receptions/service";
+import { Select } from "@/components/ui/select";
 
 // Libro de recepción de nacimientos (maqueta viewRecepciones): todos los recién nacidos recibidos en
 // sala de partos, se internen o no. Con destino Neonatología, «Internar» abre el ingreso con estos datos.
@@ -99,7 +100,7 @@ export function ReceptionBook({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
-            <select
+            <Select
               className="select"
               aria-label="Filtrar por destino"
               value={dest}
@@ -109,7 +110,7 @@ export function ReceptionBook({
               {REC_DESTINATIONS.map((d) => (
                 <option key={d}>{d}</option>
               ))}
-            </select>
+            </Select>
           </div>
         </div>
         <div className="panel-body tight">
@@ -321,7 +322,7 @@ function ReceptionDialog({
         <label htmlFor="rec-destination">
           Destino <span className="req">*</span>
         </label>
-        <select
+        <Select
           className="select"
           id="rec-destination"
           value={destination}
@@ -331,12 +332,12 @@ function ReceptionDialog({
           {REC_DESTINATIONS.map((d) => (
             <option key={d}>{d}</option>
           ))}
-        </select>
+        </Select>
       </div>
       {destination === ADMITTING_DESTINATION && (
         <div className="field">
           <label htmlFor="rec-level">Nivel de cuidados</label>
-          <select
+          <Select
             className="select"
             id="rec-level"
             value={levelId}
@@ -348,7 +349,7 @@ function ReceptionDialog({
                 {levelLabel(l)}
               </option>
             ))}
-          </select>
+          </Select>
           <LevelProtocolHint url={protocolUrl} />
         </div>
       )}

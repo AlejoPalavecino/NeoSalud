@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { quickAdmissionAction } from "@/app/(app)/ingresos/actions";
 import { levelLabel } from "@/clinical-engine/care-levels";
 import { LevelProtocolHint } from "./level-protocol-hint";
+import { Select } from "@/components/ui/select";
 
 // Ingreso rápido (maqueta quickAdmissionFields): solo el nombre es obligatorio; lo que no se completa
 // queda «Sin responder». La app nunca inventa datos clínicos.
@@ -54,12 +55,12 @@ export function QuickAdmissionForm({
         </div>
         <div className="field">
           <label htmlFor="np-sex">Sexo</label>
-          <select className="select" id="np-sex" name="sex" defaultValue="">
+          <Select className="select" id="np-sex" name="sex" defaultValue="">
             <option value="">Sin consignar</option>
             <option value="F">Femenino</option>
             <option value="M">Masculino</option>
             <option value="I">Indeterminado</option>
-          </select>
+          </Select>
         </div>
         <div className="field">
           <label htmlFor="np-hc">N° de historia clínica</label>
@@ -86,14 +87,14 @@ export function QuickAdmissionForm({
         </div>
         <div className="field">
           <label htmlFor="np-sector">Nivel de cuidados</label>
-          <select className="select" id="np-sector" name="sectorId" defaultValue={presetSector ?? ""}>
+          <Select className="select" id="np-sector" name="sectorId" defaultValue={presetSector ?? ""}>
             <option value="">Sin asignar</option>
             {sectors.map((s) => (
               <option key={s.id} value={s.id}>
                 {levelLabel(s)}
               </option>
             ))}
-          </select>
+          </Select>
           <LevelProtocolHint url={protocolUrl} />
         </div>
         <div className="field">

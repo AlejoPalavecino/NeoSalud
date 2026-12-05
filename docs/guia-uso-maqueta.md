@@ -46,14 +46,20 @@ Al abrir la maqueta aparece una pantalla con una tarjeta por usuario. Cada tarje
 
 ## 3. Recorrido por sección: qué mostrar y qué preguntar
 
-### 3.1 Inicio
+### 3.1 Inicio: Mi guardia
 
-Un tablero para empezar la guardia: internados y cunas libres, ingresos y egresos del día, ingresos sin firmar, altas pendientes (epicrisis sin firmar) e internados con datos por completar. Cada número lleva al lugar donde se resuelve.
+El Inicio es la guardia del médico. Arriba, cuatro indicadores del mismo tamaño: pendientes para resolver (cuántos para firmar, completar y revisar), ocupación con cunas libres, bebés con soporte respiratorio según el último cambio registrado, y datos núcleo del ingreso sin responder.
 
 **Mostrar:**
 
-- **Para resolver:** firmas pendientes, registros con problemas (por ejemplo, un cambio respiratorio sin modalidad) y cronologías abiertas. Cada línea abre al paciente en la pestaña justa.
-- **Actividad reciente:** lo último que quedó en la bitácora.
+- **La bandeja de pendientes** (a la izquierda), agrupada en **Firmar**, **Completar** y **Revisar**. Un bebé puede aparecer en dos grupos, por ejemplo si tiene datos por completar y el ingreso sin firmar.
+- **El panel de acción** (a la derecha) resuelve el pendiente elegido sin salir del Inicio, con la banda oscura del bebé arriba y «Abrir ficha» a un clic:
+  - **Firmar ingreso o epicrisis:** muestra los mismos controles que la ficha (borrador generado, sin espacios _____, al día con los datos, SNOMED CT o ítems del egreso). Si se cumplen, se firma desde ahí; si no, ofrece abrir la ficha para prepararlo. Los datos núcleo sin responder no impiden firmar y quedan «Sin responder».
+  - **Completar ingreso:** solo los datos núcleo que faltan, con los mismos controles que la ficha. Se guardan en la ficha apenas se cargan (dato único).
+  - **Revisar:** explica qué falta en la cronología y la abre en la pestaña justa.
+  - Al resolver un pendiente, el panel pasa solo al siguiente. «Saltar» lo deja para después. Con todo resuelto aparece «Guardia al día».
+- **Actividad reciente:** plegada al final del Inicio, con lo último de la bitácora.
+- **Los desplegables** de toda la maqueta tienen diseño propio: se abren con el mouse o el teclado (flechas, Enter, Esc), buscan cuando hay más de 6 opciones y siempre ofrecen «Sin responder».
 - **Las 12 cunas del servicio** son intercambiables: el mapa agrupa a los internados por el nivel que eligió el médico (UCI, UTI 1, UTI 2, Cuidados especiales) y aparte muestra las **cunas libres** («3 de 12» en la demo). Una cuna libre abre el ingreso rápido y el nivel se elige ahí. Si hay más internados que cunas, la maqueta **avisa la sobreocupación sin bloquear** el ingreso. La cantidad de cunas se cambia en Configuración.
 - En la historia del paciente, **Cambiar nivel de cuidados** pide fecha y motivo y lo deja en el recorrido (visible en el Resumen de Internación). Si en Configuración se carga el enlace al protocolo de niveles, aparece «Ver protocolo» junto al selector.
 - **Indicar aislamiento** permite combinar **contacto, gotas, respiratorio y protector** (este último para el inmunocomprometido sin infección: *Thiago Fernández*). *Emilia Flores* está en aislamiento de contacto por KPC.

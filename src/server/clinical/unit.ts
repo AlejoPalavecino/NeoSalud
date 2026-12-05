@@ -78,6 +78,17 @@ export function summarize(a: LoadedAdmission, asOf: string): UnitPatient {
   };
 }
 
+export type GuardItem = {
+  key: string;
+  kind: "adm" | "epi" | "fill" | "tl" | "resp";
+  group: "firmar" | "completar" | "revisar";
+  patient: UnitPatient;
+  verb: string;
+  tone: "action" | "danger" | "missing";
+  text: string;
+  href: string;
+};
+
 const TIMELINE_TAB: Record<string, string> = {
   resp: "respiratorio",
   nutr: "nutricion",
@@ -148,6 +159,79 @@ export async function unitOverview(db: Db, asOf: string) {
     })),
   ];
 
+  // Mi guardia (maqueta guardItems): cada pendiente es una tarea concreta, agrupada en Firmar, Completar
+  // y Revisar, en el orden en que conviene resolverla. Un bebé puede tener más de una.
+  const guard: GuardItem[] = [
+    ...unsignedAdm.map((p) => ({
+      key: `adm:${p.code}`,
+      kind: "adm" as const,
+      group: "firmar" as const,
+      patient: p,
+      verb: "Firmar",
+      tone: "action" as const,
+      text: p.status === "ingreso_incompleto" ? "Ingreso incompleto, sin firmar" : "Ingreso sin firmar",
+      href: `${base(p)}/ingreso`,
+    })),
+    ...pendingEpi.map((p) => ({
+      key: `epi:${p.code}`,
+      kind: "epi" as const,
+      group: "firmar" as const,
+      patient: p,
+      verb: "Firmar",
+      tone: "action" as const,
+      text: "Epicrisis sin firmar",
+      href: `${base(p)}/egreso`,
+    })),
+    ...active
+      .filter((p) => p.missingAdmission)
+      .map((p) => ({
+        key: `fill:${p.code}`,
+        kind: "fill" as const,
+        group: "completar" as const,
+        patient: p,
+        verb: "Completar",
+        tone: "missing" as const,
+        text:
+          p.missingAdmission === 1
+            ? "Falta 1 dato del ingreso"
+            : `Faltan ${p.missingAdmission} datos del ingreso`,
+        href: `${base(p)}/ingreso`,
+      })),
+    ...tlIssues.map((i, k) => ({
+      key: `tl:${i.patient.code}:${k}`,
+      kind: "tl" as const,
+      group: "revisar" as const,
+      patient: i.patient,
+      verb: "Revisar",
+      tone: "danger" as const,
+      text: i.text,
+      href: `${base(i.patient)}/internacion?tab=${i.tab}`,
+    })),
+    ...openResp.map((p) => ({
+      key: `resp:${p.code}`,
+      kind: "resp" as const,
+      group: "revisar" as const,
+      patient: p,
+      verb: "Revisar",
+      tone: "missing" as const,
+      text: "Cronología respiratoria abierta",
+      href: `${base(p)}/internacion?tab=respiratorio`,
+    })),
+  ];
+
+  // Soporte respiratorio actual: la modalidad del último cambio registrado (aire ambiente no cuenta).
+  const lastResp = (p: UnitPatient) => {
+    const list = [...byId.get(p.id)!.record.timelines.resp]
+      .filter((r) => r.modality)
+      .sort(
+        (a, b) =>
+          String(a.date ?? "").localeCompare(String(b.date ?? "")) ||
+          String(a.time ?? "").localeCompare(String(b.time ?? "")),
+      );
+    return list.length ? String(list[list.length - 1]!.modality) : null;
+  };
+  const onSupport = active.map(lastResp).filter((m): m is string => Boolean(m) && m !== "AA");
+
   const recent = await db.auditLog.findMany({
     where: { entity: "admission" },
     orderBy: { id: "desc" },
@@ -170,6 +254,9 @@ export async function unitOverview(db: Db, asOf: string) {
     pendingEpi,
     pendingData,
     todo,
+    guard,
+    onSupport,
+    missingAdmissionTotal: active.reduce((n, p) => n + p.missingAdmission, 0),
     recent: recent.map((r) => ({
       id: r.id.toString(),
       at: r.at,

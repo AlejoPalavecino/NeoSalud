@@ -26,13 +26,20 @@ Inspirada en `DocNeo-Demo` (dos grupos claros en barra lateral fija + barra supe
 
 ## 2. Detalle Funcional por Sección
 
-### 2.1. Inicio · Censo y Tablero Operativo
-- **4 KPIs principales:** En la unidad (internados hoy), Ingresos incompletos, Epicrisis pendientes de validación, Estadía promedio del período.
+### 2.1. Inicio · Mi guardia, censo y tablero operativo
+- **Mi guardia** (dirección «Guardia serena», 05/12/2026; `odd/tasks/guardia-serena.md`):
+  - **4 indicadores parejos:** Para resolver (con su desglose), Ocupación (internados de 12 cunas, con barra), Con soporte respiratorio (según el último cambio registrado) y Datos sin responder (datos núcleo del ingreso).
+  - **Bandeja de pendientes**, agrupada en Firmar (ingresos y epicrisis), Completar (datos núcleo del ingreso) y Revisar (cronologías con avisos o la respiratoria abierta).
+  - **Panel de acción** para resolver el pendiente elegido sin salir del Inicio, bajo la banda oscura del bebé y con la ficha a un clic:
+    - Completar muestra solo los datos que faltan y guarda por el mismo camino que la ficha (dato único).
+    - Firmar aplica los mismos controles que la ficha: si falta algo, dice qué y ofrece abrir la ficha.
+    - Revisar lleva a la cronología.
+    - Al resolver, pasa al siguiente pendiente; con la bandeja vacía muestra «Guardia al día».
 - **Ocupación por nivel de cuidados:** barras por nivel (`UCI`, `UTI 1` alto requerimiento, `UTI 2` bajo requerimiento, `Cuidados especiales`). Se clasifica por nivel de cuidados, no por sector físico (pedido del servicio, 03/12/2026).
 - **Aislamiento transversal:** no es un sector; es una condición del paciente (tipo: contacto, gotas, aéreo, contacto y gotas; motivo o germen; fecha de inicio) que puede indicarse en cualquier nivel y se ve como insignia en la cuna y en la historia.
 - **Cambio de nivel de cuidados:** cada pase registra fecha, nivel de origen y destino, si es escalada o descenso y el motivo; queda en el recorrido del paciente, en auditoría y alimenta «días de internación por nivel». Los criterios formales de traslado están pendientes de definir con el servicio.
 - **Panel de alertas accionables:** ingresos sin firmar, borradores desfasados respecto a los datos, cronologías incompletas en pacientes próximos al alta.
-- **Actividad reciente:** acceso en un clic al paciente o a su borrador pendiente.
+- **Actividad reciente:** plegada al final del Inicio, con lo último de la bitácora.
 
 ### 2.2. Pacientes · Padrón Vivo y Alta Rápida
 - **Alta rápida modal o panel lateral:** Nombre/RN de..., Sexo, Fecha de nacimiento, Sector inicial (y opcionalmente HC, EG, Peso) → crea ID correlativo (`NEO-2026-000001`) en estado `Ingreso incompleto` y lleva directo a la ficha de ingreso.

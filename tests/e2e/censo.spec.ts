@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { loadMaqueta } from "../contrast/maqueta";
-import { login } from "./helpers";
+import { login, nativeSelect } from "./helpers";
 
 // Recorridos de la etapa 2 (docs/02 recorrido 1, ingreso rápido, cambio de nivel de cuidados y
 // aislamiento, administración).
@@ -14,25 +14,33 @@ const isActive = (p: any) => p.status === "hospitalizado" || p.status === "ingre
 
 async function kpi(page: import("@playwright/test").Page, label: string) {
   const card = page.locator(".kpi", { has: page.locator(".kpi-label", { hasText: label }) });
-  return Number(await card.locator(".kpi-value").innerText());
+  return card.locator(".kpi-value").innerText();
 }
 
-test("Inicio: los indicadores coinciden con la maqueta para la cohorte ficticia", async ({ page }) => {
+test("Mi guardia: indicadores y pendientes coinciden con la maqueta para la cohorte ficticia", async ({
+  page,
+}) => {
   await login(page, "planta");
   await page.goto("/inicio");
-  // La cohorte no cambia con la fecha: internados, ingresos sin firmar y altas pendientes.
+  await expect(page.getByRole("heading", { name: "Mi guardia" })).toBeVisible();
+  // La cohorte no cambia con la fecha: internados, ingresos sin firmar y epicrisis sin firmar.
   const created = await page.locator(".cuna:not(.cuna-free)").count();
   const active = patients.filter(isActive).length;
-  expect(await kpi(page, "Internados")).toBeGreaterThanOrEqual(active);
-  if ((await kpi(page, "Internados")) === active) {
+  const occupancy = (await kpi(page, "Ocupación")).match(/^(\d+) de 12$/);
+  expect(occupancy).not.toBeNull();
+  const internados = Number(occupancy![1]);
+  expect(internados).toBeGreaterThanOrEqual(active);
+  const items = page.locator(".guard-item");
+  expect(Number(await kpi(page, "Para resolver"))).toBe(await items.count());
+  if (internados === active) {
     expect(created).toBe(active);
-    expect(await kpi(page, "Ingresos sin firmar")).toBe(
+    expect(await items.filter({ hasText: /Ingreso (incompleto, )?sin firmar/ }).count()).toBe(
       patients.filter(
         (p: any) => p.status === "ingreso_incompleto" || (isActive(p) && !p.admissionDraft.validated),
       ).length,
     );
   }
-  expect(await kpi(page, "Altas pendientes")).toBe(
+  expect(await items.filter({ hasText: "Epicrisis sin firmar" }).count()).toBe(
     patients.filter((p: any) => !isActive(p) && !p.epicrisisDraft.validated).length,
   );
   // Las cunas son del servicio (12): cada nivel dice cuántos internados tiene, sin tope por nivel, y las
@@ -81,7 +89,7 @@ test("cambio de nivel de cuidados con motivo obligatorio, recorrido y aislamient
 
   await page.getByRole("button", { name: "Cambiar nivel de cuidados" }).click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nuevo nivel de cuidados").selectOption("UTI2");
+  await nativeSelect(dialog, "Nuevo nivel de cuidados").selectOption("UTI2");
   // Sin motivo el navegador no deja enviar: el cambio no se registra.
   await dialog.getByRole("button", { name: "Registrar cambio" }).click();
   await expect(dialog).toBeVisible();
@@ -135,7 +143,7 @@ test("Administración: alta de usuario con contraseña temporal y bitácora", as
   const username = `e2e${Date.now()}`;
   await page.getByLabel(/Nombre y apellido/).fill("Dra. Prueba E2E");
   await page.getByLabel(/Usuario para ingresar/).fill(username);
-  await page.getByLabel(/^Rol/).selectOption("NURSING");
+  await nativeSelect(page, /^Rol/).selectOption("NURSING");
   await page.getByRole("button", { name: "Dar de alta" }).click();
   await expect(page.locator(".alert-warn")).toContainText(username);
   await expect(page.locator(".alert-warn .mono.text-lg")).toHaveText(/^\w{5}-\w{5}-\w{5}$/);

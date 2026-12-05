@@ -14,10 +14,10 @@ import {
   amendDocumentAction,
   generateDraftAction,
   saveDraftAction,
-  validateDocumentAction,
 } from "@/app/(app)/pacientes/[code]/document-actions";
 import type { MetaData } from "@/server/clinical/record";
 import { IndicationPicker } from "./indication-picker";
+import { Modal, SignDialog } from "./sign-dialog";
 
 // Borrador y firma médica de los documentos (maqueta viewIngreso «Generador determinístico de
 // borrador…» y viewEpicrisis «Borrador de epicrisis por sistemas»).
@@ -99,30 +99,6 @@ const fmt = (iso: string | null) =>
         .format(new Date(iso))
         .replace(",", "")
     : "";
-
-function Modal({
-  title,
-  children,
-  onClose,
-}: {
-  title: string;
-  children: React.ReactNode;
-  onClose: () => void;
-}) {
-  return (
-    <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="draft-modal-title">
-        <div className="modal-head">
-          <h2 id="draft-modal-title">{title}</h2>
-          <button className="icon-btn" type="button" aria-label="Cerrar ventana" onClick={onClose}>
-            ✕
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
 
 export function DraftPanel({
   kind,
@@ -383,75 +359,18 @@ export function DraftPanel({
       </div>
 
       {modal === "sign" && (
-        <Modal title={`${T.signTitle} · ${fullName}`} onClose={() => setModal(null)}>
-          <form
-            // onSubmit (no «action»): así un intento fallido no borra la contraseña escrita.
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              setBusy("sign");
-              await flush();
-              setError(null);
-              const r = await validateDocumentAction(
-                code,
-                kind,
-                String(f.get("password") ?? ""),
-                String(f.get("totp") ?? ""),
-              );
-              setBusy(null);
-              if (!r.ok) return setError(r.error);
-              setModal(null);
-              setMessage(T.signedOk);
-              router.refresh();
-            }}
-          >
-            <div className="modal-body">
-              <p className="field-hint" style={{ marginBottom: 12 }}>
-                La firma queda registrada con tu nombre, matrícula, fecha y hora y una huella (SHA-256) del
-                texto. Confirmá tu identidad.
-              </p>
-              <div className="form-grid">
-                <div className="field">
-                  <label htmlFor="sign-pass">Contraseña</label>
-                  <input
-                    className="input"
-                    id="sign-pass"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    autoFocus
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="sign-code">Código del teléfono</label>
-                  <input
-                    className="input mono"
-                    id="sign-code"
-                    name="totp"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    required
-                  />
-                </div>
-              </div>
-              {error && (
-                <p className="alert alert-danger mt-3" role="alert">
-                  {error}
-                </p>
-              )}
-            </div>
-            <div className="modal-foot">
-              <button className="btn btn-secondary" type="button" onClick={() => setModal(null)}>
-                Cancelar
-              </button>
-              <button className="btn btn-primary" type="submit" disabled={busy === "sign"}>
-                {busy === "sign" ? "Firmando…" : "Firmar"}
-              </button>
-            </div>
-          </form>
-        </Modal>
+        <SignDialog
+          code={code}
+          kind={kind}
+          title={`${T.signTitle} · ${fullName}`}
+          beforeSign={flush}
+          onClose={() => setModal(null)}
+          onSigned={() => {
+            setModal(null);
+            setMessage(T.signedOk);
+            router.refresh();
+          }}
+        />
       )}
 
       {modal === "amend" && (

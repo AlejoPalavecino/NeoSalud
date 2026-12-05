@@ -6,6 +6,18 @@
       "runtimeExecutable": "python",
       "runtimeArgs": ["-m", "http.server", "5180", "--bind", "127.0.0.1", "--directory", "maqueta"],
       "port": 5180
+    },
+    {
+      "name": "producto",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["start", "-p", "3200"],
+      "port": 3200,
+      "env": {
+        "NEOSALUD_ENV": "dev",
+        "DATABASE_URL": "postgresql://neosalud:neosalud@localhost:5432/neosalud",
+        "NEOSALUD_SECRET_KEY": "bG9jYWwtc29sby1kYXRvcy1maWN0aWNpb3MtMzJiISE=",
+        "SESSION_IDLE_MINUTES": "30"
+      }
     }
   ]
 }

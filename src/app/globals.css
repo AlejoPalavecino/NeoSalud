@@ -1,49 +1,49 @@
 @import "tailwindcss";
 @import "./maqueta.css" layer(components);
 
-/* Tokens del estilo «sala cálida» de la maqueta (maqueta/styles.css).
-   Fondo crema y superficies marfil para guardias largas; acento verde azulado para acción. */
+/* Tokens del estilo «Guardia serena» de la maqueta (maqueta/styles.css).
+   Fondo niebla verde y superficies blancas para guardias largas; acento verde azulado para acción. */
 @theme {
-  --color-canvas: #f3eee3;
-  --color-surface: #fffcf5;
-  --color-surface-subtle: #f9f5ec;
-  --color-surface-sunken: #efe9dc;
-  --color-surface-clinical: #e3f0ee;
-  --color-surface-info: #e6eef6;
+  --color-canvas: #eff3f1;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f6f8f7;
+  --color-surface-sunken: #e7edea;
+  --color-surface-clinical: #e1f0ec;
+  --color-surface-info: #e7eef7;
 
-  --color-navy: #1b2b2c;
-  --color-ink: #273534;
-  --color-muted: #5b6764;
+  --color-navy: #14302c;
+  --color-ink: #22312f;
+  --color-muted: #56655f;
 
-  --color-accent: #0f6b6e;
-  --color-accent-dark: #0a5053;
-  --color-accent-soft: #cfe5e2;
+  --color-accent: #0e6b63;
+  --color-accent-dark: #0a4f49;
+  --color-accent-soft: #cde7e1;
   --color-info: #2d5f8f;
-  --color-on-accent: #fffcf5;
+  --color-on-accent: #ffffff;
 
-  --color-border: #e4dccb;
-  --color-border-strong: #cfc4ae;
+  --color-border: #dde5e1;
+  --color-border-strong: #c3cfca;
 
-  --color-ok-bg: #e4f1e7;
-  --color-ok-ink: #2a6544;
-  --color-ok-border: #bfdcc8;
-  --color-warn-bg: #fbf0cf;
-  --color-warn-ink: #6f5300;
-  --color-warn-border: #e9d38c;
-  --color-danger-bg: #f8e6e1;
-  --color-danger-ink: #9c3a26;
-  --color-danger-border: #e9c3b8;
-  --color-na-bg: #ece7dc;
-  --color-na-ink: #565f5c;
-  --color-info-border: #c4d5e8;
+  --color-ok-bg: #e3f3e9;
+  --color-ok-ink: #23663f;
+  --color-ok-border: #bfddca;
+  --color-warn-bg: #fdf1cc;
+  --color-warn-ink: #6b4f00;
+  --color-warn-border: #ebd28a;
+  --color-danger-bg: #fbe7e3;
+  --color-danger-ink: #a33a27;
+  --color-danger-border: #eec4ba;
+  --color-na-bg: #eceff0;
+  --color-na-ink: #55605d;
+  --color-info-border: #c6d7ea;
 
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 18px;
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
 
-  --shadow-soft: 0 1px 2px rgba(60, 45, 20, 0.05), 0 4px 14px rgba(60, 45, 20, 0.05);
-  --shadow-float: 0 10px 30px rgba(40, 30, 10, 0.16);
+  --shadow-soft: 0 1px 2px rgba(20, 48, 44, 0.05), 0 6px 18px rgba(20, 48, 44, 0.05);
+  --shadow-float: 0 14px 36px rgba(20, 48, 44, 0.16);
 
   /* Escala tipográfica (mínimo 13 px) */
   --text-xs: 13px;

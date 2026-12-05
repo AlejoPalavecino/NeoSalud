@@ -1,6 +1,7 @@
 "use client";
 
 import { optionLabel, optionValue, YESNO_OTHER, type Field, type FieldValue } from "@/clinical-schema";
+import { Select } from "@/components/ui/select";
 
 // Un campo de la ficha con el mismo control que la maqueta (maqueta/app.js fieldControlHtml).
 
@@ -61,7 +62,7 @@ export function FieldControl({
       <div className="yn" role="group" aria-labelledby={`${id}-lab`}>
         {seg("No")}
         {seg("Sí")}
-        <select
+        <Select
           className={`select yn-other${other ? " is-on" : ""}`}
           id={id}
           aria-label={`${f.label}: otra respuesta`}
@@ -75,7 +76,7 @@ export function FieldControl({
               {o}
             </option>
           ))}
-        </select>
+        </Select>
       </div>
     );
   } else if (f.type === "checkgroup") {
@@ -138,7 +139,7 @@ export function FieldControl({
     const cur = isEmpty(v) ? "" : String(v);
     const extra = cur && !opts.some(([val]) => val === cur) ? [[cur, `${cur} (valor cargado)`] as const] : [];
     control = (
-      <select
+      <Select
         className="select"
         id={id}
         disabled={disabled}
@@ -151,7 +152,7 @@ export function FieldControl({
             {lab}
           </option>
         ))}
-      </select>
+      </Select>
     );
   } else if (f.type === "textarea") {
     control = (
