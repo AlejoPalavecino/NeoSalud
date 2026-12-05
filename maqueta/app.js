@@ -111,56 +111,34 @@
       p.hosp = p.hosp || {};
       TL.upgradeRecords(p);
       TL.seedSeries(p);
-      fillDerivedAnswers(p);
+      migrateLegacyAnswers(p);
       DATA.ensureCareFields(p, ENG.REF_DATE);
     });
     if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
 
-  // Las preguntas de la v2 (relevadas de la referencia) se completan a partir de lo que cada
-  // paciente ya tiene cargado. Solo se escribe donde todavía no hay respuesta.
-  function fillDerivedAnswers(p) {
+  // Migraciones de formato de estado guardado: solo reescriben lo que ya estaba cargado en el
+  // formato nuevo. Nunca crean respuestas: lo no registrado sigue «Sin responder» (las respuestas
+  // de la demo ficticia se completan al crearla, en cohort.js deriveDemoAnswers).
+  function migrateLegacyAnswers(p) {
     const h = p.hosp || (p.hosp = {});
-    const d = p.discharge || (p.discharge = {});
-    const set = (obj, key, val) => { if (obj[key] === undefined) obj[key] = val; };
-    const yn = (cond) => (cond ? "Sí" : "No");
-    const ga = Number(p.gaWeeks);
-    const bw = Number(p.birthWeight);
-    const alive = d.condition && d.condition !== "Fallecido";
-    const caths = (h.catheters || []).map((c) => c.type);
-
-    set(h, "surfactant", h.surfactantDoses ? "Sí" : h.sdr ? "No" : "");
-    set(h, "iaas", yn((h.iaasEpisodes || []).length));
-    set(h, "npt", (h.nutrEvents || []).length ? yn(h.nutrEvents.some((e) => e.route === "Parenteral")) : "");
-    set(h, "transfusionNeeded", yn((h.transfusions || []).length));
-    set(h, "surgeryDuring", yn((h.surgeries || []).length));
-    set(h, "phototherapy", ga ? yn(ga < 35) : "");
-    set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
-    set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
-    set(h, "coombs", "Negativo");
-    if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
-    h.access = h.access || {};
-    [["cvu", "CVU"], ["cau", "CAU"], ["picc", "PICC"], ["cvc", "CVC"]].forEach(([k, t]) => set(h.access, k, yn(caths.includes(t))));
-    h.neuro = h.neuro || {};
     const n = h.neuro;
-    if (n.usDone === undefined && n.cranialUs) {
+    if (n && n.usDone === undefined && n.cranialUs) {
       n.usDone = n.cranialUs === "No realizada" ? "No" : "Sí";
       n.cranialUs = n.cranialUs === "No realizada" ? "" : n.cranialUs === "Normal" ? "Sin hallazgos" : n.cranialUs;
     }
-    if (n.mriDone === undefined && n.mri) {
+    if (n && n.mriDone === undefined && n.mri) {
       n.mriDone = n.mri === "No realizada" ? "No" : "Sí";
       n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
     }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
-    // DBP a las 36 semanas: se evalúa si llegó internado a esa edad corregida.
+    // DBP a las 36 semanas: se calcula con la EG y los días de internación (no se inventa: internado
+    // y sin llegar a las 36 semanas queda vacío).
+    const ga = Number(p.gaWeeks);
     if (ga && ga < 36 && h.dbpEval36 === undefined) {
       const pma = ga + ENG.getPatientStayDays(p) / 7;
       h.dbpEval36 = pma >= 36 ? "Sí" : isActive(p) ? "" : "No evaluable";
-    }
-    if (alive) {
-      set(d, "healthStatus", d.homeO2 === "Sí" || ga < 32 ? "Con patología en seguimiento" : "Sano");
-      set(d, "requiresMeds", yn(d.medications));
     }
   }
 

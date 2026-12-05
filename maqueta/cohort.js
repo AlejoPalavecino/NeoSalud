@@ -414,7 +414,13 @@
   const FATHERS = ["Matías", "Lucas", "Nicolás", "Diego", "Martín", "Ezequiel", "Gonzalo", "Leandro", "Pablo", "Sebastián", "Cristian", "Hernán"];
   const DEMO_EXTRAS = {
     // Aislamiento protector: inmunocomprometido sin infección (pedido del médico, audio 2).
-    "NEO-2026-000006": (p) => { p.isolation = { active: true, types: ["Protector"], reason: "Neutropenia severa (RAN < 500) sin infección", since: addDays(p.admitDate, 3) }; }
+    "NEO-2026-000006": (p) => { p.isolation = { active: true, types: ["Protector"], reason: "Neutropenia severa (RAN < 500) sin infección", since: addDays(p.admitDate, 3) }; },
+    // Alta pendiente: egresó y falta escribir la medicación al alta, así que la epicrisis no se puede firmar.
+    "NEO-2026-000022": (p) => {
+      p.epicrisisDraft = Object.assign({}, p.epicrisisDraft, { validated: false, validatedBy: "", validatedAt: "" });
+      p.discharge.requiresMeds = "Sí";
+      p.discharge.medications = "";
+    }
   };
 
   function completeDemo(p, i) {
@@ -492,6 +498,40 @@
     if (DEMO_EXTRAS[p.id]) DEMO_EXTRAS[p.id](p);
   }
 
+  // Respuestas de la demo ficticia que se deducen de lo cargado (antes las completaba la app al abrir,
+  // también en pacientes nuevos; ahora solo corre al crear la demo). Solo escribe donde no hay respuesta.
+  function deriveDemoAnswers(p) {
+    const h = p.hosp || (p.hosp = {});
+    const d = p.discharge || (p.discharge = {});
+    const set = (obj, key, val) => { if (obj[key] === undefined) obj[key] = val; };
+    const yn = (cond) => (cond ? "Sí" : "No");
+    const ga = Number(p.gaWeeks);
+    const bw = Number(p.birthWeight);
+    const alive = d.condition && d.condition !== "Fallecido";
+    const caths = (h.catheters || []).map((c) => c.type);
+    set(h, "surfactant", h.surfactantDoses ? "Sí" : h.sdr ? "No" : "");
+    set(h, "iaas", yn((h.iaasEpisodes || []).length));
+    set(h, "npt", (h.nutrEvents || []).length ? yn(h.nutrEvents.some((e) => e.route === "Parenteral")) : "");
+    set(h, "transfusionNeeded", yn((h.transfusions || []).length));
+    set(h, "surgeryDuring", yn((h.surgeries || []).length));
+    set(h, "phototherapy", ga ? yn(ga < 35) : "");
+    set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
+    set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
+    set(h, "coombs", "Negativo");
+    if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
+    h.access = h.access || {};
+    [["cvu", "CVU"], ["cau", "CAU"], ["picc", "PICC"], ["cvc", "CVC"]].forEach(([k, t]) => set(h.access, k, yn(caths.includes(t))));
+    if (alive) {
+      set(d, "healthStatus", d.homeO2 === "Sí" || ga < 32 ? "Con patología en seguimiento" : "Sano");
+      // «Sin medicación» / «Ninguna» es un No, no un texto de medicación.
+      if (d.requiresMeds === undefined) {
+        const none = !d.medications || /^(sin medicaci|ningun|no$)/i.test(String(d.medications).trim());
+        d.requiresMeds = yn(!none);
+        if (none) d.medications = "";
+      }
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Recepciones (PED-06): libro de todos los nacimientos recibidos en sala de partos, se internen o no.
   // Los internados nacidos en el último mes en la institución tienen su recepción vinculada; el resto
@@ -543,5 +583,5 @@
     return out.map((r, i) => Object.assign({ id: `REC-2026-${String(out.length - i).padStart(4, "0")}` }, r));
   }
 
-  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, completeDemo, generateReceptions, REC_KEYS, REC_PATIENT_KEYS };
+  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, completeDemo, deriveDemoAnswers, generateReceptions, REC_KEYS, REC_PATIENT_KEYS };
 })(window);

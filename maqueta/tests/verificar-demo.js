@@ -20,31 +20,6 @@ const active = st.patients.filter((p) => p.status === "hospitalizado" || p.statu
 // Pacientes con huecos a propósito (los nombra el guion).
 const GAPS_ON_PURPOSE = new Set(st.patients.filter((p) => p.demoGaps).map((p) => p.id));
 
-// La app completa respuestas derivadas al abrir (fillDerivedAnswers en app.js); copia mínima para el test.
-function fillDerived(p) {
-  const h = p.hosp, d = p.discharge || (p.discharge = {});
-  const set = (o, k, v) => { if (o[k] === undefined) o[k] = v; };
-  const yn = (c) => (c ? "Sí" : "No");
-  const ga = Number(p.gaWeeks), bw = Number(p.birthWeight);
-  const caths = (h.catheters || []).map((c) => c.type);
-  set(h, "surfactant", h.surfactantDoses ? "Sí" : h.sdr ? "No" : "");
-  set(h, "iaas", yn((h.iaasEpisodes || []).length));
-  set(h, "transfusionNeeded", yn((h.transfusions || []).length));
-  set(h, "surgeryDuring", yn((h.surgeries || []).length));
-  set(h, "phototherapy", ga ? yn(ga < 35) : "");
-  set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
-  set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
-  set(h, "coombs", "Negativo");
-  if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
-  h.access = h.access || {};
-  [["cvu", "CVU"], ["cau", "CAU"], ["picc", "PICC"], ["cvc", "CVC"]].forEach(([k, t]) => set(h.access, k, yn(caths.includes(t))));
-  const n = h.neuro || (h.neuro = {});
-  if (n.usDone === undefined && n.cranialUs) { n.usDone = n.cranialUs === "No realizada" ? "No" : "Sí"; }
-  if (n.mriDone === undefined && n.mri) { n.mriDone = n.mri === "No realizada" ? "No" : "Sí"; }
-  if (ga && ga < 36 && h.dbpEval36 === undefined) h.dbpEval36 = ga + E.getPatientStayDays(p) / 7 >= 36 ? "Sí" : (p.status === "hospitalizado" ? "" : "No evaluable");
-  if (d.condition && d.condition !== "Fallecido") { set(d, "healthStatus", d.homeO2 === "Sí" || ga < 32 ? "Con patología en seguimiento" : "Sano"); set(d, "requiresMeds", yn(d.medications)); }
-}
-st.patients.forEach(fillDerived);
 
 // Completitud: con la misma regla de la exportación (NA = rama cerrada o sección que no aplica, no cuenta).
 const schemaKeys = new Set([...S.ADMISSION_SECTIONS, ...S.HOSP_SECTIONS, ...S.DISCHARGE_SECTIONS].flatMap((s) => s.fields.map((f) => f.key)));
@@ -85,6 +60,10 @@ const abxList = new Set(D.ANTIBIOTICS || []);
 for (const p of st.patients) for (const e of p.hosp.iaasEpisodes || []) for (const k of ["abx1", "abx2", "abx3"]) {
   if (e[k]) check(abxList.has(e[k]), `${p.id}: antibiótico fuera de lista «${e[k]}»`);
 }
+
+// Medicación al alta coherente y un alta pendiente (epicrisis sin firmar por un dato sin responder).
+check(!st.patients.some((p) => p.discharge.requiresMeds === "Sí" && /^(sin medicaci|ningun)/i.test(String(p.discharge.medications || ""))), "«Requiere medicamentos: Sí» con «Sin medicación»");
+check(has((p) => p.status === "egresado" && !p.epicrisisDraft.validated && p.discharge.requiresMeds === "Sí" && !p.discharge.medications), "falta el alta pendiente");
 
 // Recorridos del guion (docs/11 PED-07).
 const lvl = (p) => (p.levelHistory || []).map((h) => h.level);
