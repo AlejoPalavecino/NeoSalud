@@ -10,6 +10,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Clínica",
     items: [
       { href: "/inicio", label: "Inicio", icon: "home", permission: "viewClinical" },
+      { href: "/recepciones", label: "Recepciones", icon: "baby", permission: "viewClinical" },
       { href: "/ingresos", label: "Ingreso", icon: "clipboard", permission: "viewClinical" },
       {
         href: "/hospitalizacion",

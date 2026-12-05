@@ -21,6 +21,7 @@ export function loadMaqueta() {
     engine: window.NEOSALUD_ENGINE,
     schema: window.NEOSALUD_SCHEMA,
     timelines: window.NEOSALUD_TIMELINES,
+    cohort: window.NEOSALUD_COHORT,
     /** Los 30 pacientes ficticios de la maqueta, recién generados. */
     patients(): MaquetaPatient[] {
       return window.NEOSALUD_DATA.createSeedState().patients;

@@ -4,7 +4,15 @@
 // con el texto original, o queda sin dato).
 // Uso: pnpm exec tsx scripts/export-demo-cohort.ts
 import { writeFileSync } from "node:fs";
-import { ALL_SECTIONS, isEmpty, sectionSchema, type FieldValue } from "@/clinical-schema";
+import {
+  ALL_SECTIONS,
+  FIELD_BY_KEY,
+  isEmpty,
+  SECTION_BY_ID,
+  sectionSchema,
+  type FieldValue,
+} from "@/clinical-schema";
+import { RECEPTION_FIELD_KEYS } from "@/clinical-engine/receptions";
 import { recordSchema, TIMELINE_IDS, TIMELINES, type TimelineId } from "@/clinical-schema/timelines";
 import { loadMaqueta, prepareLikeApp, toValues } from "../tests/contrast/maqueta";
 
@@ -174,6 +182,35 @@ const cohort = patients.map((p: any) => {
   };
 });
 
+// Libro de recepciones de la maqueta (generateReceptions, mismo sorteo y quién recibió que la app).
+// Los internados nacidos en el último mes quedan vinculados a su internación por código.
+const receivedBy = (maqueta.data.createSeedState().users ?? [])
+  .filter((u: any) => /^(Dra?\.)/.test(u.name))
+  .map((u: any) => u.name);
+const receptions = maqueta.cohort.generateReceptions(patients, receivedBy).map((r: any) => {
+  const values: Record<string, FieldValue> = {};
+  for (const k of RECEPTION_FIELD_KEYS) {
+    const f = FIELD_BY_KEY.get(k)!;
+    let v = r.f[k];
+    if (isEmpty(v)) continue;
+    if (f.type === "number" && typeof v === "string") v = Number(v);
+    const res = sectionSchema(SECTION_BY_ID.get(f.sectionId)!).safeParse({ [k]: v });
+    if (res.success) values[k] = v;
+    else problems.push(`${r.id} ${k} = ${JSON.stringify(v)}: ${res.error.issues[0]?.message}`);
+  }
+  return {
+    code: r.id,
+    birthDate: r.date,
+    birthTime: r.time || null,
+    values,
+    destination: r.destination,
+    levelId: r.level || null,
+    receivedBy: r.receivedBy || null,
+    source: r.source,
+    admissionCode: r.patientId || null,
+  };
+});
+
 writeFileSync(
   "prisma/demo-cohort.json",
   JSON.stringify(
@@ -187,13 +224,14 @@ writeFileSync(
         rank: s.rank,
       })),
       cohort,
+      receptions,
     },
     null,
     1,
   ) + "\n",
 );
 console.log(
-  `${cohort.length} pacientes, ${cohort.reduce((n: number, c: any) => n + c.events.length, 0)} registros de cronologías`,
+  `${cohort.length} pacientes, ${receptions.length} recepciones, ${cohort.reduce((n: number, c: any) => n + c.events.length, 0)} registros de cronologías`,
 );
 console.log(`Correcciones (${notes.length}):\n  ` + [...new Set(notes)].join("\n  "));
 console.log(`Datos descartados por no validar (${problems.length}):\n  ` + problems.join("\n  "));

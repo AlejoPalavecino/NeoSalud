@@ -21,6 +21,8 @@ export const ACTION_LABELS: Record<string, string> = {
   "admin.totp_reset": "Reinicio de 2FA",
   "admin.permission_changed": "Cambio de permisos",
   "admission.create": "Ingreso rápido",
+  "admission.from_reception": "Internación desde Recepciones",
+  "reception.create": "Alta de recepción",
   "admission.sector_changed": "Pase interno de sector",
   "admission.care_level_changed": "Cambio de nivel de cuidados",
   "admission.isolation_set": "Indicación de aislamiento",

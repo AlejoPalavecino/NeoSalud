@@ -159,6 +159,7 @@ model Sector {
 
   admissions Admission[]
   stays      SectorStay[]
+  receptions Reception[]
 
   @@map("sectors")
 }
@@ -219,10 +220,53 @@ model Admission {
   events    ClinicalEvent[]
   stays     SectorStay[]
   documents ClinicalDocument[]
+  /// Recepción desde la que se internó (Recepciones → «Internar»).
+  reception Reception?
 
   @@index([status])
   @@index([admitDate])
   @@map("admissions")
+}
+
+/// Correlativo de recepciones por año (REC-AAAA-NNNN).
+model ReceptionCounter {
+  year Int @id
+  last Int
+
+  @@map("reception_counters")
+}
+
+/// Libro de recepción de nacimientos (docs/11 PED-05): todo recién nacido recibido en sala de partos,
+/// se interne o no. Los datos se validan con el esquema de la ficha y se podan como ella. «Internar»
+/// crea la internación con estos datos, que en la ficha quedan leídos («tomados de Recepciones»).
+model Reception {
+  id          String    @id @default(uuid()) @db.Uuid
+  /// REC-AAAA-NNNN
+  code        String    @unique
+  birthDate   DateTime  @db.Date
+  /// HH:MM
+  birthTime   String?
+  /// Campos de la recepción (claves del esquema: madre, sexo, EG, peso, parto, Apgar, reanimación).
+  data        Json
+  /// Internación conjunta, Neonatología, Derivado a otra institución, Fallecido en sala de partos.
+  destination String
+  /// Nivel de cuidados previsto (solo con destino Neonatología).
+  levelId     String?
+  receivedBy  String?
+  /// formulario | foto (transcripta de la foto de la planilla).
+  source      String    @default("formulario")
+  /// Internación creada con «Internar» (una sola por recepción).
+  admissionId String?   @unique @db.Uuid
+  version     Int       @default(1)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  level     Sector?    @relation(fields: [levelId], references: [id])
+  admission Admission? @relation(fields: [admissionId], references: [id], onDelete: SetNull)
+
+  @@index([birthDate])
+  @@map("receptions")
 }
 
 /// Recorrido por niveles de cuidado: una fila por período en un nivel. El cambio de nivel cierra la

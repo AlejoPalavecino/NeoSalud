@@ -15,6 +15,7 @@ import { loadAdmission, META_SECTION } from "../src/server/clinical/record";
 type Cohort = {
   levels: { id: string; name: string; description: string; rank: number }[];
   cohort: any[];
+  receptions?: any[];
 };
 
 // Firmantes de la maqueta → usuarios demo.
@@ -30,7 +31,11 @@ const dateOf = (s: unknown) =>
   typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00Z`) : null;
 
 export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
-  const { levels, cohort } = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")) as Cohort;
+  const {
+    levels,
+    cohort,
+    receptions = [],
+  } = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")) as Cohort;
   // Niveles de cuidado (la migración ya los crea; acá solo se asegura que existan).
   for (const [i, s] of levels.entries())
     await prisma.sector.upsert({
@@ -155,6 +160,32 @@ export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
   const max = Math.max(0, ...cohort.map((c) => Number(String(c.code).slice(-6))));
   await prisma.$executeRaw`INSERT INTO "admission_counters" ("year", "last") VALUES (${year}, ${max})
     ON CONFLICT ("year") DO UPDATE SET "last" = GREATEST("admission_counters"."last", ${max})`;
-  return { created, total: cohort.length };
+
+  // Libro de recepciones de la maqueta (ficticio). Las internadas quedan vinculadas por código; como en
+  // la maqueta, la vinculación de la demo no bloquea campos en la ficha (eso lo hace «Internar»).
+  for (const r of receptions) {
+    if (await prisma.reception.findUnique({ where: { code: r.code } })) continue;
+    const linked = r.admissionCode
+      ? await prisma.admission.findUnique({ where: { code: r.admissionCode }, select: { id: true } })
+      : null;
+    await prisma.reception.create({
+      data: {
+        code: r.code,
+        birthDate: dateOf(r.birthDate)!,
+        birthTime: r.birthTime,
+        data: r.values,
+        destination: r.destination,
+        levelId: r.levelId,
+        receivedBy: r.receivedBy,
+        source: r.source,
+        admissionId: linked?.id ?? null,
+        createdById: userId("guardia"),
+      },
+    });
+  }
+  const maxRec = Math.max(0, ...receptions.map((r) => Number(String(r.code).slice(-4))));
+  await prisma.$executeRaw`INSERT INTO "reception_counters" ("year", "last") VALUES (${year}, ${maxRec})
+    ON CONFLICT ("year") DO UPDATE SET "last" = GREATEST("reception_counters"."last", ${maxRec})`;
+  return { created, total: cohort.length, receptions: receptions.length };
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */

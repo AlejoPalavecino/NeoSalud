@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ALL_SECTIONS,
+  FIELD_BY_KEY,
   isEmpty,
   pruneClosedBranches,
   SECTION_BY_ID,
@@ -161,48 +162,88 @@ export async function createQuickAdmission(
     if (data[k] !== null && data[k] !== undefined) values[k] = data[k] as FieldValue;
 
   return db.$transaction(async (tx) => {
-    if (data.sectorId) {
-      const sector = await tx.sector.findFirst({ where: { id: data.sectorId, active: true } });
-      if (!sector) throw new Error("Nivel de cuidados inexistente o inactivo");
-    }
-    const code = await nextAdmissionCode(tx, now.getUTCFullYear());
-    const patient = await tx.patient.create({ data: { fullName: data.fullName } });
-    const admission = await tx.admission.create({
-      data: { code, patientId: patient.id, sectorId: data.sectorId ?? null, createdById: actor.userId },
+    const created = await insertAdmission(tx, actor, {
+      fullName: data.fullName,
+      sectorId: data.sectorId ?? null,
+      values,
+      startAt: data.admitDate ? dateAt(data.admitDate) : now,
+      now,
     });
-    for (const [section, sectionData] of splitBySection(values))
-      await tx.recordSection.create({
-        data: { admissionId: admission.id, section, data: sectionData, updatedById: actor.userId },
-      });
-    await tx.recordSection.create({
-      data: { admissionId: admission.id, section: META_SECTION, data: {}, updatedById: actor.userId },
-    });
-    if (data.sectorId)
-      await tx.sectorStay.create({
-        data: {
-          admissionId: admission.id,
-          sectorId: data.sectorId,
-          byUserId: actor.userId,
-          reason: "Ingreso",
-          startAt: data.admitDate ? dateAt(data.admitDate) : now,
-        },
-      });
-    await syncPromoted(tx, admission.id, values);
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
       action: "admission.create",
       entity: "admission",
-      entityId: code,
+      entityId: created.code,
       ip: client.ip,
       diff: { fullName: data.fullName, ...values, sectorId: data.sectorId ?? null },
     });
-    return { id: admission.id, code };
+    return created;
   });
+}
+
+/**
+ * Crea paciente, internación, secciones con los valores dados, «_meta» y el primer período en el nivel.
+ * Lo usan el ingreso rápido y «Internar» desde Recepciones; la auditoría la escribe quien llama.
+ */
+export async function insertAdmission(
+  tx: Tx,
+  actor: Actor,
+  input: {
+    fullName: string;
+    sectorId: string | null;
+    values: Record<string, FieldValue>;
+    meta?: Record<string, unknown>;
+    startAt: Date;
+    now: Date;
+  },
+): Promise<{ id: string; code: string }> {
+  const { fullName, sectorId, values } = input;
+  if (sectorId) {
+    const sector = await tx.sector.findFirst({ where: { id: sectorId, active: true } });
+    if (!sector) throw new Error("Nivel de cuidados inexistente o inactivo");
+  }
+  const code = await nextAdmissionCode(tx, input.now.getUTCFullYear());
+  const patient = await tx.patient.create({ data: { fullName } });
+  const admission = await tx.admission.create({
+    data: { code, patientId: patient.id, sectorId, createdById: actor.userId },
+  });
+  for (const [section, sectionData] of splitBySection(values))
+    await tx.recordSection.create({
+      data: { admissionId: admission.id, section, data: sectionData, updatedById: actor.userId },
+    });
+  await tx.recordSection.create({
+    data: {
+      admissionId: admission.id,
+      section: META_SECTION,
+      data: (input.meta ?? {}) as object,
+      updatedById: actor.userId,
+    },
+  });
+  if (sectorId)
+    await tx.sectorStay.create({
+      data: {
+        admissionId: admission.id,
+        sectorId,
+        byUserId: actor.userId,
+        reason: "Ingreso",
+        startAt: input.startAt,
+      },
+    });
+  await syncPromoted(tx, admission.id, values);
+  return { id: admission.id, code };
 }
 
 // ---------------------------------------------------------------------------------------------
 // Guardado de una sección con control de versión y poda de ramas en TODA la ficha.
+
+/** Regla clínica o de negocio incumplida: el mensaje se muestra tal cual a quien carga. */
+export class ClinicalRuleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClinicalRuleError";
+  }
+}
 
 export class VersionConflictError extends Error {
   constructor(
@@ -249,6 +290,20 @@ export async function saveSection(
       else merged[f.key] = v;
     }
     const { values, discarded } = pruneClosedBranches(merged, clinicalContext(merged));
+
+    // Dato único: lo tomado de Recepciones se carga una sola vez y no se edita en la ficha.
+    const meta = rows.find((r) => r.section === META_SECTION)?.data as
+      { fromReception?: { code: string; keys: string[] } } | undefined;
+    const fromRec = meta?.fromReception;
+    if (fromRec) {
+      const touched = fromRec.keys.filter(
+        (k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(values[k] ?? null),
+      );
+      if (touched.length)
+        throw new ClinicalRuleError(
+          `${touched.map((k) => `«${FIELD_BY_KEY.get(k)?.label ?? k}»`).join(", ")}: se tomó de Recepciones (${fromRec.code}) y no se edita en la ficha.`,
+        );
+    }
 
     // Escribe la sección guardada y cualquier otra que la poda haya cambiado.
     const nextBySection = splitBySection(values);

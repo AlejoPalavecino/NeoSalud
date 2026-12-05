@@ -50,9 +50,9 @@ Pone al día el producto con lo que la rama `maqueta-pedidos-diciembre` (PR #3) 
 - **Blocker:** none
 
 ### TASK-005 — Recepciones e «Internar»
-- **State:** PLANNED
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Libro de nacimientos; alta sin internar; «Internar» crea la internación con los datos tomados de la recepción, sin duplicarlos; auditoría; Dirección no da altas.
-- **Evidence:** —
+- **Evidence:** Migración `20261204123000_recepciones` (solo agrega `receptions` y `reception_counters`; `prisma migrate diff` vacía). Motor puro `src/clinical-engine/receptions.ts` + test (claves existentes en el esquema, indicadores sin suponer lo vacío). `tests/integration/receptions.test.ts` (5): código REC-AAAA-NNNN, validación con el esquema de la ficha, poda de adrenalina sin reanimación auditada, rechazo sin fecha/destino, fecha futura, opción fuera de rango y campo ajeno; «Internar» crea la internación (RN de …, nivel, origen intramuros/sala de partos, `_meta.fromReception`), una sola vez, auditada `admission.from_reception`; la ficha rechaza editar un dato tomado («Apgar 5 min … Recepciones (REC-…)») y acepta lo no tomado; solo se interna destino Neonatología; Server Actions: Dirección rechazada en alta e «Internar», planta sí y redirige a la ficha. `cohort.test.ts`: libro sembrado igual a `generateReceptions` de la maqueta (29 filas, 11 vínculos, mismos indicadores). Navegador (servidor local con base `neosalud_dev` y usuario demo): alta REC-2026-0030 con rama de reanimación y nivel, indicadores actualizados, «Internar» → NEO-2026-000031 con 7 campos leídos «Tomado de Recepciones (REC-2026-0030, 04/12/2026)» y lo demás editable; sin errores de consola ni servidor. `pnpm check` verde: 479/479. Tamaño: ~1.480 líneas de autoría (más 730 del JSON de demo generado); no se divide porque modelo, servicio, pantalla y bloqueo en la ficha se verifican juntos con «Internar». E2E Playwright no corrido.
 - **Blocker:** none

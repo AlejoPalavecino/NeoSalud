@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { InstitutionParams } from "@/clinical-engine/drafts";
+import { fmtDate } from "@/clinical-engine/format";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import { ADMISSION_SECTIONS, type Field, type Section } from "@/clinical-schema";
 import type { MetaData } from "@/server/clinical/record";
@@ -52,6 +53,12 @@ export function AdmissionForm({
   const [filter, setFilter] = useState("");
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
+  // Dato único (maqueta fieldControlHtml): lo cargado en Recepciones se muestra leído, no se vuelve a cargar.
+  const fromRec = meta.fromReception;
+  const lockedHint = (key: string) =>
+    fromRec?.keys.includes(key)
+      ? `Tomado de Recepciones (${fromRec.code}, ${fmtDate(fromRec.date)}): se carga una sola vez.`
+      : undefined;
   const catalogFor = (f: Field) =>
     f.catalog === "financiers" ? financiers[String(values.coverage ?? "")] : undefined;
   const vf = fold(filter.trim());
@@ -106,6 +113,7 @@ export function AdmissionForm({
           onChange={onChange}
           catalogFor={catalogFor}
           status={statusPill(s.id)}
+          lockedHint={lockedHint}
           after={
             s.after === "growth" ? (
               <GrowthTable rec={rec} />

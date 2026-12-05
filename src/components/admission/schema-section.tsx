@@ -29,6 +29,7 @@ export function SchemaSection({
   catalogFor,
   after,
   status,
+  lockedHint,
 }: {
   section: Section;
   values: Values;
@@ -41,6 +42,8 @@ export function SchemaSection({
   catalogFor: (f: Field) => string[] | undefined;
   after?: React.ReactNode;
   status?: React.ReactNode;
+  /** Aviso de los campos tomados de Recepciones (dato único): esos campos se muestran leídos. */
+  lockedHint?: (key: string) => string | undefined;
 }) {
   const visible = section.fields.filter((f) => fieldVisible(values, f, ctx));
   if (!visible.length) return null;
@@ -60,6 +63,7 @@ export function SchemaSection({
       parentLabel={parent?.label}
       parentValue={parent ? displayValue(parent, values[parent.key]) : undefined}
       catalog={catalogFor(f)}
+      lockedHint={lockedHint?.(f.key)}
       onChange={onChange}
     />
   );

@@ -14,6 +14,8 @@ export type FieldProps = {
   parentValue?: string;
   /** Lista del catálogo para los «combo» (financiadores según la cobertura). */
   catalog?: string[];
+  /** Dato único: vino de Recepciones al internar. Se muestra leído con este aviso. */
+  lockedHint?: string;
   onChange: (key: string, value: FieldValue, opts?: { raw?: string; immediate?: boolean }) => void;
 };
 
@@ -31,13 +33,15 @@ export function FieldControl({
   field: f,
   value: v,
   raw,
-  disabled,
+  disabled: disabledProp,
   parentLabel,
   parentValue,
   catalog,
+  lockedHint,
   onChange,
 }: FieldProps) {
   const id = `fx-${f.key}`;
+  const disabled = disabledProp || Boolean(lockedHint);
   let control: React.ReactNode;
 
   if (f.type === "yesno") {
@@ -227,7 +231,11 @@ export function FieldControl({
           Entre {f.min ?? "—"} y {f.max ?? "—"}
         </span>
       )}
-      {f.help && <span className="field-hint">{f.help}</span>}
+      {lockedHint ? (
+        <span className="field-hint from-reception">{lockedHint}</span>
+      ) : (
+        f.help && <span className="field-hint">{f.help}</span>
+      )}
     </div>
   );
 }
