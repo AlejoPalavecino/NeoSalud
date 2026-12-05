@@ -1665,8 +1665,12 @@
     const items = guardItems({ unsignedAdm, pendingEpi, tlIssues, openResp, active, kindTab });
     const groups = [["firmar", "Firmar"], ["completar", "Completar"], ["revisar", "Revisar"]];
     let sel = items.find((it) => it.key === ui.guardSel);
+    // El pendiente de Completar abierto sigue a la vista aunque ya se haya completado: se deja con
+    // «Guardar y seguir» (igual que el producto, donde la bandeja se actualiza al guardar).
+    const fillDone = !sel && ui.guardFill && ui.guardFill.key === ui.guardSel ? state.patients.find((x) => x.id === ui.guardFill.pid) : null;
+    if (fillDone) sel = { key: ui.guardFill.key, kind: "fill", group: "completar", p: fillDone, verb: "Completar", tone: "missing", text: "Ingreso completo" };
     if (!sel && items.length) sel = items[Math.min(ui.guardIdx || 0, items.length - 1)];
-    if (sel) { ui.guardSel = sel.key; ui.guardIdx = items.indexOf(sel); ui.selectedPatientId = sel.p.id; }
+    if (sel) { ui.guardSel = sel.key; if (!fillDone) ui.guardIdx = items.indexOf(sel); ui.selectedPatientId = sel.p.id; }
 
     const kpi = (label, value, note, tone, extra) => `
       <div class="kpi kpi-static${tone ? ` kpi-${tone}` : ""}">
@@ -1788,7 +1792,8 @@
           : `<button class="btn btn-sm guard-band-btn" type="button" data-open-patient="${esc(p.id)}" data-target-route="${route}">Abrir ficha</button>`}
       </div>`;
     const idx = items.indexOf(it);
-    const next = items[idx + 1] || (idx > 0 ? items[0] : null);
+    // Fuera de la bandeja (Completar ya resuelto): sigue el que quedó en su lugar.
+    const next = idx < 0 ? items[Math.min(ui.guardIdx || 0, items.length - 1)] || null : items[idx + 1] || (idx > 0 ? items[0] : null);
     const foot = `<div class="guard-foot">${next ? `<span>Siguiente: <strong>${esc(next.p.fullName)}</strong>, ${esc(next.text.charAt(0).toLowerCase() + next.text.slice(1))}</span><button class="btn btn-ghost btn-sm" type="button" data-guard="${esc(next.key)}">Saltar</button>` : `<span>Es el último pendiente de tu guardia.</span>`}</div>`;
     let body = "";
 
@@ -1803,20 +1808,28 @@
         <p class="panel-sub">Los mismos controles que en la ficha. Si se cumplen, firmás desde acá.</p>
         <ul class="guard-checks">${checks.map(([label, ok]) => `<li class="${ok ? "is-ok" : "is-todo"}"><span class="guard-check" aria-hidden="true">${ok ? "✓" : "!"}</span>${esc(label)}<span class="sr-only">${ok ? ": cumplido" : ": falta"}</span></li>`).join("")}</ul>
         ${missing ? `<p class="guard-note">Quedan ${missing} ${missing === 1 ? "dato núcleo" : "datos núcleo"} sin responder. No impiden firmar: quedan como «Sin responder», nunca como «No».</p>` : ""}
-        ${!canSign ? `<p class="guard-note">Tu rol puede cargar datos pero no firmar documentos.</p>` : ""}
+        ${!canSign ? `<p class="guard-note">${r.permissions.editClinical ? "Tu rol puede cargar datos pero no firmar documentos." : "Tu rol consulta los pendientes: no carga datos ni firma documentos."}</p>` : ""}
         <div class="guard-actions">
           ${canSign && ready ? `<button class="btn btn-primary" type="button" data-guard-sign="${it.kind}" data-guard-patient="${esc(p.id)}">Firmar ${isAdm ? "ingreso" : "epicrisis"}</button>` : ""}
           <button class="btn ${canSign && ready ? "btn-secondary" : "btn-primary"}" type="button" data-open-patient="${esc(p.id)}" data-target-route="${route}">${ready ? `Ver ${isAdm ? "ingreso" : "epicrisis"} completo` : "Abrir la ficha para prepararlo"}</button>
         </div>
         <p class="guard-note">Al firmar, el documento queda validado. Para corregirlo después se crea una enmienda con su motivo.</p>`;
     } else if (it.kind === "fill") {
-      const fields = coreMissingFields(p);
+      const now = coreMissingFields(p);
+      // Los que faltaban al abrir siguen a la vista aunque ya se hayan respondido; se suman los que abre una rama.
+      if (!ui.guardFill || ui.guardFill.key !== it.key) ui.guardFill = { key: it.key, pid: p.id, keys: now.map((f) => f.key) };
+      const keys = [...ui.guardFill.keys, ...now.map((f) => f.key).filter((k) => !ui.guardFill.keys.includes(k))];
+      const all = SCHEMA.ADMISSION_SECTIONS.flatMap((sec) => sec.fields);
+      const fields = keys.map((k) => all.find((f) => f.key === k)).filter((f) => f && SCHEMA.conditionMet(p, f));
       const canEdit = r.permissions.editClinical;
+      const left = now.length;
+      const nextName = next ? next.p.fullName.split(" ")[0] : null;
       body = `
         <h2 class="guard-title">Completar ingreso</h2>
-        <p class="panel-sub">Solo ${fields.length === 1 ? "el dato que falta" : `los ${fields.length} datos que faltan`}. Se guarda en la ficha de ${esc(p.fullName.split(" ")[0])} apenas lo cargás; lo que dejes vacío queda «Sin responder».</p>
+        <p class="panel-sub">Solo ${ui.guardFill.keys.length === 1 ? "el dato que falta" : `los ${ui.guardFill.keys.length} datos que faltan`}. Se guarda en la ficha de ${esc(p.fullName.split(" ")[0])} apenas lo cargás; lo que dejes vacío queda «Sin responder».</p>
         <div class="form-grid guard-fields">${fields.map((f) => fieldControlHtml(f, p, canEdit)).join("")}</div>
-        ${canEdit ? "" : `<p class="guard-note">Tu rol puede ver la ficha pero no cargar datos.</p>`}`;
+        <p class="guard-note" role="status">${left ? `${left === 1 ? "Queda 1 dato" : `Quedan ${left} datos`} sin responder.${canEdit ? " Se guarda solo apenas lo cargás." : " Tu rol puede ver la ficha pero no cargar datos."}` : "Ingreso completo: ya no quedan datos núcleo sin responder."}</p>
+        ${canEdit ? `<div class="guard-actions"><button class="btn btn-primary" type="button" data-guard-next="${next ? esc(next.key) : ""}">${nextName ? `Guardar y seguir con ${esc(nextName)}` : "Guardar"}</button></div>` : ""}`;
     } else {
       body = `
         <h2 class="guard-title">${it.kind === "resp" ? "Revisar cronología respiratoria" : "Revisar cronología"}</h2>
@@ -3249,7 +3262,7 @@
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Plantillas de indicaciones</h2>
-            <p class="panel-sub">Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos. Una indicación por línea</p>
+            <p class="panel-sub">Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos. Llenan la sección 6 del borrador (editable). Una indicación por línea; las plantillas nuevas son complementos</p>
           </div>
           ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar complemento</button>` : ""}
         </div>
@@ -4471,9 +4484,18 @@
     const guardBtn = t.closest("[data-guard]");
     if (guardBtn) {
       ui.guardSel = guardBtn.getAttribute("data-guard");
-      ui.guardIdx = 0;
+      ui.guardFill = null;
       render();
       document.querySelector(`[data-guard="${CSS.escape(ui.guardSel)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+
+    const guardNext = t.closest("[data-guard-next]");
+    if (guardNext) {
+      ui.guardFill = null;
+      ui.guardSel = guardNext.getAttribute("data-guard-next") || null;
+      render();
+      document.querySelector(".guard-item.is-on")?.focus({ preventScroll: true });
       return;
     }
 

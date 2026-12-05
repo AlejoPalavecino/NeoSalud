@@ -2606,6 +2606,8 @@ body.is-login .main-canvas { padding-top: 0; }
 .profile-field { max-width: 520px; margin-bottom: 14px; }
 .tpl-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; margin-top: 12px; }
 .tpl-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.tpl-card-form { grid-row: span 3; }
+.tpl-card .config-form-foot .form-actions { margin-top: 0; }
 .tpl-card.is-off { opacity: .6; }
 .tpl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .tpl-head .input { flex: 1 1 100%; min-width: 0; font-weight: 600; }
@@ -2890,7 +2892,6 @@ body.is-login .main-canvas { padding-top: 0; }
 .guard-title { margin: 0; font: 600 22px var(--font-display); color: var(--navy); }
 .guard-body .panel-sub { margin: -8px 0 0; }
 .guard-checks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.guard-checks-1 { grid-template-columns: minmax(0, 1fr); }
 .guard-checks li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); font-size: var(--fs-sm); }
 .guard-check { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; }
 .guard-checks .is-ok .guard-check { background: var(--ok-ink); color: #fff; }

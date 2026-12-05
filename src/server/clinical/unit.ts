@@ -100,8 +100,9 @@ const TIMELINE_TAB: Record<string, string> = {
 };
 
 export async function unitOverview(db: Db, asOf: string) {
+  // Por código, como la maqueta (state.patients): la bandeja y el mapa salen siempre en el mismo orden.
   const all = await loadAdmissions(db);
-  const patients = all.map((a) => summarize(a, asOf));
+  const patients = all.map((a) => summarize(a, asOf)).sort((a, b) => a.code.localeCompare(b.code));
   const byId = new Map(all.map((a) => [a.id, a]));
   const active = patients.filter((p) => p.active);
   const sectors = await careLevels(db);
