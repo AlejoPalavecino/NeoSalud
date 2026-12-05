@@ -1,10 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { UnitMap } from "@/components/clinical/unit-map";
+import { gaWeight } from "@/components/clinical/format";
+import { GuardFill, GuardSign } from "@/components/clinical/guard";
 import { hasPermission } from "@/server/access";
+import { signBlockers } from "@/server/clinical/documents";
+import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
+import { financiersByKind } from "@/server/config/settings";
 import { requireUser } from "@/server/auth";
 import { todayAR } from "@/server/clinical/today";
-import { unitOverview } from "@/server/clinical/unit";
+import { unitOverview, type GuardItem } from "@/server/clinical/unit";
 import { prisma } from "@/server/db/client";
 
 export const metadata = { title: "Inicio · NeoSalud" };
@@ -23,46 +28,69 @@ function Kpi({
   label,
   value,
   note,
-  href,
   tone,
+  bar,
 }: {
   label: string;
-  value: number;
+  value: React.ReactNode;
   note: string;
-  href: string;
   tone?: "action" | "missing" | "";
+  bar?: number;
 }) {
   return (
-    <Link className={`kpi${tone ? ` kpi-${tone}` : ""}`} href={href}>
+    <div className={`kpi kpi-static${tone ? ` kpi-${tone}` : ""}`}>
       <span className="kpi-label">{label}</span>
       <span className="kpi-value num">{value}</span>
       <span className="kpi-note">{note}</span>
-    </Link>
+      {bar !== undefined && (
+        <span className="kpi-bar" aria-hidden="true">
+          <i style={{ width: `${Math.min(100, Math.round(bar))}%` }} />
+        </span>
+      )}
+    </div>
   );
 }
+
+const GROUPS = [
+  ["firmar", "Firmar"],
+  ["completar", "Completar"],
+  ["revisar", "Revisar"],
+] as const;
 
 export default async function InicioPage({
   searchParams,
 }: {
-  searchParams: Promise<{ dispositivo?: string }>;
+  searchParams: Promise<{ dispositivo?: string; p?: string; i?: string }>;
 }) {
   const s = await requireUser();
   // Administración TI no ve datos clínicos: su inicio es Administración.
   if (!(await hasPermission(s, "viewClinical"))) redirect("/administracion");
-  const { dispositivo } = await searchParams;
+  const { dispositivo, p: selKey, i: selIdx } = await searchParams;
   const today = todayAR();
   const u = await unitOverview(prisma, today);
   const canCreate = await hasPermission(s, "createPatient");
   const canAudit = await hasPermission(s, "viewAudit");
+  const canEdit = await hasPermission(s, "editClinical");
+  const canSign = await hasPermission(s, "signDocuments");
 
-  const hour = Number(
-    new Intl.DateTimeFormat("es-AR", {
-      hour: "numeric",
-      hour12: false,
-      timeZone: "America/Argentina/Buenos_Aires",
-    }).format(new Date()),
-  );
-  const greet = hour < 12 ? "Buen día" : hour < 20 ? "Buenas tardes" : "Buenas noches";
+  // Pendiente elegido: el de la URL; si ya se resolvió, el que quedó en su lugar (pasa solo al siguiente).
+  const items = u.guard;
+  const sel: GuardItem | undefined =
+    items.find((it) => it.key === selKey) ?? items[Math.min(Number(selIdx) || 0, items.length - 1)];
+  const idx = sel ? items.indexOf(sel) : -1;
+  const next = sel ? (items[idx + 1] ?? (idx > 0 ? items[0] : undefined)) : undefined;
+  const hrefOf = (it: GuardItem, i: number) => `/inicio?p=${encodeURIComponent(it.key)}&i=${i}`;
+  const nextHref = next ? `/inicio?p=${encodeURIComponent(next.key)}&i=${idx}` : `/inicio?i=${idx}`;
+  const count = (g: GuardItem["group"]) => items.filter((it) => it.group === g).length;
+  const sectorName = (id: string | null) =>
+    u.sectors.find((x) => x.id === id)?.name ?? "sin nivel de cuidados";
+  const supportMix = Object.entries(
+    u.onSupport.reduce<Record<string, number>>((acc, m) => ({ ...acc, [m]: (acc[m] ?? 0) + 1 }), {}),
+  )
+    .map(([m, n]) => `${m} ${n}`)
+    .join(", ");
+  const withMissing = u.active.filter((p) => p.missingAdmission).length;
+
   const dateText = new Date(`${today}T12:00:00Z`).toLocaleDateString("es-AR", {
     weekday: "long",
     day: "numeric",
@@ -87,10 +115,10 @@ export default async function InicioPage({
       )}
       <div className="page-header">
         <div>
-          <p className="dash-date">{dateText.charAt(0).toUpperCase() + dateText.slice(1)}</p>
-          <h1 className="page-title">
-            {greet}, {s.user.fullName}
-          </h1>
+          <p className="dash-date">
+            {dateText.charAt(0).toUpperCase() + dateText.slice(1)}, {s.user.fullName}
+          </p>
+          <h1 className="page-title">Mi guardia</h1>
         </div>
         <div className="page-actions">
           {canCreate && (
@@ -101,121 +129,307 @@ export default async function InicioPage({
         </div>
       </div>
 
-      <div className="kpis">
+      <div className="kpis kpis-4">
         <Kpi
-          label="Internados"
-          value={u.active.length}
+          label="Para resolver"
+          value={items.length}
+          note={
+            items.length
+              ? `${count("firmar")} para firmar, ${count("completar")} para completar, ${count("revisar")} para revisar`
+              : "Nada pendiente en tu guardia"
+          }
+          tone={items.length ? "action" : ""}
+        />
+        <Kpi
+          label="Ocupación"
+          value={`${u.active.length} de ${u.totalBeds}`}
           note={
             u.active.length > u.totalBeds
-              ? `Sobreocupación: ${u.active.length - u.totalBeds} más que las ${u.totalBeds} cunas`
-              : `${u.totalBeds - u.active.length} cunas libres de ${u.totalBeds}`
+              ? `Sobreocupación: ${u.active.length - u.totalBeds} más que las cunas`
+              : `${u.totalBeds - u.active.length} ${u.totalBeds - u.active.length === 1 ? "cuna libre" : "cunas libres"}`
           }
-          href="#mapa"
           tone={u.active.length > u.totalBeds ? "action" : ""}
+          bar={(100 * u.active.length) / Math.max(1, u.totalBeds)}
         />
         <Kpi
-          label="Ingresos de hoy"
-          value={u.admittedToday.length}
-          note={u.admittedToday.length ? `Último: ${u.admittedToday[0]!.fullName}` : "Sin ingresos todavía"}
-          href="/ingresos"
+          label="Con soporte respiratorio"
+          value={u.onSupport.length}
+          note={
+            u.onSupport.length
+              ? `${supportMix}, según el último cambio registrado`
+              : "Nadie con soporte registrado"
+          }
         />
         <Kpi
-          label="Egresos de hoy"
-          value={u.dischargedToday.length}
-          note={u.dischargedToday.length ? "Ver en Hospitalización" : "Sin egresos todavía"}
-          href="/hospitalizacion"
-        />
-        <Kpi
-          label="Ingresos sin firmar"
-          value={u.unsignedAdm.length}
-          note={u.unsignedAdm.length ? "Incompletos o sin validar" : "Todo firmado"}
-          href="/ingresos"
-          tone={u.unsignedAdm.length ? "action" : ""}
-        />
-        <Kpi
-          label="Altas pendientes"
-          value={u.pendingEpi.length}
-          note={u.pendingEpi.length ? "Epicrisis sin firmar" : "Epicrisis al día"}
-          href="/hospitalizacion"
-          tone={u.pendingEpi.length ? "action" : ""}
-        />
-        <Kpi
-          label="Con datos por completar"
-          value={u.pendingData.length}
-          note="Internados con preguntas sin responder"
-          href="/hospitalizacion"
-          tone={u.pendingData.length ? "missing" : ""}
+          label="Datos sin responder"
+          value={u.missingAdmissionTotal}
+          note={
+            withMissing
+              ? `Datos núcleo del ingreso en ${withMissing} ${withMissing === 1 ? "bebé" : "bebés"}`
+              : "Ingresos completos"
+          }
+          tone={u.missingAdmissionTotal ? "missing" : ""}
         />
       </div>
 
-      <div className="dash-cols">
-        <section className="panel">
-          <div className="panel-head">
-            <div>
-              <h2 className="panel-title">Para resolver</h2>
-              <p className="panel-sub">
-                Firmas pendientes y registros con problemas, de lo más urgente a lo menos
-              </p>
-            </div>
-          </div>
-          <div className="panel-body tight">
-            {u.todo.length ? (
-              <>
-                <ul className="todo-list dash-todo">
-                  {u.todo.slice(0, 12).map((t, i) => (
-                    <li key={`${t.patient.code}-${i}`}>
-                      <Link className="todo-item" href={t.href}>
-                        <span className={`todo-mark tone-${t.tone}`} aria-hidden="true" />
-                        <span>
-                          <strong>{t.patient.fullName}</strong>
-                          <span className="todo-text">{t.text}</span>
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-                {u.todo.length > 12 && <p className="field-hint dash-more">y {u.todo.length - 12} más</p>}
-              </>
-            ) : (
-              <p className="empty-state">No hay pendientes.</p>
-            )}
-          </div>
+      <div className="guard">
+        <section className="panel guard-tray" aria-label="Pendientes de la guardia">
+          {items.length ? (
+            GROUPS.map(([g, title]) => {
+              const list = items.filter((it) => it.group === g);
+              return list.length ? (
+                <div key={g}>
+                  <h2 className="guard-group">
+                    <span>{title}</span> <span className="num">{list.length}</span>
+                  </h2>
+                  <ul className="guard-list">
+                    {list.map((it) => (
+                      <li key={it.key}>
+                        <Link
+                          className={`guard-item${it === sel ? " is-on" : ""}`}
+                          href={hrefOf(it, items.indexOf(it))}
+                          scroll={false}
+                          aria-current={it === sel ? "true" : undefined}
+                        >
+                          <span className={`todo-mark tone-${it.tone}`} aria-hidden="true" />
+                          <span className="guard-who">
+                            <strong>{it.patient.fullName}</strong>
+                            <span className="todo-text">{it.text}</span>
+                          </span>
+                          <span className={`guard-chip tone-${it.tone}`}>{it.verb}</span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null;
+            })
+          ) : (
+            <p className="empty-state guard-empty">
+              No te queda nada pendiente. Lo nuevo aparece acá apenas se cargue.
+            </p>
+          )}
         </section>
-        <section className="panel">
-          <div className="panel-head">
-            <div>
-              <h2 className="panel-title">Actividad reciente</h2>
-              <p className="panel-sub">Últimos registros de la bitácora</p>
+        {sel ? (
+          <GuardPanel
+            it={sel}
+            next={next}
+            nextHref={next ? nextHref : null}
+            today={today}
+            canEdit={canEdit}
+            canSign={canSign}
+            facts={[
+              gaWeight(sel.patient.gaWeeks, sel.patient.gaDays, sel.patient.birthWeight),
+              sel.patient.dayOfLife === null ? null : `día ${sel.patient.dayOfLife}`,
+              sel.patient.active ? sectorName(sel.patient.sectorId) : null,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          />
+        ) : (
+          <section className="panel guard-panel guard-done">
+            <div className="guard-body">
+              <span className="guard-done-mark" aria-hidden="true">
+                ✓
+              </span>
+              <h2 className="guard-title">Guardia al día</h2>
+              <p className="panel-sub">No hay firmas, datos ni cronologías pendientes.</p>
             </div>
-            {canAudit && (
-              <Link className="btn btn-ghost btn-sm" href="/administracion?tab=auditoria">
-                Ver todo
-              </Link>
-            )}
-          </div>
-          <div className="panel-body tight">
-            {u.recent.length ? (
-              <ul className="activity">
-                {u.recent.map((a) => (
-                  <li key={a.id}>
-                    <span className="activity-time mono">{timeOf(a.at)}</span>
-                    <span>
-                      <strong>{ACTION_LABEL[a.action] ?? a.action}</strong>
-                      <span className="todo-text">
-                        {a.code} · {a.user}
-                      </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="empty-state">Todavía no hay actividad.</p>
-            )}
-          </div>
-        </section>
+          </section>
+        )}
       </div>
 
       <UnitMap sectors={u.sectors} active={u.active} totalBeds={u.totalBeds} canCreate={canCreate} />
+
+      <details className="panel guard-activity">
+        <summary className="panel-head">
+          <div>
+            <h2 className="panel-title">Actividad reciente</h2>
+            <p className="panel-sub">Últimos registros de la bitácora</p>
+          </div>
+        </summary>
+        <div className="panel-body tight">
+          {u.recent.length ? (
+            <ul className="activity">
+              {u.recent.map((a) => (
+                <li key={a.id}>
+                  <span className="activity-time mono">{timeOf(a.at)}</span>
+                  <span>
+                    <strong>{ACTION_LABEL[a.action] ?? a.action}</strong>
+                    <span className="todo-text">
+                      {a.code} · {a.user}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="empty-state">Todavía no hay actividad.</p>
+          )}
+          {canAudit && (
+            <Link className="btn btn-ghost btn-sm" href="/administracion?tab=auditoria">
+              Ver toda la bitácora
+            </Link>
+          )}
+        </div>
+      </details>
     </>
+  );
+}
+
+// Panel de acción (maqueta guardPanel): lo justo para resolver el pendiente, con la banda del bebé arriba.
+async function GuardPanel({
+  it,
+  next,
+  nextHref,
+  today,
+  canEdit,
+  canSign,
+  facts,
+}: {
+  it: GuardItem;
+  next: GuardItem | undefined;
+  nextHref: string | null;
+  today: string;
+  canEdit: boolean;
+  canSign: boolean;
+  facts: string;
+}) {
+  const p = it.patient;
+  let body: React.ReactNode;
+
+  if (it.kind === "adm" || it.kind === "epi") {
+    const kind = it.kind === "adm" ? "admission" : "epicrisis";
+    const doc = it.kind === "adm" ? "ingreso" : "epicrisis";
+    // Los mismos controles que exige la firma en el servidor (validateDocument → signBlockers).
+    const blockers = await signBlockers(prisma, p.id, kind, today);
+    body = (
+      <>
+        <h2 className="guard-title">Firmar {doc}</h2>
+        <p className="panel-sub">Los mismos controles que en la ficha. Si se cumplen, firmás desde acá.</p>
+        <ul className="guard-checks guard-checks-1">
+          {blockers.length ? (
+            blockers.map((b) => (
+              <li key={b} className="is-todo">
+                <span className="guard-check" aria-hidden="true">
+                  !
+                </span>
+                {b}
+              </li>
+            ))
+          ) : (
+            <li className="is-ok">
+              <span className="guard-check" aria-hidden="true">
+                ✓
+              </span>
+              Borrador generado, completo y al día con los datos
+            </li>
+          )}
+        </ul>
+        {it.kind === "adm" && p.missingAdmission > 0 && (
+          <p className="guard-note">
+            Quedan {p.missingAdmission} {p.missingAdmission === 1 ? "dato núcleo" : "datos núcleo"} sin
+            responder. No impiden firmar: quedan como «Sin responder», nunca como «No».
+          </p>
+        )}
+        {!canSign && (
+          <p className="guard-note">
+            {canEdit
+              ? "Tu rol puede cargar datos pero no firmar documentos."
+              : "Tu rol consulta los pendientes: no carga datos ni firma documentos."}
+          </p>
+        )}
+        <div className="guard-actions">
+          {canSign && !blockers.length && (
+            <GuardSign code={p.code} kind={kind} fullName={p.fullName} nextHref={nextHref} />
+          )}
+          <Link
+            className={`btn ${canSign && !blockers.length ? "btn-secondary" : "btn-primary"}`}
+            href={it.href}
+          >
+            {blockers.length ? "Abrir la ficha para prepararlo" : `Ver ${doc} completo`}
+          </Link>
+        </div>
+        <p className="guard-note">
+          Al firmar, el documento queda validado. Para corregirlo después se crea una enmienda con su motivo.
+        </p>
+      </>
+    );
+  } else if (it.kind === "fill") {
+    const [a] = await loadAdmissions(prisma, { code: p.code });
+    const financiers = await financiersByKind(prisma);
+    const versions = Object.fromEntries((a?.raw.sections ?? []).map((x) => [x.section, x.version]));
+    const meta = (a?.raw.sections.find((x) => x.section === META_SECTION)?.data ?? {}) as MetaData;
+    body = (
+      <>
+        <h2 className="guard-title">Completar ingreso</h2>
+        <p className="panel-sub">
+          Solo {p.missingAdmission === 1 ? "el dato que falta" : `los ${p.missingAdmission} datos que faltan`}
+          . Se guarda en la ficha de {p.fullName.split(" ")[0]}; lo que dejes vacío queda «Sin responder».
+        </p>
+        {a && (
+          <GuardFill
+            key={p.code}
+            code={p.code}
+            base={a.record}
+            versions={versions}
+            meta={meta}
+            financiers={financiers}
+            canEdit={canEdit}
+            nextHref={nextHref}
+            nextName={next ? next.patient.fullName.split(" ")[0]! : null}
+          />
+        )}
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <h2 className="guard-title">
+          {it.kind === "resp" ? "Revisar cronología respiratoria" : "Revisar cronología"}
+        </h2>
+        <p className="panel-sub">{it.text}.</p>
+        <p className="guard-note">
+          {it.kind === "resp"
+            ? "La cobertura respiratoria todavía no está confirmada. Registrá el último cambio de soporte o confirmá la cobertura para cerrarla."
+            : "Corregí el registro en su cronología: los días, totales y resúmenes se recalculan solos."}
+        </p>
+        <div className="guard-actions">
+          <Link className="btn btn-primary" href={it.href}>
+            Abrir la cronología
+          </Link>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <section className="panel guard-panel" aria-label={`Resolver: ${it.text} de ${p.fullName}`}>
+      <div className="guard-band">
+        <div className="guard-band-id">
+          <h2>{p.fullName}</h2>
+          <p>{facts}</p>
+        </div>
+        <Link className="btn btn-sm guard-band-btn" href={it.href}>
+          Abrir ficha
+        </Link>
+      </div>
+      <div className="guard-body">{body}</div>
+      <div className="guard-foot">
+        {next && nextHref ? (
+          <>
+            <span>
+              Siguiente: <strong>{next.patient.fullName}</strong>,{" "}
+              {next.text.charAt(0).toLowerCase() + next.text.slice(1)}
+            </span>
+            <Link className="btn btn-ghost btn-sm" href={nextHref} scroll={false}>
+              Saltar
+            </Link>
+          </>
+        ) : (
+          <span>Es el último pendiente de tu guardia.</span>
+        )}
+      </div>
+    </section>
   );
 }

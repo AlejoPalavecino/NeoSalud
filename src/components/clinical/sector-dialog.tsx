@@ -5,6 +5,7 @@ import { changeCareLevelAction } from "@/app/(app)/pacientes/[code]/actions";
 import { levelLabel, type CareLevel, type LevelStep } from "@/clinical-engine/care-levels";
 import { LevelProtocolHint } from "./level-protocol-hint";
 import { LevelTrail } from "./level-trail";
+import { Select } from "@/components/ui/select";
 
 // Cambio de nivel de cuidados con fecha y motivo obligatorio (maqueta: modal «Cambio de nivel de
 // cuidados · …»). El recorrido muestra cada pase como escalada o descenso.
@@ -68,7 +69,7 @@ export function CareLevelDialog({
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor="tr-sec">Nuevo nivel de cuidados</label>
-                    <select
+                    <Select
                       className="select"
                       id="tr-sec"
                       name="level"
@@ -81,7 +82,7 @@ export function CareLevelDialog({
                           {l.id === current ? " (actual)" : ""}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
                   <div className="field">
                     <label htmlFor="tr-date">Fecha del cambio</label>

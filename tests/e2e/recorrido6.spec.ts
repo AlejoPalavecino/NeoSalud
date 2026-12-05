@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { computeStatistics, filterCohort, type StatsFilters } from "../../src/clinical-engine/statistics";
 import { prepareLikeApp } from "../contrast/maqueta";
 import { maqueta, preparedPatients, toRecord } from "../contrast/records";
-import { login } from "./helpers";
+import { login, nativeSelect } from "./helpers";
 
 // Recorrido 6 de docs/02: la jefatura filtra la cohorte por período de ingreso y peso, lee cada tasa
 // con su denominador y separa «fuera de riesgo» de «dato pendiente», previsualiza el Excel Maestro y lo
@@ -40,14 +40,14 @@ test("recorrido 6: estadísticas filtradas, fuera de riesgo contra dato pendient
 
   await login(page, "jefatura");
   await page.goto("/estadisticas");
-  await page.getByLabel("Período de ingreso").selectOption("custom");
+  await nativeSelect(page, "Período de ingreso").selectOption("custom");
   await page.getByLabel("Desde").fill(FILTER.from);
   await page.getByLabel("Desde").blur();
   await expect(page).toHaveURL(/from=2026-09-01/);
   await page.getByLabel("Hasta").fill(FILTER.to);
   await page.getByLabel("Hasta").blur();
   await expect(page).toHaveURL(/to=2026-11-22/);
-  await page.getByLabel("Peso al nacer").selectOption("<1500");
+  await nativeSelect(page, "Peso al nacer").selectOption("<1500");
   await expect(page).toHaveURL(/wt=/);
 
   await expect(page.locator(".stats-cohort")).toContainText(`Cohorte: ${cohort.length} de`);

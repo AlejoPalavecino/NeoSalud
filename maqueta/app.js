@@ -280,9 +280,11 @@
     bodyEl.scrollTop = 0;
     document.getElementById("modal-foot").innerHTML = footHtml || '<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>';
     document.getElementById("modal-backdrop").hidden = false;
+    enhanceSelects(document.getElementById("modal-backdrop"));
   }
 
   function closeModal() {
+    ddClose(false);
     document.getElementById("modal-backdrop").hidden = true;
     document.querySelector(".modal-dialog")?.classList.remove("modal-wide");
     ui.recDraft = null;
@@ -728,12 +730,12 @@
     if (kaiser.applicable) {
       if (kaiser.ready) {
         const rows = Object.entries(kaiser.byExam).map(([exam, r]) => `
-          <tr class="${exam === kaiser.examStatus ? "is-selected" : ""}"><td>${esc(exam)}</td><td class="num">${String(r.posterior).replace(".", ",")}</td><td>${esc(r.action)}</td><td>${esc(r.vitals)}</td></tr>`).join("");
+          <tr class="${exam === kaiser.examStatus ? "is-selected" : ""}"><td data-l="Examen clínico">${esc(exam)}</td><td class="num" data-l="Riesgo /1000">${String(r.posterior).replace(".", ",")}</td><td data-l="Conducta">${esc(r.action)}</td><td data-l="Controles">${esc(r.vitals)}</td></tr>`).join("");
         out.push(calcBox(`Calculadora Kaiser de sepsis precoz (≥ 35 sem) · ${esc(kaiser.versionLabel)}`,
           kaiser.severity === "danger" ? "is-danger" : kaiser.severity === "warn" ? "is-warn" : "",
           `<span class="status-pill ${kaiser.severity === "danger" ? "status-danger" : kaiser.severity === "warn" ? "status-warn" : "status-ok"} num">Al nacer ${String(kaiser.riskBirth).replace(".", ",")}/1000${kaiser.posterior !== null ? ` · Posterior ${String(kaiser.posterior).replace(".", ",")}/1000` : ""}</span>`,
           `<div style="font-size:14px;color:var(--navy);font-weight:500">Recomendación: ${esc(kaiser.recommendation)}</div>
-           <div class="table-wrap" style="margin-top:8px"><table class="clinical-table kaiser-table"><thead><tr><th>Examen clínico</th><th>Riesgo /1000</th><th>Conducta</th><th>Controles</th></tr></thead><tbody>${rows}</tbody></table></div>
+           <div class="table-wrap" style="margin-top:8px"><table class="clinical-table kaiser-table stack-table"><thead><tr><th>Examen clínico</th><th>Riesgo /1000</th><th>Conducta</th><th>Controles</th></tr></thead><tbody>${rows}</tbody></table></div>
            <div class="field-hint" style="margin-top:6px">Datos tomados de la ficha: EG ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} · T° materna ${esc(a.maternalMaxTemp)} °C · bolsa rota ${esc(a.rpoHours)} h · EGB ${esc(a.gbs)} · ${esc(a.maternalAbx)}. Incidencia ${String(kaiser.incidence).replace(".", ",")}/1.000 (Configuración). Fórmula verificada contra la calculadora oficial con 40 casos.</div>
            <div class="kaiser-official">
              <button class="btn btn-secondary btn-sm" type="button" data-kaiser-verify>Verificar en la calculadora oficial</button>
@@ -1041,7 +1043,7 @@
                 <tbody>
                   ${list.map((r) => `
                     <tr class="${withIssue.has(r.id) ? "has-issue" : ""}">
-                      ${cfg.columns.map(([, fn], i) => `<td${i === 0 ? ' class="mono"' : ""}>${esc(fn(r, p))}</td>`).join("")}
+                      ${cfg.columns.map(([h, fn], i) => `<td data-l="${esc(h)}"${i === 0 ? ' class="mono"' : ""}>${esc(fn(r, p))}</td>`).join("")}
                       <td class="tl-actions">${canEdit ? `<button class="btn btn-ghost btn-sm" type="button" data-tl-edit="${kind}" data-tl-id="${esc(r.id)}">Editar</button>` : ""}</td>
                     </tr>`).join("")}
                 </tbody>
@@ -1566,7 +1568,62 @@
     render();
   }
 
-  // ===================== INICIO (tablero rápido) =====================
+
+  // ===================== FIRMA (misma regla en la ficha y en Mi guardia) =====================
+  // Cada control: [lo que se verifica, si se cumple, qué decir si no].
+  function admissionSignChecks(p) {
+    const text = p.admissionDraft.text || "";
+    const noSnomed = ENG.dxMissingSnomed(p);
+    return [
+      ["Borrador de ingreso generado", !!text.trim(), "Generá el borrador de ingreso antes de validar."],
+      ["Sin espacios _____ en el examen físico", !!text.trim() && !text.includes("_____"), "Completá los espacios _____ del examen físico antes de validar."],
+      ["Borrador al día con los datos", !!text.trim() && !ENG.computeDraftDiff(p, "admission").length, "El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar."],
+      ["Diagnósticos con código SNOMED CT", !noSnomed.length, `Falta el código SNOMED CT de: ${noSnomed.join(", ")}. Es obligatorio para validar.`]
+    ];
+  }
+
+  function epicrisisSignChecks(p) {
+    const text = p.epicrisisDraft.text || "";
+    const missing = epicrisisMissingItems(p);
+    return [
+      ["Epicrisis generada", !!text.trim(), "Generá la epicrisis antes de validarla."],
+      ["Ítems obligatorios del egreso", !missing.length, `No se puede validar: falta ${missing.join(", ")}.`],
+      ["Epicrisis al día con la ficha", !!text.trim() && !ENG.computeDraftDiff(p, "epicrisis").length, "La epicrisis quedó desfasada tras cambios en la ficha. Regenerala antes de firmar."]
+    ];
+  }
+
+  function signAdmission(p) {
+    const r = activeRole();
+    if (!p || !r.permissions.signDraft) return false;
+    const fail = admissionSignChecks(p).find((c) => !c[1]);
+    if (fail) { toast(fail[2]); return false; }
+    p.admissionDraft.validated = true;
+    p.admissionDraft.validatedBy = r.name;
+    p.admissionDraft.validatedAt = nowStamp();
+    if (p.status === "ingreso_incompleto") p.status = "hospitalizado";
+    saveState();
+    logAudit("Validación de ingreso", `${p.id} (${p.fullName})`, `Firmado por ${r.name} · Estado: ${p.status}`);
+    toast("Ingreso validado y firmado.");
+    return true;
+  }
+
+  function signEpicrisis(p) {
+    const r = activeRole();
+    if (!p || !r.permissions.signDraft) return false;
+    const fail = epicrisisSignChecks(p).find((c) => !c[1]);
+    if (fail) { toast(fail[2]); return false; }
+    p.epicrisisDraft.validated = true;
+    p.epicrisisDraft.validatedBy = r.name;
+    p.epicrisisDraft.validatedAt = nowStamp();
+    p.dischargeDate = p.discharge.date;
+    p.status = p.discharge.condition === "Fallecido" ? "fallecido" : "egresado";
+    saveState();
+    logAudit("Validación de epicrisis", `${p.id} (${p.fullName})`, `Firmada por ${r.name} · Estado final: ${p.status}`);
+    toast("Epicrisis validada y firmada.");
+    return true;
+  }
+
+  // ===================== INICIO: MI GUARDIA =====================
   function viewInicio() {
     const r = activeRole();
     const today = ENG.REF_DATE;
@@ -1574,31 +1631,21 @@
     const totalBeds = Number(state.serviceBeds) || DATA.SERVICE_BEDS;
     const freeBeds = Math.max(0, totalBeds - active.length);
     const overBeds = active.length - totalBeds;
-    const admittedToday = state.patients.filter((p) => p.admitDate === today);
-    const dischargedToday = state.patients.filter((p) => p.dischargeDate === today);
     const unsignedAdm = state.patients.filter((p) => p.status === "ingreso_incompleto" || (isActive(p) && !p.admissionDraft.validated));
     const pendingEpi = state.patients.filter((p) => !isActive(p) && !p.epicrisisDraft.validated);
-    const pendingData = active.filter((p) => HE_TABS.some((t) => t.id !== "resumen" && appliesTo(p, t.applies) && tabProgress(p, t.id).missing));
     const openResp = active.filter((p) => ENG.num(p.gaWeeks) !== null && ENG.num(p.gaWeeks) < 32 && p.hosp.respCoverage !== "completa");
     const tlIssues = active.flatMap((p) => Object.entries(TL.TIMELINES).flatMap(([kind, cfg]) =>
       (cfg.issues ? cfg.issues(p.hosp[cfg.list] || [], p) : []).map(([, text]) => ({ p, kind, text }))));
-    const hour = new Date().getHours();
-    const greet = hour < 12 ? "Buen día" : hour < 20 ? "Buenas tardes" : "Buenas noches";
     const kindTab = { resp: "respiratorio", nutr: "nutricion", iaas: "infeccioso", cath: "accesos", tx: "hemato", rop: "prematurez", surg: "procedimientos" };
 
-    const kpi = (label, value, note, attrs, tone) => `
-      <button class="kpi${tone ? ` kpi-${tone}` : ""}" type="button" ${attrs}>
-        <span class="kpi-label">${esc(label)}</span>
-        <span class="kpi-value num">${value}</span>
-        <span class="kpi-note">${esc(note)}</span>
-      </button>`;
-
-    const todo = [
-      ...unsignedAdm.map((p) => ({ p, text: p.status === "ingreso_incompleto" ? "Ingreso incompleto" : "Ingreso sin firmar", attrs: `data-open-patient="${esc(p.id)}" data-target-route="ingreso"`, tone: "action" })),
-      ...pendingEpi.map((p) => ({ p, text: "Epicrisis sin firmar", attrs: `data-open-patient="${esc(p.id)}" data-target-route="epicrisis"`, tone: "action" })),
-      ...tlIssues.map((i) => ({ p: i.p, text: i.text, attrs: `data-he-goto="${esc(i.p.id)}" data-he-goto-tab="${kindTab[i.kind]}"`, tone: "danger" })),
-      ...openResp.map((p) => ({ p, text: "Cronología respiratoria abierta", attrs: `data-he-goto="${esc(p.id)}" data-he-goto-tab="respiratorio"`, tone: "missing" }))
-    ];
+    const lastResp = (p) => {
+      const l = (p.hosp.respEvents || []).filter((x) => x.modality).sort((a, b) => (a.day - b.day) || String(a.time || "").localeCompare(String(b.time || "")));
+      return l.length ? l[l.length - 1].modality : null;
+    };
+    const onSupport = active.map((p) => [p, lastResp(p)]).filter(([, m]) => m && m !== "AA");
+    const supportMix = Object.entries(onSupport.reduce((acc, [, m]) => ({ ...acc, [m]: (acc[m] || 0) + 1 }), {})).map(([m, n]) => `${m} ${n}`).join(", ");
+    const missingCount = active.reduce((n, p) => n + coreMissingFields(p).length, 0);
+    const withMissing = active.filter((p) => coreMissingFields(p).length);
 
     const q = fold(ui.unitSearch || "");
     const matches = (p) => !q || fold(`${p.fullName} ${p.id} ${p.hc} ${p.motherName} ${p.motherDni}`).includes(q);
@@ -1614,47 +1661,55 @@
         </button>`;
     };
 
+    // Bandeja: cada pendiente es una tarea concreta. Un bebé puede tener más de una (completar y firmar).
+    const items = guardItems({ unsignedAdm, pendingEpi, tlIssues, openResp, active, kindTab });
+    const groups = [["firmar", "Firmar"], ["completar", "Completar"], ["revisar", "Revisar"]];
+    let sel = items.find((it) => it.key === ui.guardSel);
+    if (!sel && items.length) sel = items[Math.min(ui.guardIdx || 0, items.length - 1)];
+    if (sel) { ui.guardSel = sel.key; ui.guardIdx = items.indexOf(sel); ui.selectedPatientId = sel.p.id; }
+
+    const kpi = (label, value, note, tone, extra) => `
+      <div class="kpi kpi-static${tone ? ` kpi-${tone}` : ""}">
+        <span class="kpi-label">${esc(label)}</span>
+        <span class="kpi-value num">${value}</span>
+        <span class="kpi-note">${esc(note)}</span>${extra || ""}
+      </div>`;
+    const count = (g) => items.filter((it) => it.group === g).length;
+
     return `
       <div class="page-header">
         <div>
-          <p class="dash-date">${esc((() => { const d = new Date(today + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }); return d.charAt(0).toUpperCase() + d.slice(1); })())}</p>
-          <h1 class="page-title">${greet}, ${esc(r.name)}</h1>
+          <p class="dash-date">${esc((() => { const d = new Date(today + "T12:00:00").toLocaleDateString("es-AR", { weekday: "long", day: "numeric", month: "long" }); return d.charAt(0).toUpperCase() + d.slice(1); })())}, ${esc(r.name)}</p>
+          <h1 class="page-title">Mi guardia</h1>
         </div>
         <div class="page-actions">
           ${r.permissions.createPatient ? `<button class="btn btn-primary" type="button" id="btn-new-patient">Ingreso rápido</button>` : ""}
         </div>
       </div>
 
-      <div class="kpis">
-        ${kpi("Internados", active.length, overBeds > 0 ? `Sobreocupación: ${overBeds} más que las ${totalBeds} cunas` : `${freeBeds} cunas libres de ${totalBeds}`, 'data-scroll-to="mapa"', overBeds > 0 ? "action" : "")}
-        ${kpi("Ingresos de hoy", admittedToday.length, admittedToday.length ? `Último: ${admittedToday[0].fullName}` : "Sin ingresos todavía", 'data-nav="ingresos"')}
-        ${kpi("Egresos de hoy", dischargedToday.length, dischargedToday.length ? "Ver en Hospitalización" : "Sin egresos todavía", 'data-he-filter-go="egresados"')}
-        ${kpi("Ingresos sin firmar", unsignedAdm.length, unsignedAdm.length ? "Incompletos o sin validar" : "Todo firmado", 'data-nav="ingresos"', unsignedAdm.length ? "action" : "")}
-        ${kpi("Altas pendientes", pendingEpi.length, pendingEpi.length ? "Epicrisis sin firmar" : "Epicrisis al día", 'data-he-filter-go="egresados"', pendingEpi.length ? "action" : "")}
-        ${kpi("Con datos por completar", pendingData.length, "Internados con preguntas sin responder", 'data-nav="he"', pendingData.length ? "missing" : "")}
+      <div class="kpis kpis-4">
+        ${kpi("Para resolver", items.length, items.length ? `${count("firmar")} para firmar, ${count("completar")} para completar, ${count("revisar")} para revisar` : "Nada pendiente en tu guardia", items.length ? "action" : "")}
+        ${kpi("Ocupación", `${active.length} de ${totalBeds}`, overBeds > 0 ? `Sobreocupación: ${overBeds} más que las cunas` : `${freeBeds} ${freeBeds === 1 ? "cuna libre" : "cunas libres"}`, overBeds > 0 ? "action" : "",
+          `<span class="kpi-bar" aria-hidden="true"><i style="width:${Math.min(100, Math.round((100 * active.length) / totalBeds))}%"></i></span>`)}
+        ${kpi("Con soporte respiratorio", onSupport.length, onSupport.length ? `${supportMix}, según el último cambio registrado` : "Nadie con soporte registrado")}
+        ${kpi("Datos sin responder", missingCount, withMissing.length ? `Datos núcleo del ingreso en ${withMissing.length} ${withMissing.length === 1 ? "bebé" : "bebés"}` : "Ingresos completos", missingCount ? "missing" : "")}
       </div>
 
-      <div class="dash-cols">
-        <section class="panel">
-          <div class="panel-head"><div><h2 class="panel-title">Para resolver</h2><p class="panel-sub">Firmas pendientes y registros con problemas, de lo más urgente a lo menos</p></div></div>
-          <div class="panel-body tight">
-            ${todo.length ? `<ul class="todo-list dash-todo">${todo.slice(0, 12).map((t) => `
-              <li><button class="todo-item" type="button" ${t.attrs}>
-                <span class="todo-mark tone-${t.tone}" aria-hidden="true"></span>
-                <span><strong>${esc(t.p.fullName)}</strong><span class="todo-text">${esc(t.text)}</span></span>
-              </button></li>`).join("")}</ul>
-              ${todo.length > 12 ? `<p class="field-hint dash-more">y ${todo.length - 12} más</p>` : ""}` : `<p class="empty-state">No hay pendientes.</p>`}
-          </div>
+      <div class="guard">
+        <section class="panel guard-tray" aria-label="Pendientes de la guardia">
+          ${items.length ? groups.map(([g, title]) => {
+            const list = items.filter((it) => it.group === g);
+            return list.length ? `
+              <h2 class="guard-group"><span>${title}</span> <span class="num">${list.length}</span></h2>
+              <ul class="guard-list">${list.map((it) => `
+                <li><button class="guard-item${sel && it.key === sel.key ? " is-on" : ""}" type="button" data-guard="${esc(it.key)}" ${sel && it.key === sel.key ? 'aria-current="true"' : ""}>
+                  <span class="todo-mark tone-${it.tone}" aria-hidden="true"></span>
+                  <span class="guard-who"><strong>${esc(it.p.fullName)}</strong><span class="todo-text">${esc(it.text)}</span></span>
+                  <span class="guard-chip tone-${it.tone}">${esc(it.verb)}</span>
+                </button></li>`).join("")}</ul>` : "";
+          }).join("") : `<p class="empty-state guard-empty">No te queda nada pendiente. Lo nuevo aparece acá apenas se cargue.</p>`}
         </section>
-        <section class="panel">
-          <div class="panel-head"><div><h2 class="panel-title">Actividad reciente</h2><p class="panel-sub">Últimos registros de la bitácora</p></div>
-            ${r.permissions.admin ? `<button class="btn btn-ghost btn-sm" type="button" data-admin-go="auditoria">Ver todo</button>` : ""}</div>
-          <div class="panel-body tight">
-            ${state.auditLog.length ? `<ul class="activity">${state.auditLog.slice(0, 8).map((a) => `
-              <li><span class="activity-time mono">${esc(String(a.ts).slice(11, 16) || "")}</span><span><strong>${esc(a.action)}</strong><span class="todo-text">${esc(a.target)} · ${esc(a.user)}</span></span></li>`).join("")}</ul>`
-              : `<p class="empty-state">Todavía no hay actividad en esta sesión.</p>`}
-          </div>
-        </section>
+        ${guardPanel(sel, items)}
       </div>
 
       <section class="panel" id="mapa">
@@ -1684,7 +1739,92 @@
           </section>
           ${active.some((p) => !p.sector) ? `<section class="sector"><h3 class="sector-title">Sin nivel de cuidados asignado</h3><div class="cuna-grid">${active.filter((p) => !p.sector).map(cunaHtml).join("")}</div></section>` : ""}
         </div>
-      </section>`;
+      </section>
+
+      <details class="panel guard-activity">
+        <summary class="panel-head"><div><h2 class="panel-title">Actividad reciente</h2><p class="panel-sub">Últimos registros de la bitácora</p></div></summary>
+        <div class="panel-body tight">
+          ${state.auditLog.length ? `<ul class="activity">${state.auditLog.slice(0, 8).map((a) => `
+            <li><span class="activity-time mono">${esc(String(a.ts).slice(11, 16) || "")}</span><span><strong>${esc(a.action)}</strong><span class="todo-text">${esc(a.target)} · ${esc(a.user)}</span></span></li>`).join("")}</ul>`
+            : `<p class="empty-state">Todavía no hay actividad en esta sesión.</p>`}
+          ${r.permissions.admin ? `<button class="btn btn-ghost btn-sm" type="button" data-admin-go="auditoria">Ver toda la bitácora</button>` : ""}
+        </div>
+      </details>`;
+  }
+
+
+  // Pendientes de Mi guardia, en el orden en que conviene resolverlos.
+  function guardItems({ unsignedAdm, pendingEpi, tlIssues, openResp, active, kindTab }) {
+    const out = [];
+    for (const p of unsignedAdm) out.push({ key: `adm:${p.id}`, kind: "adm", group: "firmar", p, verb: "Firmar", tone: "action", text: p.status === "ingreso_incompleto" ? "Ingreso incompleto, sin firmar" : "Ingreso sin firmar" });
+    for (const p of pendingEpi) out.push({ key: `epi:${p.id}`, kind: "epi", group: "firmar", p, verb: "Firmar", tone: "action", text: "Epicrisis sin firmar" });
+    for (const p of active) {
+      const n = coreMissingFields(p).length;
+      if (n) out.push({ key: `fill:${p.id}`, kind: "fill", group: "completar", p, verb: "Completar", tone: "missing", text: n === 1 ? "Falta 1 dato del ingreso" : `Faltan ${n} datos del ingreso` });
+    }
+    tlIssues.forEach((i, k) => out.push({ key: `tl:${i.p.id}:${i.kind}:${k}`, kind: "tl", group: "revisar", p: i.p, verb: "Revisar", tone: "danger", text: i.text, tab: kindTab[i.kind] }));
+    for (const p of openResp) out.push({ key: `resp:${p.id}`, kind: "resp", group: "revisar", p, verb: "Revisar", tone: "missing", text: "Cronología respiratoria abierta", tab: "respiratorio" });
+    return out;
+  }
+
+  // Panel de acción: lo justo para resolver el pendiente sin salir del Inicio, con la banda del bebé arriba.
+  function guardPanel(it, items) {
+    if (!it) return `<section class="panel guard-panel guard-done"><div class="guard-body"><span class="guard-done-mark" aria-hidden="true">✓</span><h2 class="guard-title">Guardia al día</h2><p class="panel-sub">No hay firmas, datos ni cronologías pendientes.</p></div></section>`;
+    const p = it.p;
+    const r = activeRole();
+    const dol = dayOfLife(p);
+    const facts = [
+      ENG.num(p.gaWeeks) === null ? "EG sin responder" : `EG ${ENG.fmtGa(p.gaWeeks, p.gaDays)}`,
+      ENG.fmtWeight(p.birthWeight, "peso sin responder"),
+      dol === null ? null : `día ${dol}`,
+      isActive(p) ? (p.sector ? sectorName(p.sector) : "sin nivel de cuidados") : (p.dischargeDate ? `egreso ${ENG.fmtDate(p.dischargeDate)}` : null)
+    ].filter(Boolean);
+    const route = it.kind === "adm" || it.kind === "fill" ? "ingreso" : it.kind === "epi" ? "epicrisis" : "hosp";
+    const band = `
+      <div class="guard-band">
+        <div class="guard-band-id"><h2>${esc(p.fullName)}</h2><p>${facts.map(esc).join(", ")}</p></div>
+        ${it.kind === "tl" || it.kind === "resp"
+          ? `<button class="btn btn-sm guard-band-btn" type="button" data-he-goto="${esc(p.id)}" data-he-goto-tab="resumen">Abrir ficha</button>`
+          : `<button class="btn btn-sm guard-band-btn" type="button" data-open-patient="${esc(p.id)}" data-target-route="${route}">Abrir ficha</button>`}
+      </div>`;
+    const idx = items.indexOf(it);
+    const next = items[idx + 1] || (idx > 0 ? items[0] : null);
+    const foot = `<div class="guard-foot">${next ? `<span>Siguiente: <strong>${esc(next.p.fullName)}</strong>, ${esc(next.text.charAt(0).toLowerCase() + next.text.slice(1))}</span><button class="btn btn-ghost btn-sm" type="button" data-guard="${esc(next.key)}">Saltar</button>` : `<span>Es el último pendiente de tu guardia.</span>`}</div>`;
+    let body = "";
+
+    if (it.kind === "adm" || it.kind === "epi") {
+      const isAdm = it.kind === "adm";
+      const checks = isAdm ? admissionSignChecks(p) : epicrisisSignChecks(p);
+      const ready = checks.every((c) => c[1]);
+      const missing = isAdm ? coreMissingFields(p).length : 0;
+      const canSign = r.permissions.signDraft;
+      body = `
+        <h2 class="guard-title">Firmar ${isAdm ? "ingreso" : "epicrisis"}</h2>
+        <p class="panel-sub">Los mismos controles que en la ficha. Si se cumplen, firmás desde acá.</p>
+        <ul class="guard-checks">${checks.map(([label, ok]) => `<li class="${ok ? "is-ok" : "is-todo"}"><span class="guard-check" aria-hidden="true">${ok ? "✓" : "!"}</span>${esc(label)}<span class="sr-only">${ok ? ": cumplido" : ": falta"}</span></li>`).join("")}</ul>
+        ${missing ? `<p class="guard-note">Quedan ${missing} ${missing === 1 ? "dato núcleo" : "datos núcleo"} sin responder. No impiden firmar: quedan como «Sin responder», nunca como «No».</p>` : ""}
+        ${!canSign ? `<p class="guard-note">Tu rol puede cargar datos pero no firmar documentos.</p>` : ""}
+        <div class="guard-actions">
+          ${canSign && ready ? `<button class="btn btn-primary" type="button" data-guard-sign="${it.kind}" data-guard-patient="${esc(p.id)}">Firmar ${isAdm ? "ingreso" : "epicrisis"}</button>` : ""}
+          <button class="btn ${canSign && ready ? "btn-secondary" : "btn-primary"}" type="button" data-open-patient="${esc(p.id)}" data-target-route="${route}">${ready ? `Ver ${isAdm ? "ingreso" : "epicrisis"} completo` : "Abrir la ficha para prepararlo"}</button>
+        </div>
+        <p class="guard-note">Al firmar, el documento queda validado. Para corregirlo después se crea una enmienda con su motivo.</p>`;
+    } else if (it.kind === "fill") {
+      const fields = coreMissingFields(p);
+      const canEdit = r.permissions.editClinical;
+      body = `
+        <h2 class="guard-title">Completar ingreso</h2>
+        <p class="panel-sub">Solo ${fields.length === 1 ? "el dato que falta" : `los ${fields.length} datos que faltan`}. Se guarda en la ficha de ${esc(p.fullName.split(" ")[0])} apenas lo cargás; lo que dejes vacío queda «Sin responder».</p>
+        <div class="form-grid guard-fields">${fields.map((f) => fieldControlHtml(f, p, canEdit)).join("")}</div>
+        ${canEdit ? "" : `<p class="guard-note">Tu rol puede ver la ficha pero no cargar datos.</p>`}`;
+    } else {
+      body = `
+        <h2 class="guard-title">${it.kind === "resp" ? "Revisar cronología respiratoria" : "Revisar cronología"}</h2>
+        <p class="panel-sub">${esc(it.text)}.</p>
+        <p class="guard-note">${it.kind === "resp" ? "La cobertura respiratoria todavía no está confirmada. Registrá el último cambio de soporte o confirmá la cobertura para cerrarla." : "Corregí el registro en su cronología: los días, totales y resúmenes se recalculan solos."}</p>
+        <div class="guard-actions"><button class="btn btn-primary" type="button" data-he-goto="${esc(p.id)}" data-he-goto-tab="${esc(it.tab)}">Abrir la cronología</button></div>`;
+    }
+    return `<section class="panel guard-panel" aria-label="Resolver: ${esc(it.text)} de ${esc(p.fullName)}">${band}<div class="guard-body">${body}</div>${foot}</section>`;
   }
 
   // ===================== RECEPCIONES (PED-06) =====================
@@ -2358,7 +2498,7 @@
             <div class="grid-equal">
               <div class="dropzone">
                 <strong style="display:block;color:var(--navy);margin-bottom:6px">Cargar archivo CSV desde tu equipo</strong>
-                <p class="field-hint" style="margin:0 0 14px">Columnas: <span class="mono">hc,nombre,madre,sexo,fecha_nacimiento,eg_sem,eg_dias,peso_g,nivel_cuidados</span> (UCI, UTI1, UTI2 o CE)</p>
+                <p class="field-hint" style="margin:0 0 14px">Columnas: <span class="mono wrap-any">hc,nombre,madre,sexo,fecha_nacimiento,eg_sem,eg_dias,peso_g,nivel_cuidados</span> (UCI, UTI1, UTI2 o CE)</p>
                 <input type="file" id="csv-file-input" accept=".csv,text/csv" ${!canImport ? "disabled" : ""} />
               </div>
 
@@ -3135,6 +3275,7 @@
 
   // ===================== MAIN RENDER =====================
   function render() {
+    ddClose(false);
     ENG.setInstitution({ eosIncidence: state.eosIncidence, kaiserVersion: state.kaiserVersion || "2024" });
     // Sin sesión se muestra solo la pantalla de perfiles (sin barra lateral ni superior).
     const login = !hasSession();
@@ -3165,7 +3306,187 @@
 
     document.getElementById("main").innerHTML = (views[ui.route] || viewInicio)();
     bindViewEvents();
+    enhanceSelects(document);
   }
+
+  // ===================== DESPLEGABLE PROPIO =====================
+  // Mejora progresiva sobre los <select class="select">: el <select> sigue siendo la fuente de verdad
+  // (valor, deshabilitado y evento change), así que los guardados no cambian. Se ve y se maneja igual en toda la maqueta:
+  // botón + lista, buscador con más de 6 opciones, flechas, Inicio/Fin, Enter, Esc y búsqueda por inicial.
+  let ddOpen = null;
+  let ddSeq = 0;
+
+  function ddLabelFor(sel) {
+    if (!sel.id) return null;
+    const lab = document.querySelector(`label[for="${CSS.escape(sel.id)}"]`);
+    if (!lab) return null;
+    if (!lab.id) lab.id = `${sel.id}-lab`;
+    // Tocar el rótulo enfoca el botón, no el <select> oculto.
+    lab.addEventListener("click", (e) => { e.preventDefault(); sel._ddBtn?.focus(); });
+    return lab.id;
+  }
+
+  function ddSync(sel) {
+    const btn = sel._ddBtn;
+    if (!btn) return;
+    const opt = sel.options[sel.selectedIndex];
+    const text = opt ? opt.textContent : "";
+    btn.querySelector(".dd-value").textContent = text || "Sin responder";
+    btn.classList.toggle("is-empty", !sel.value);
+    btn.disabled = sel.disabled;
+  }
+
+  function enhanceSelects(root) {
+    (root || document).querySelectorAll("select.select:not([data-dd])").forEach((sel) => {
+      sel.setAttribute("data-dd", "1");
+      const n = ++ddSeq;
+      const wrap = document.createElement("div");
+      wrap.className = `dd${sel.classList.contains("yn-other") ? " dd-compact" : ""}${sel.classList.contains("is-on") ? " is-on" : ""}`;
+      if (sel.style.cssText) wrap.style.cssText = sel.style.cssText;
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      sel.classList.add("dd-native");
+      sel.tabIndex = -1;
+      sel.setAttribute("aria-hidden", "true");
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `dd-btn${sel.classList.contains("num") ? " num" : ""}`;
+      btn.id = `dd-${n}`;
+      btn.setAttribute("aria-haspopup", "listbox");
+      btn.setAttribute("aria-expanded", "false");
+      const labId = ddLabelFor(sel);
+      if (labId) btn.setAttribute("aria-labelledby", `${labId} ${btn.id}`);
+      else if (sel.getAttribute("aria-label")) btn.setAttribute("aria-label", sel.getAttribute("aria-label"));
+      btn.innerHTML = `<span class="dd-value"></span><svg class="dd-caret" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
+      wrap.appendChild(btn);
+      sel._ddBtn = btn;
+      ddSync(sel);
+
+      // Si algo devuelve el foco al <select> (re-render), pasa al botón.
+      sel.focus = (opts) => btn.focus(opts);
+      sel.addEventListener("focus", () => btn.focus());
+      sel.addEventListener("change", () => ddSync(sel));
+      btn.addEventListener("click", () => (ddOpen && ddOpen.sel === sel ? ddClose(true) : ddOpenMenu(sel)));
+      btn.addEventListener("keydown", (e) => ddKey(e, sel));
+    });
+  }
+
+  function ddOptions(sel) {
+    return [...sel.options].map((o, i) => ({ i, value: o.value, text: o.textContent, disabled: o.disabled }));
+  }
+
+  function ddOpenMenu(sel) {
+    if (sel.disabled) return;
+    ddClose(false);
+    const btn = sel._ddBtn;
+    const all = ddOptions(sel);
+    const menu = document.createElement("div");
+    menu.className = "dd-menu";
+    const listId = `${btn.id}-list`;
+    const searchable = all.length > 6;
+    menu.innerHTML = `${searchable ? `<div class="dd-search"><input class="input" type="text" placeholder="Buscar…" aria-label="Buscar opción" aria-controls="${listId}" autocomplete="off" /></div>` : ""}
+      <ul class="dd-list" role="listbox" id="${listId}" ${btn.getAttribute("aria-labelledby") ? `aria-labelledby="${btn.getAttribute("aria-labelledby").split(" ")[0]}"` : ""}></ul>`;
+    document.body.appendChild(menu);
+    ddOpen = { sel, menu, all, shown: all, hl: Math.max(0, sel.selectedIndex) };
+    btn.setAttribute("aria-expanded", "true");
+    btn.setAttribute("aria-controls", listId);
+    ddRenderList();
+    ddPlace();
+    const q = menu.querySelector(".dd-search input");
+    if (q) {
+      q.addEventListener("input", () => {
+        const t = fold(q.value);
+        // «Sin responder» (valor vacío) queda siempre a mano, aunque no coincida con la búsqueda.
+        ddOpen.shown = ddOpen.all.filter((o) => o.value === "" || fold(o.text).includes(t));
+        ddOpen.hl = 0;
+        ddRenderList();
+      });
+      q.addEventListener("keydown", (e) => ddKey(e, sel));
+      q.focus();
+    }
+    menu.addEventListener("mousedown", (e) => e.preventDefault());
+    menu.addEventListener("click", (e) => {
+      const li = e.target.closest("[data-dd-i]");
+      if (li && !li.hasAttribute("aria-disabled")) ddChoose(Number(li.getAttribute("data-dd-i")));
+    });
+  }
+
+  function ddRenderList() {
+    const { sel, menu, shown } = ddOpen;
+    const btn = sel._ddBtn;
+    const list = menu.querySelector(".dd-list");
+    list.innerHTML = shown.length ? shown.map((o, k) => `
+      <li role="option" id="${btn.id}-o${o.i}" data-dd-i="${o.i}" class="dd-opt${k === ddOpen.hl ? " is-hl" : ""}${o.value === "" ? " is-blank" : ""}"
+        aria-selected="${o.i === sel.selectedIndex}" ${o.disabled ? 'aria-disabled="true"' : ""}>
+        <span>${esc(o.text)}</span>
+        <svg class="dd-check" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>
+      </li>`).join("") : `<li class="dd-none" role="presentation">Sin coincidencias</li>`;
+    const cur = shown[ddOpen.hl];
+    const owner = menu.querySelector(".dd-search input") || btn;
+    if (cur) {
+      owner.setAttribute("aria-activedescendant", `${btn.id}-o${cur.i}`);
+      list.querySelector(".is-hl")?.scrollIntoView({ block: "nearest" });
+    } else owner.removeAttribute("aria-activedescendant");
+  }
+
+  // Fijo a la ventana: no lo recortan paneles ni modales con overflow. Se abre hacia arriba si abajo no entra.
+  function ddPlace() {
+    if (!ddOpen) return;
+    const r = ddOpen.sel._ddBtn.getBoundingClientRect();
+    const m = ddOpen.menu;
+    m.style.minWidth = `${Math.max(r.width, 200)}px`;
+    m.style.left = `${Math.min(r.left, window.innerWidth - Math.max(r.width, 200) - 8)}px`;
+    const below = window.innerHeight - r.bottom - 8;
+    const h = Math.min(m.scrollHeight, 320);
+    if (below < h && r.top > below) { m.style.top = ""; m.style.bottom = `${window.innerHeight - r.top + 6}px`; }
+    else { m.style.bottom = ""; m.style.top = `${r.bottom + 6}px`; }
+  }
+
+  function ddClose(focusBtn) {
+    if (!ddOpen) return;
+    const { sel, menu } = ddOpen;
+    menu.remove();
+    sel._ddBtn.setAttribute("aria-expanded", "false");
+    sel._ddBtn.removeAttribute("aria-activedescendant");
+    ddOpen = null;
+    if (focusBtn) sel._ddBtn.focus();
+  }
+
+  function ddChoose(i) {
+    const { sel } = ddOpen;
+    ddClose(true);
+    if (sel.selectedIndex === i) return;
+    sel.selectedIndex = i;
+    ddSync(sel);
+    sel.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  function ddKey(e, sel) {
+    const open = ddOpen && ddOpen.sel === sel;
+    const k = e.key;
+    if (!open) {
+      if (["ArrowDown", "ArrowUp", "Enter", " "].includes(k)) { e.preventDefault(); ddOpenMenu(sel); }
+      else if (k.length === 1 && /\S/.test(k)) {
+        // Búsqueda por inicial con el menú cerrado, como el <select> nativo.
+        const opts = ddOptions(sel);
+        const from = sel.selectedIndex + 1;
+        const hit = [...opts.slice(from), ...opts.slice(0, from)].find((o) => fold(o.text).startsWith(fold(k)));
+        if (hit) { sel.selectedIndex = hit.i; ddSync(sel); sel.dispatchEvent(new Event("change", { bubbles: true })); }
+      }
+      return;
+    }
+    const n = ddOpen.shown.length;
+    if (k === "ArrowDown" || k === "ArrowUp") { e.preventDefault(); if (n) { ddOpen.hl = (ddOpen.hl + (k === "ArrowDown" ? 1 : n - 1)) % n; ddRenderList(); } }
+    else if (k === "Home" || k === "End") { if (e.target.tagName === "INPUT") return; e.preventDefault(); ddOpen.hl = k === "Home" ? 0 : n - 1; ddRenderList(); }
+    else if (k === "Enter") { e.preventDefault(); const o = ddOpen.shown[ddOpen.hl]; if (o && !o.disabled) ddChoose(o.i); }
+    else if (k === "Escape") { e.preventDefault(); e.stopPropagation(); ddClose(true); }
+    else if (k === "Tab") ddClose(false);
+  }
+
+  document.addEventListener("mousedown", (e) => { if (ddOpen && !e.target.closest(".dd-menu") && !ddOpen.sel._ddBtn.contains(e.target)) ddClose(false); });
+  window.addEventListener("resize", () => ddClose(false));
+  document.addEventListener("scroll", (e) => { if (ddOpen && !ddOpen.menu.contains(e.target)) ddPlace(); }, true);
 
   // ===================== MODALS & ACTIONS =====================
   function showGuideModal() {
@@ -3657,35 +3978,7 @@
 
     const bSignAdm = document.getElementById("btn-sign-adm");
     if (bSignAdm) {
-      bSignAdm.onclick = () => {
-        const p = activePatient();
-        const r = activeRole();
-        if (!p || !r.permissions.signDraft) return;
-        if (!p.admissionDraft.text.trim()) {
-          toast("Generá el borrador de ingreso antes de validar.");
-          return;
-        }
-        if (p.admissionDraft.text.includes("_____")) {
-          toast("Completá los espacios _____ del examen físico antes de validar.");
-          return;
-        }
-        if (ENG.computeDraftDiff(p, "admission").length) {
-          toast("El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar.");
-          return;
-        }
-        if (ENG.dxMissingSnomed(p).length) {
-          toast(`Falta el código SNOMED CT de: ${ENG.dxMissingSnomed(p).join(", ")}. Es obligatorio para validar.`);
-          return;
-        }
-        p.admissionDraft.validated = true;
-        p.admissionDraft.validatedBy = r.name;
-        p.admissionDraft.validatedAt = nowStamp();
-        if (p.status === "ingreso_incompleto") p.status = "hospitalizado";
-        saveState();
-        logAudit("Validación de ingreso", `${p.id} (${p.fullName})`, `Firmado por ${r.name} · Estado: ${p.status}`);
-        toast("Ingreso validado y firmado.");
-        render();
-      };
+      bSignAdm.onclick = () => { if (signAdmission(activePatient())) render(); };
     }
 
     // Generate / Sign Epicrisis Draft (with mocked synthesis loading state)
@@ -3717,33 +4010,7 @@
 
     const bSignEpi = document.getElementById("btn-sign-epi");
     if (bSignEpi) {
-      bSignEpi.onclick = () => {
-        const p = activePatient();
-        const r = activeRole();
-        if (!p || !r.permissions.signDraft) return;
-        if (!p.epicrisisDraft.text.trim()) {
-          toast("Generá la epicrisis antes de validarla.");
-          return;
-        }
-        const missing = epicrisisMissingItems(p);
-        if (missing.length) {
-          toast(`No se puede validar: falta ${missing.join(", ")}.`);
-          return;
-        }
-        if (ENG.computeDraftDiff(p, "epicrisis").length) {
-          toast("La epicrisis quedó desfasada tras cambios en la ficha. Regenerala antes de firmar.");
-          return;
-        }
-        p.epicrisisDraft.validated = true;
-        p.epicrisisDraft.validatedBy = r.name;
-        p.epicrisisDraft.validatedAt = nowStamp();
-        p.dischargeDate = p.discharge.date;
-        p.status = p.discharge.condition === "Fallecido" ? "fallecido" : "egresado";
-        saveState();
-        logAudit("Validación de epicrisis", `${p.id} (${p.fullName})`, `Firmada por ${r.name} · Estado final: ${p.status}`);
-        toast("Epicrisis validada y firmada.");
-        render();
-      };
+      bSignEpi.onclick = () => { if (signEpicrisis(activePatient())) render(); };
     }
 
     // Import controls
@@ -4198,6 +4465,23 @@
       render();
       const again = document.querySelector(`[data-yn="${key}"][data-yn-val="${ynBtn.getAttribute("data-yn-val")}"]`);
       if (again) again.focus({ preventScroll: true });
+      return;
+    }
+
+    const guardBtn = t.closest("[data-guard]");
+    if (guardBtn) {
+      ui.guardSel = guardBtn.getAttribute("data-guard");
+      ui.guardIdx = 0;
+      render();
+      document.querySelector(`[data-guard="${CSS.escape(ui.guardSel)}"]`)?.focus({ preventScroll: true });
+      return;
+    }
+
+    const guardSign = t.closest("[data-guard-sign]");
+    if (guardSign) {
+      const p = state.patients.find((x) => x.id === guardSign.getAttribute("data-guard-patient"));
+      const ok = guardSign.getAttribute("data-guard-sign") === "adm" ? signAdmission(p) : signEpicrisis(p);
+      if (ok) { ui.guardSel = null; render(); document.querySelector(".guard-item.is-on")?.focus({ preventScroll: true }); }
       return;
     }
 

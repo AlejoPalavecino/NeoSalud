@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { generate } from "otplib";
 import { DEMO_PASSWORD, DEMO_TOTP_SECRET } from "../../prisma/demo-users";
-import { login } from "./helpers";
+import { login, nativeSelect } from "./helpers";
 
 // Recorrido 2 de docs/02: ingreso rápido → ramas → Kaiser → diagnóstico → borrador → desfasaje →
 // regenerar → completar examen → firmar con 2FA → PDF → enmienda.
@@ -12,7 +12,7 @@ test("recorrido 2: ficha de ingreso completa hasta la firma y el PDF", async ({ 
   await page.goto("/ingresos");
   const name = `RN Recorrido 2 ${Date.now()}`;
   await page.getByLabel(/Nombre o «RN de …»/).fill(name);
-  await page.getByLabel("Sexo").selectOption("F");
+  await nativeSelect(page, "Sexo").selectOption("F");
   await page.getByLabel("EG semanas").fill("39");
   await page.getByLabel("EG días").fill("1");
   await page.getByLabel("Peso al nacer (g)").fill("3300");
@@ -69,7 +69,7 @@ test("recorrido 2: ficha de ingreso completa hasta la firma y el PDF", async ({ 
   await page.getByRole("button", { name: "Validar ingreso" }).click();
   await page.getByLabel("Contraseña").fill(DEMO_PASSWORD);
   await page.getByLabel("Código del teléfono").fill(await generate({ secret: DEMO_TOTP_SECRET }));
-  await page.getByRole("button", { name: "Firmar" }).click();
+  await page.getByRole("button", { name: "Firmar", exact: true }).click();
   await expect(page.locator(".banner-ok", { hasText: "validado por" })).toContainText("Dra. Paula Planta");
   await expect(page.locator(".history-id .status-pill")).toHaveText("Hospitalizado");
   await expect(draft).toHaveAttribute("readonly", "");

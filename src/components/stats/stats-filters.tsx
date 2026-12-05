@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { fmtDate } from "@/clinical-engine/format";
 import { statsRange, statsSearch, type StatsQuery } from "@/server/stats/query";
+import { Select } from "@/components/ui/select";
 
 // Barra de filtros de Estadísticas (maqueta viewEstadisticas): cada cambio actualiza la URL y la
 // página se vuelve a calcular en el servidor. Los filtros activos se muestran como chips para quitarlos.
@@ -56,7 +57,7 @@ export function StatsFiltersBar({
   const sel = (id: string, key: Key, label: string, opts: [string, string][]) => (
     <div className="field">
       <label htmlFor={id}>{label}</label>
-      <select
+      <Select
         className="select"
         id={id}
         value={q[key]}
@@ -67,7 +68,7 @@ export function StatsFiltersBar({
             {l}
           </option>
         ))}
-      </select>
+      </Select>
     </div>
   );
 

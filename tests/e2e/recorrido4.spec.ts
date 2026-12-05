@@ -40,7 +40,7 @@ async function sign(page: Page) {
   await page.getByRole("button", { name: "Validar epicrisis" }).click();
   await page.getByLabel("Contraseña").fill(DEMO_PASSWORD);
   await page.getByLabel("Código del teléfono").fill(await generate({ secret: DEMO_TOTP_SECRET }));
-  await page.getByRole("button", { name: "Firmar" }).click();
+  await page.getByRole("button", { name: "Firmar", exact: true }).click();
   await expect(page.locator(".banner-ok", { hasText: "Epicrisis validada por" })).toBeVisible();
 }
 

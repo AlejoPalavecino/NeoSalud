@@ -2,6 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { saveUserAction, userCommandAction, type AdminState } from "@/app/(app)/administracion/actions";
+import { Select } from "@/components/ui/select";
 
 export type AdminUser = {
   id: string;
@@ -115,7 +116,7 @@ function UserModal({
                 <label htmlFor="us-role">
                   Rol <span className="req">*</span>
                 </label>
-                <select
+                <Select
                   className="select"
                   id="us-role"
                   name="role"
@@ -127,7 +128,7 @@ function UserModal({
                       {r.label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
             <p className="field-hint mt-2">{roles.find((r) => r.id === role)?.info}</p>

@@ -62,7 +62,7 @@ Si no se puede escanear, cargar a mano la clave `NEOS ALUD DEMO LOCA LNOU SARE N
 La base local trae los **30 pacientes ficticios de la maqueta** (los mismos nombres y datos), así que se puede comparar pantalla por pantalla con la maqueta.
 
 - **Ingreso al sistema**: usuario, contraseña y código del teléfono; bloqueo tras 5 intentos fallidos (15 minutos). Primer ingreso con `nuevo`: QR propio, códigos de recuperación y cambio de contraseña.
-- **Inicio**: indicadores, «Para resolver», actividad reciente y mapa de cunas por nivel de cuidados (UCI, UTI 1, UTI 2, Cuidados especiales; cunas provisorias) con buscador y marca de aislamiento. Tocar una cuna abre al paciente; una cuna libre abre el ingreso rápido en ese nivel.
+- **Inicio** («Mi guardia»): indicadores, bandeja de pendientes con su panel para completar o firmar sin salir, actividad reciente y mapa de cunas por nivel de cuidados (UCI, UTI 1, UTI 2, Cuidados especiales; cunas provisorias) con buscador y marca de aislamiento. Tocar una cuna abre al paciente; una cuna libre abre el ingreso rápido en ese nivel.
 - **Ingreso**: ingreso rápido (solo el nombre es obligatorio) y lista de fichas por completar o firmar.
 - **Paciente**: encabezado con los tres pasos (Ingreso, Internación, Egreso) «Cambiar nivel de cuidados» (fecha y motivo obligatorio, recorrido con escalada o descenso) e «Indicar aislamiento» (tipo, motivo y fecha; no cambia el nivel).
 - **Ficha de ingreso** (paso 1): las 6 secciones, ramas que se abren y se descartan, calculadoras (Kaiser, Neocosur; Fenton, INTERGROWTH ≥ 33 semanas y CRIB II esperan datos oficiales), diagnósticos con SNOMED CT, borrador con aviso de desfasaje, **firma con contraseña y código del teléfono**, enmienda y PDF. Se guarda solo.

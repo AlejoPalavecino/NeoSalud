@@ -4,6 +4,7 @@ import { financiersByKind, getSettings, kaiserIncidences, listTemplates } from "
 import { prisma } from "@/server/db/client";
 import { env } from "@/server/env";
 import { saveFinanciersAction, saveSectorsAction, saveSettingsAction, saveTemplateAction } from "./actions";
+import { Select } from "@/components/ui/select";
 
 export const metadata = { title: "Configuración · NeoSalud" };
 
@@ -64,7 +65,7 @@ export default async function ConfigPage() {
                 </div>
                 <div className="field">
                   <label htmlFor="inst-kaiser-version">Versión de la calculadora Kaiser</label>
-                  <select
+                  <Select
                     className="select"
                     id="inst-kaiser-version"
                     name="kaiserVersion"
@@ -72,14 +73,14 @@ export default async function ConfigPage() {
                   >
                     <option value="2024">Actualización 2024 (tamizaje universal de EGB)</option>
                     <option value="2017">Original 2017</option>
-                  </select>
+                  </Select>
                 </div>
                 <div className="field">
                   <label htmlFor="inst-eos">
                     Incidencia local de sepsis precoz (/ 1.000 NV){" "}
                     <span className="badge-confirm">A confirmar</span>
                   </label>
-                  <select
+                  <Select
                     className="select num"
                     id="inst-eos"
                     name="eosIncidence"
@@ -91,7 +92,7 @@ export default async function ConfigPage() {
                         {fmt(n)}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <span className="field-hint">Valores que acepta la calculadora oficial</span>
                 </div>
                 <div className="field">
