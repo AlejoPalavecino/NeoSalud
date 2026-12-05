@@ -219,64 +219,78 @@ export default async function ConfigPage() {
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h2 className="panel-title">Modelos de indicaciones</h2>
+            <h2 className="panel-title">Plantillas de indicaciones</h2>
             <p className="panel-sub">
-              Al final del ingreso se elige un modelo (UCI, UTI o Básico; por defecto el del nivel actual) y
-              se suman complementos. Llenan la sección 6 del borrador (editable). Una indicación por línea;
-              las plantillas nuevas son complementos
+              Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos.
+              Llenan la sección 6 del borrador (editable). Una indicación por línea; las plantillas nuevas son
+              complementos
             </p>
           </div>
         </div>
-        <div className="panel-body flex flex-col gap-4">
-          {[...templates, ...(canEdit ? [null] : [])].map((t) => (
-            <div key={t?.id ?? "nueva"} className="sub-block">
-              <ConfigForm
-                action={saveTemplateAction}
-                canEdit={canEdit}
-                submitLabel={t ? "Guardar plantilla" : "Agregar plantilla"}
-              >
-                <input type="hidden" name="id" value={t?.id ?? ""} />
-                <div className="form-grid">
-                  <div className="field">
-                    <label htmlFor={`tpl-name-${t?.id ?? "nueva"}`}>
-                      {t ? "Nombre" : "Nuevo complemento"}{" "}
-                      {t && (
-                        <span className="tpl-kind">
-                          {t.kind === "base"
+        <div className="panel-body">
+          {templates.some((t) => t.example) && (
+            <div className="banner banner-info">
+              <div>
+                Los textos marcados «ejemplo» son provisorios: el médico del servicio ya escribió los modelos
+                UCI y Respiratorio y va a mandar UTI y Básico.
+              </div>
+            </div>
+          )}
+          {/* Misma tarjeta que la maqueta (viewConfiguracion): nombre arriba, tipo y «Activa» debajo, el
+              texto y el botón al pie. El <form> es display: contents para que la tarjeta alinee sus filas. */}
+          <div className="tpl-list">
+            {[...templates, ...(canEdit ? [null] : [])].map((t) => {
+              const id = t?.id ?? "nueva";
+              return (
+                <div key={id} className={`tpl-card tpl-card-form${t && !t.active ? " is-off" : ""}`}>
+                  <ConfigForm
+                    action={saveTemplateAction}
+                    canEdit={canEdit}
+                    className="contents"
+                    submitLabel={t ? "Guardar plantilla" : "Agregar complemento"}
+                  >
+                    <input type="hidden" name="id" value={t?.id ?? ""} />
+                    <div className="tpl-head">
+                      <input
+                        className="input"
+                        id={`tpl-name-${id}`}
+                        name="name"
+                        aria-label={t ? "Nombre de la plantilla" : "Nombre del complemento nuevo"}
+                        placeholder={t ? undefined : "Nuevo complemento"}
+                        defaultValue={t?.name ?? ""}
+                      />
+                      <span className="tpl-kind">
+                        {!t
+                          ? "Complemento nuevo"
+                          : t.kind === "base"
                             ? `Modelo · ${t.levels.map((l) => sectors.find((s) => s.id === l)?.name ?? l).join(", ")}`
                             : t.requires === "respSupport"
                               ? "Complemento · solo con soporte respiratorio"
                               : "Complemento"}
-                        </span>
-                      )}{" "}
+                      </span>
                       {t?.example && <span className="badge-confirm">ejemplo</span>}
-                    </label>
-                    <input
-                      className="input"
-                      id={`tpl-name-${t?.id ?? "nueva"}`}
-                      name="name"
-                      defaultValue={t?.name ?? ""}
-                    />
-                  </div>
-                  <div className="field">
-                    <label className="tpl-active">
-                      <input type="checkbox" name="active" defaultChecked={t ? t.active : true} /> Activa
-                    </label>
-                  </div>
-                  <div className="field field-wide">
-                    <label htmlFor={`tpl-text-${t?.id ?? "nueva"}`}>Indicaciones</label>
+                      <label className="tpl-active">
+                        <input type="checkbox" name="active" defaultChecked={t ? t.active : true} /> Activa
+                      </label>
+                    </div>
                     <textarea
                       className="textarea"
-                      id={`tpl-text-${t?.id ?? "nueva"}`}
+                      id={`tpl-text-${id}`}
                       name="text"
                       rows={5}
+                      aria-label={t ? `Indicaciones de ${t.name}` : "Indicaciones del complemento nuevo"}
                       defaultValue={t?.text ?? ""}
                     />
-                  </div>
+                  </ConfigForm>
                 </div>
-              </ConfigForm>
-            </div>
-          ))}
+              );
+            })}
+          </div>
+          {!canEdit && (
+            <p className="field-hint" style={{ margin: "12px 0 0" }}>
+              Solo Jefatura puede editar las plantillas.
+            </p>
+          )}
         </div>
       </section>
     </>

@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { UnitMap } from "@/components/clinical/unit-map";
-import { gaWeight } from "@/components/clinical/format";
 import { GuardFill, GuardSign } from "@/components/clinical/guard";
+import { fmtDate, fmtGa, fmtWeight, num } from "@/clinical-engine/format";
 import { hasPermission } from "@/server/access";
-import { signBlockers } from "@/server/clinical/documents";
+import { signChecks } from "@/server/clinical/documents";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
 import { financiersByKind } from "@/server/config/settings";
 import { requireUser } from "@/server/auth";
@@ -218,10 +218,18 @@ export default async function InicioPage({
             today={today}
             canEdit={canEdit}
             canSign={canSign}
+            // Igual que la maqueta (guardPanel): EG, peso, día de vida y nivel de cuidados o egreso.
             facts={[
-              gaWeight(sel.patient.gaWeeks, sel.patient.gaDays, sel.patient.birthWeight),
+              num(sel.patient.gaWeeks) === null
+                ? "EG sin responder"
+                : `EG ${fmtGa(sel.patient.gaWeeks, sel.patient.gaDays)}`,
+              fmtWeight(sel.patient.birthWeight, "peso sin responder"),
               sel.patient.dayOfLife === null ? null : `día ${sel.patient.dayOfLife}`,
-              sel.patient.active ? sectorName(sel.patient.sectorId) : null,
+              sel.patient.active
+                ? sectorName(sel.patient.sectorId)
+                : sel.patient.dischargeDate
+                  ? `egreso ${fmtDate(sel.patient.dischargeDate)}`
+                  : null,
             ]
               .filter(Boolean)
               .join(", ")}
@@ -301,30 +309,24 @@ async function GuardPanel({
   if (it.kind === "adm" || it.kind === "epi") {
     const kind = it.kind === "adm" ? "admission" : "epicrisis";
     const doc = it.kind === "adm" ? "ingreso" : "epicrisis";
-    // Los mismos controles que exige la firma en el servidor (validateDocument → signBlockers).
-    const blockers = await signBlockers(prisma, p.id, kind, today);
+    // Los mismos controles que exige la firma en el servidor (validateDocument → signBlockers), con
+    // nombre y en el orden de la maqueta (admissionSignChecks / epicrisisSignChecks).
+    const checks = await signChecks(prisma, p.id, kind, today);
+    const ready = checks.every((c) => c.ok);
     body = (
       <>
         <h2 className="guard-title">Firmar {doc}</h2>
         <p className="panel-sub">Los mismos controles que en la ficha. Si se cumplen, firmás desde acá.</p>
-        <ul className="guard-checks guard-checks-1">
-          {blockers.length ? (
-            blockers.map((b) => (
-              <li key={b} className="is-todo">
-                <span className="guard-check" aria-hidden="true">
-                  !
-                </span>
-                {b}
-              </li>
-            ))
-          ) : (
-            <li className="is-ok">
+        <ul className="guard-checks">
+          {checks.map((c) => (
+            <li key={c.label} className={c.ok ? "is-ok" : "is-todo"}>
               <span className="guard-check" aria-hidden="true">
-                ✓
+                {c.ok ? "✓" : "!"}
               </span>
-              Borrador generado, completo y al día con los datos
+              {c.label}
+              <span className="sr-only">{c.ok ? ": cumplido" : `: falta. ${c.message}`}</span>
             </li>
-          )}
+          ))}
         </ul>
         {it.kind === "adm" && p.missingAdmission > 0 && (
           <p className="guard-note">
@@ -340,14 +342,11 @@ async function GuardPanel({
           </p>
         )}
         <div className="guard-actions">
-          {canSign && !blockers.length && (
+          {canSign && ready && (
             <GuardSign code={p.code} kind={kind} fullName={p.fullName} nextHref={nextHref} />
           )}
-          <Link
-            className={`btn ${canSign && !blockers.length ? "btn-secondary" : "btn-primary"}`}
-            href={it.href}
-          >
-            {blockers.length ? "Abrir la ficha para prepararlo" : `Ver ${doc} completo`}
+          <Link className={`btn ${canSign && ready ? "btn-secondary" : "btn-primary"}`} href={it.href}>
+            {ready ? `Ver ${doc} completo` : "Abrir la ficha para prepararlo"}
           </Link>
         </div>
         <p className="guard-note">
@@ -365,7 +364,8 @@ async function GuardPanel({
         <h2 className="guard-title">Completar ingreso</h2>
         <p className="panel-sub">
           Solo {p.missingAdmission === 1 ? "el dato que falta" : `los ${p.missingAdmission} datos que faltan`}
-          . Se guarda en la ficha de {p.fullName.split(" ")[0]}; lo que dejes vacío queda «Sin responder».
+          . Se guarda en la ficha de {p.fullName.split(" ")[0]} apenas lo cargás; lo que dejes vacío queda
+          «Sin responder».
         </p>
         {a && (
           <GuardFill

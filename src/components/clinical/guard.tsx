@@ -85,7 +85,7 @@ export function GuardFill({
       </div>
       <p className="guard-note" role="status">
         {left
-          ? `${left === 1 ? "Queda 1 dato" : `Quedan ${left} datos`} sin responder.${canEdit ? " Se guarda solo apenas lo cargás." : " Tu rol los consulta pero no los carga."}`
+          ? `${left === 1 ? "Queda 1 dato" : `Quedan ${left} datos`} sin responder.${canEdit ? " Se guarda solo apenas lo cargás." : " Tu rol puede ver la ficha pero no cargar datos."}`
           : "Ingreso completo: ya no quedan datos núcleo sin responder."}
       </p>
       {canEdit && (

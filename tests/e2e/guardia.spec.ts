@@ -78,7 +78,8 @@ test("Mi guardia: completar y firmar un ingreso sin salir del Inicio", async ({ 
   await expect(page.locator(".draft-sheet-head")).toContainText("Guardado");
 
   await page.goto(`/inicio?p=${encodeURIComponent(`adm:${code}`)}`);
-  await expect(panel.locator(".guard-checks .is-ok")).toBeVisible();
+  await expect(panel.locator(".guard-checks .is-ok")).toHaveCount(4);
+  await expect(panel.locator(".guard-checks .is-todo")).toHaveCount(0);
   await panel.getByRole("button", { name: "Firmar ingreso" }).click();
   await page.getByLabel("Contraseña").fill(DEMO_PASSWORD);
   await page.getByLabel("Código del teléfono").fill(await generate({ secret: DEMO_TOTP_SECRET }));

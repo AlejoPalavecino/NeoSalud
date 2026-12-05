@@ -147,6 +147,85 @@ export async function admissionSignBlockers(db: Db, admissionId: string): Promis
   return signBlockers(db, admissionId, "admission");
 }
 
+/** Un control de la firma: qué se revisa, si se cumple y qué decir si no. */
+export type SignCheck = { label: string; ok: boolean; message: string };
+
+const GENERATED: Record<DocumentKind, string> = {
+  admission: "Borrador de ingreso generado",
+  epicrisis: "Epicrisis generada",
+};
+
+/**
+ * Controles de la firma con nombre, en el orden de la maqueta (admissionSignChecks y
+ * epicrisisSignChecks): lo que muestra Mi guardia antes de firmar. Los controles propios del
+ * servidor (documento ya firmado, coherencia de la fecha de egreso, espacios _____ de la epicrisis)
+ * se suman solo cuando fallan. signBlockers sale de esta misma lista.
+ */
+export async function signChecks(
+  db: Db,
+  admissionId: string,
+  kind: DocumentKind,
+  today = todayAR(),
+): Promise<SignCheck[]> {
+  const loaded = await loadAdmission(db, admissionId);
+  const doc = await currentDoc(db, admissionId, kind);
+  const name = kind === "admission" ? "el borrador de ingreso" : "la epicrisis";
+  // Sin texto, los controles del borrador fallan por lo mismo: primero hay que generarlo.
+  const noDraft = `Generá ${name} antes de validar.`;
+  const body = doc?.body ?? "";
+  const hasText = Boolean(body.trim());
+  const rec = loaded?.record;
+  const checks: SignCheck[] = [];
+  const add = (label: string, ok: boolean, message: string) => checks.push({ label, ok, message });
+  // Los controles propios del servidor solo aparecen cuando fallan, con su mensaje como rótulo.
+  const extra = (ok: boolean, message: string) => {
+    if (!ok) add(message, false, message);
+  };
+  const signed = `${LABEL[kind]} ya está firmado.`;
+
+  extra(!doc || doc.status === "draft", signed);
+  add(
+    GENERATED[kind],
+    Boolean(loaded && doc && hasText),
+    loaded && doc ? "El borrador está vacío." : noDraft,
+  );
+  const pending = hasText ? pendingPlaceholders(body) : [];
+  const blanks = hasText ? `Completá los espacios _____ de: ${pending.join(", ")}.` : noDraft;
+  const stale =
+    hasText && rec && doc
+      ? computeDraftDiff((doc.snapshot as Snapshot | null) ?? null, currentSnapshot(kind, rec, today))
+          .length > 0
+      : true;
+  const staleMsg = hasText
+    ? "El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar."
+    : noDraft;
+
+  if (kind === "admission") {
+    const noSnomed = rec ? dxMissingSnomed(rec) : [];
+    add("Sin espacios _____ en el examen físico", hasText && !pending.length, blanks);
+    add("Borrador al día con los datos", !stale, staleMsg);
+    add(
+      "Diagnósticos con código SNOMED CT",
+      !noSnomed.length,
+      `Falta el código SNOMED CT de: ${noSnomed.join(", ")}. Es obligatorio para validar.`,
+    );
+  } else {
+    // Como la maqueta (epicrisisMissingItems), más la coherencia de la fecha.
+    const v = rec?.values ?? {};
+    const date = typeof v.date === "string" ? v.date : null;
+    const missing: string[] = [];
+    if (!date) missing.push("fecha de egreso");
+    if (!v.condition) missing.push("condición al egreso");
+    add("Ítems obligatorios del egreso", !missing.length, `Falta ${missing.join(" y ")}.`);
+    const start = (v.admitDate as string) || (v.birthDate as string) || null;
+    extra(!date || date <= today, "La fecha de egreso no puede ser posterior a hoy.");
+    extra(!date || !start || date >= start, "La fecha de egreso es anterior al ingreso o al nacimiento.");
+    extra(!hasText || !pending.length, blanks);
+    add("Epicrisis al día con la ficha", !stale, staleMsg);
+  }
+  return checks;
+}
+
 /** Qué impide firmar un documento ahora (vacío = se puede firmar). */
 export async function signBlockers(
   db: Db,
@@ -154,38 +233,12 @@ export async function signBlockers(
   kind: DocumentKind,
   today = todayAR(),
 ): Promise<string[]> {
-  const loaded = await loadAdmission(db, admissionId);
-  const doc = await currentDoc(db, admissionId, kind);
-  const name = kind === "admission" ? "el borrador de ingreso" : "la epicrisis";
-  if (!loaded || !doc) return [`Generá ${name} antes de validar.`];
-  const rec = loaded.record;
-  const out: string[] = [];
-  if (doc.status !== "draft") out.push(`${LABEL[kind]} ya está firmado.`);
-  if (!doc.body.trim()) out.push("El borrador está vacío.");
-  if (kind === "epicrisis") {
-    // Como la maqueta (epicrisisMissingItems), más la coherencia de la fecha.
-    const v = rec.values;
-    const date = typeof v.date === "string" ? v.date : null;
-    const missing: string[] = [];
-    if (!date) missing.push("fecha de egreso");
-    if (!v.condition) missing.push("condición al egreso");
-    if (missing.length) out.push(`Falta ${missing.join(" y ")}.`);
-    if (date) {
-      if (date > today) out.push("La fecha de egreso no puede ser posterior a hoy.");
-      const start = (v.admitDate as string) || (v.birthDate as string) || null;
-      if (start && date < start) out.push("La fecha de egreso es anterior al ingreso o al nacimiento.");
-    }
-  }
-  const pending = pendingPlaceholders(doc.body);
-  if (pending.length) out.push(`Completá los espacios _____ de: ${pending.join(", ")}.`);
-  if (computeDraftDiff((doc.snapshot as Snapshot | null) ?? null, currentSnapshot(kind, rec, today)).length)
-    out.push("El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar.");
-  if (kind === "admission") {
-    const noSnomed = dxMissingSnomed(rec);
-    if (noSnomed.length)
-      out.push(`Falta el código SNOMED CT de: ${noSnomed.join(", ")}. Es obligatorio para validar.`);
-  }
-  return out;
+  const failing = (await signChecks(db, admissionId, kind, today)).filter((c) => !c.ok);
+  // Sin borrador, lo primero es generarlo: los demás controles del texto dependen de él.
+  const missingDraft = failing.find((c) => c.label === GENERATED[kind]);
+  if (missingDraft && !failing.some((c) => c.message === `${LABEL[kind]} ya está firmado.`))
+    return [missingDraft.message];
+  return failing.map((c) => c.message);
 }
 
 /** Firma del ingreso: pasa a «Hospitalizado». */

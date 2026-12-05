@@ -10,6 +10,8 @@ import {
   DocumentRuleError,
   generateAdmissionDocument,
   saveDraftBody,
+  signBlockers,
+  signChecks,
   validateAdmissionDocument,
 } from "@/server/clinical/documents";
 import { env } from "@/server/env";
@@ -49,6 +51,46 @@ describe.skipIf(!hasDb)("borrador, firma y enmienda del ingreso", () => {
   });
 
   const fillExam = (body: string) => body.replaceAll("_____", "sin particularidades");
+
+  // Mi guardia muestra estos controles antes de firmar: los de la maqueta (admissionSignChecks),
+  // con sus nombres y en su orden. signBlockers sale de la misma lista.
+  it("controles de la firma con nombre, como la maqueta, y coherentes con signBlockers", async () => {
+    const labels = [
+      "Borrador de ingreso generado",
+      "Sin espacios _____ en el examen físico",
+      "Borrador al día con los datos",
+      "Diagnósticos con código SNOMED CT",
+    ];
+    const state = async () =>
+      (await signChecks(db, admissionId, "admission")).map((c) => [c.label, c.ok] as const);
+
+    // Sin borrador: nada del texto se cumple y signBlockers pide solo generarlo.
+    expect(await state()).toEqual([
+      [labels[0], false],
+      [labels[1], false],
+      [labels[2], false],
+      [labels[3], true],
+    ]);
+    expect(await signBlockers(db, admissionId, "admission")).toEqual([
+      "Generá el borrador de ingreso antes de validar.",
+    ]);
+
+    // Generado con espacios _____: falta solo completarlos.
+    const doc = await generateAdmissionDocument(db, actor, admissionId, client);
+    expect(await state()).toEqual([
+      [labels[0], true],
+      [labels[1], false],
+      [labels[2], true],
+      [labels[3], true],
+    ]);
+
+    // Completo: todo cumplido y nada bloquea.
+    await saveDraftBody(db, actor, doc.id, fillExam(doc.body), doc.version, client);
+    const ok = await signChecks(db, admissionId, "admission");
+    expect(ok.map((c) => c.label)).toEqual(labels);
+    expect(ok.every((c) => c.ok)).toBe(true);
+    expect(await signBlockers(db, admissionId, "admission")).toEqual([]);
+  });
 
   it("flujo completo: generar → completar → firmar con 2FA → inmutable → enmendar", async () => {
     const start = new Date();
