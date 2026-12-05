@@ -243,7 +243,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 3 mg/kg/d · Vitamina D 400 UI/d · O2 domiciliario 0.25 L/min",
      "indications": "Control en consultorio de alto riesgo en 7 días. Seguimiento oftalmológico, neurocirugía y neumonología pediátrica."
     }
    },
@@ -1563,7 +1564,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro + Vitamina D",
      "indications": "Control pediátrico y seguimiento de prematuros en 7 días."
     }
    },
@@ -4189,7 +4191,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },
@@ -4690,7 +4693,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },
@@ -5098,7 +5102,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },
@@ -5497,7 +5502,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },
@@ -5855,7 +5861,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control pediátrico a las 48–72 h; pautas de alarma."
     }
    },
@@ -6884,7 +6891,7 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
      "indications": "Control pediátrico a las 48–72 h; pautas de alarma."
     }
    },
@@ -6955,13 +6962,7 @@
      "validatedAt": "2026-11-08 02:21",
      "snapshot": null
     },
-    "epicrisis": {
-     "body": "",
-     "validated": true,
-     "validatedBy": "Dr. Lucas Benítez",
-     "validatedAt": "2026-11-17 12:30",
-     "snapshot": null
-    }
+    "epicrisis": null
    }
   },
   {
@@ -7411,7 +7412,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },
@@ -7877,7 +7879,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },
@@ -8266,7 +8269,8 @@
      "vacHbv": "Aplicada"
     },
     "d-indicaciones": {
-     "requiresMeds": "No",
+     "requiresMeds": "Sí",
+     "medications": "Hierro 2 mg/kg/día · Vitamina D 400 UI/día",
      "indications": "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa."
     }
    },

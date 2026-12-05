@@ -63,7 +63,9 @@ export function setMaquetaValue(p: MaquetaPatient, key: string, value: unknown) 
 /**
  * Prepara un paciente como lo hace la maqueta al abrirse (maqueta/app.js prepareState): migra registros
  * viejos, genera las tablas seriadas de demostración (seedSeries) y completa las respuestas derivadas de
- * los datos (fillDerivedAnswers, portado acá tal cual). Solo para la cohorte ficticia.
+ * los datos (el viejo fillDerivedAnswers, portado acá). Desde la TASK-008 de la maqueta esas respuestas
+ * las deduce cohort.js deriveDemoAnswers al crear la demo y la app solo corre migrateLegacyAnswers; sobre
+ * el seed nuevo esta copia no cambia nada (solo escribe donde no hay respuesta). Solo para la cohorte ficticia.
  */
 export function prepareLikeApp(m: ReturnType<typeof loadMaqueta>, p: MaquetaPatient): MaquetaPatient {
   p.hosp ??= {};
