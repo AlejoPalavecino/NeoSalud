@@ -17,7 +17,8 @@ const EXEMPT = new Set([
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
-    const p = join(dir, name);
+    // Barras normales también en Windows, para que coincida con la lista de exentas.
+    const p = join(dir, name).replace(/\\/g, "/");
     return statSync(p).isDirectory() ? files(p) : /\.tsx?$/.test(name) ? [p] : [];
   });
 }

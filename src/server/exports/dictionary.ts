@@ -1,9 +1,11 @@
+import { DERIVED_RULES } from "@/clinical-engine/export-table";
 import { dataDictionary, FIELD_BY_KEY } from "@/clinical-schema";
 
 // Diccionario de datos versionado (maqueta dictionaryRows): las variables del esquema más las
-// derivadas que calcula el motor. Se sube la versión cuando cambia el esquema.
+// derivadas que calcula el motor (las mismas columnas de la base maestra). Se sube la versión cuando
+// cambia el esquema o las derivadas.
 
-export const DICTIONARY_VERSION = "neosalud-dict-v2.0";
+export const DICTIONARY_VERSION = "neosalud-dict-v3.0";
 
 const MODULE: Record<string, string> = {
   admission: "Ingreso",
@@ -20,17 +22,8 @@ export type DictionaryRow = {
   status: "Núcleo" | "A confirmar" | "Derivada";
 };
 
-const DERIVED: [string, string, string][] = [
-  [
-    "fenton_clasificacion",
-    "Fenton 2025: PEG / AEG / GEG, Z-score y percentil",
-    "Derivada de EG, sexo y peso al nacer (pendiente de las tablas oficiales)",
-  ],
-  [
-    "intergrowth_clasificacion",
-    "INTERGROWTH-21st: PEG / AEG / GEG",
-    "Derivada de EG (24 a 32+6 sem), sexo y peso al nacer",
-  ],
+// Calculadoras que se ven en la ficha pero no son columnas de la base (como en la maqueta).
+const CALCULATORS: [string, string, string][] = [
   [
     "crib2_puntaje",
     "Score CRIB II",
@@ -42,28 +35,10 @@ const DERIVED: [string, string, string][] = [
     "Se calculan en neocosur.org con los datos de la ficha (500–1.500 g · 500–1.249 g) y se registra el resultado",
   ],
   [
-    "trastorno_hipertensivo_embarazo",
-    "Trastornos hipertensivos del embarazo",
-    "Sí si se marcó SHIE (con su tipo) o HTA crónica en patologías obstétricas",
-  ],
-  [
     "kaiser_riesgo_posterior",
     "Kaiser 2024: riesgo de sepsis precoz",
     "Derivada si EG ≥ 35 sem; usa la incidencia local institucional",
   ],
-  [
-    "dias_o2 / cpap / vni / vmc / vafo",
-    "Días por modalidad respiratoria",
-    "Derivada de la línea de tiempo respiratoria",
-  ],
-  [
-    "dbp_jensen / dbp_bancalari",
-    "Clasificación de displasia broncopulmonar",
-    "Derivada si EG < 32 sem y cronología completa",
-  ],
-  ["dias_npt / dia_100cc_kg", "Hitos nutricionales", "Derivada de la línea de tiempo nutricional"],
-  ["dias_cateter", "Días-catéter por tipo", "Derivada de colocación y retiro"],
-  ["rop_peor_estadio", "Peor estadio de ROP", "Derivada de los controles oftalmológicos"],
 ];
 
 /** Valores permitidos o regla: opciones, rango numérico o formato (como la maqueta). */
@@ -88,13 +63,17 @@ export function dictionaryRows(): DictionaryRow[] {
     domain: [domainOf(d), d.condition ? `Solo si ${d.condition}` : ""].filter(Boolean).join(" · "),
     status: d.core ? "Núcleo" : "A confirmar",
   }));
-  for (const [key, label, domain] of DERIVED)
+  // Las derivadas salen del mismo lugar que las columnas de la exportación: no pueden desfasarse.
+  for (const { key, label, rule } of [
+    ...DERIVED_RULES,
+    ...CALCULATORS.map(([key, label, rule]) => ({ key, label, rule })),
+  ])
     rows.push({
       key,
       label,
       module: "Derivadas (no se cargan)",
       type: "derivada",
-      domain,
+      domain: rule,
       status: "Derivada",
     });
   return rows;

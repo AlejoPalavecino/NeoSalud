@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { VersionConflictError } from "./census";
+import { ClinicalRuleError, VersionConflictError } from "./census";
 
 /** Mensaje legible para el usuario a partir de un error del servicio (sin detalles internos). */
 export function userMessage(e: unknown): string {
-  if (e instanceof VersionConflictError) return e.message;
+  if (e instanceof VersionConflictError || e instanceof ClinicalRuleError) return e.message;
   if (e instanceof z.ZodError) return e.issues.map((i) => i.message).join(" · ");
   if (
     e instanceof Error &&

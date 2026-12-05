@@ -4,7 +4,9 @@ import {
   carryOverCompletedFields,
   computeDraftDiff,
   generateAdmissionDraft,
+  hasRespiratorySupport,
   pendingPlaceholders,
+  resolveIndications,
 } from "./drafts";
 import type { ClinicalRecord } from "./record";
 
@@ -63,5 +65,60 @@ describe("desfasaje y regeneración", () => {
     expect(carryOverCompletedFields(prev, next)).toBe(
       "Respiratorio: sin dificultad\nAbdomen: _____\nNeurológico: _____",
     );
+  });
+});
+
+describe("indicaciones: modelo por nivel y complementos (docs/11 PED-04)", () => {
+  const T = [
+    { id: "b-uci", kind: "base", levels: ["UCI"], name: "Modelo UCI", text: "Línea UCI" },
+    { id: "b-uti", kind: "base", levels: ["UTI1", "UTI2"], name: "Modelo UTI", text: "Línea UTI" },
+    { id: "b-bas", kind: "base", levels: ["CE"], name: "Modelo Básico", text: "Línea básica" },
+    { id: "a-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", text: "Línea resp" },
+    { id: "a-ict", kind: "addon", name: "Ictericia", text: "Línea 1 ictericia\nLínea 2 ictericia" },
+  ];
+  const withResp = (modality: string) => ({
+    ...blank.timelines,
+    resp: [{ id: "r1", day: 0, modality }],
+  });
+
+  it("sin elegir, el modelo es el del nivel actual; elegido, manda el elegido", () => {
+    expect(resolveIndications({ ...blank, sector: "UTI2" }, T).base?.id).toBe("b-uti");
+    expect(resolveIndications({ ...blank, sector: "UTI2" }, T).fromLevel).toBe(true);
+    const chosen = resolveIndications({ ...blank, sector: "UTI2", indicationProfile: "b-bas" }, T);
+    expect([chosen.base?.id, chosen.fromLevel]).toEqual(["b-bas", false]);
+    expect(resolveIndications(blank, T).base).toBeNull();
+  });
+
+  it("Respiratorio solo con soporte: línea respiratoria actual o, sin línea, la recepción", () => {
+    const addons = ["a-resp", "a-ict"];
+    const none = resolveIndications({ ...blank, sector: "UCI", indicationAddons: addons }, T);
+    expect([none.respSupport, none.addons.map((a) => a.id)]).toEqual([false, ["a-ict"]]);
+    const cpap = { ...blank, sector: "UCI", indicationAddons: addons, timelines: withResp("CPAP") };
+    expect(resolveIndications(cpap, T).addons.map((a) => a.id)).toEqual(["a-resp", "a-ict"]);
+    expect(hasRespiratorySupport({ ...blank, timelines: withResp("AA") })).toBe(false);
+    expect(hasRespiratorySupport({ ...blank, values: { drCpap: "Sí" } })).toBe(true);
+    expect(hasRespiratorySupport({ ...blank, values: { maxO2Delivery: 21 } })).toBe(false);
+    expect(hasRespiratorySupport({ ...blank, values: { maxO2Delivery: 40 } })).toBe(true);
+  });
+
+  it("el borrador suma el modelo y después los complementos, con el encabezado", () => {
+    const rec = { ...blank, sector: "CE", indicationAddons: ["a-ict"] };
+    const text = generateAdmissionDraft(rec, { ...opts, templates: T });
+    expect(text).toContain(
+      "6. INDICACIONES DE INGRESO · Modelo Básico + Ictericia\n1. Línea básica\n2. Línea 1 ictericia\n3. Línea 2 ictericia",
+    );
+  });
+
+  it("los complementos entran en el desfasaje del borrador", () => {
+    const before = admissionSnapshot({ ...blank, values: { sex: "F" } });
+    const after = admissionSnapshot({ ...blank, values: { sex: "F" }, indicationAddons: ["a-ict"] });
+    expect(computeDraftDiff(before, after)).toEqual([
+      {
+        field: "indicationAddons",
+        label: "Complementos de indicaciones",
+        prev: "Sin responder",
+        curr: "a-ict",
+      },
+    ]);
   });
 });

@@ -45,7 +45,16 @@ export default async function IngresoPage({ params }: { params: Promise<{ code: 
           today: todayAR(),
           current: current ? toDoc(current) : null,
           history: history.filter((d) => d.status === "amended").map(toDoc),
-          templates: templates.map((t) => ({ id: t.id, name: t.name, example: t.example })),
+          templates: templates.map((t) => ({
+            id: t.id,
+            name: t.name,
+            text: t.text,
+            kind: t.kind,
+            levels: t.levels,
+            requires: t.requires,
+            active: t.active,
+            example: t.example,
+          })),
           canSign: await hasPermission(session, "signDocuments"),
         }}
       />

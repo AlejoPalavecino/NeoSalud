@@ -40,10 +40,10 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
     direccion = { userId: d.id, role: d.role };
     await db.sector.createMany({
       data: [
-        { id: "UCI", name: "UCI", rank: 1, capacity: 6 },
-        { id: "UTI1", name: "UTI 1", rank: 2, capacity: 8 },
-        { id: "UTI2", name: "UTI 2", rank: 3, capacity: 8 },
-        { id: "CE", name: "Cuidados especiales", rank: 4, capacity: 6 },
+        { id: "UCI", name: "UCI", rank: 1 },
+        { id: "UTI1", name: "UTI 1", rank: 2 },
+        { id: "UTI2", name: "UTI 2", rank: 3 },
+        { id: "CE", name: "Cuidados especiales", rank: 4 },
       ],
     });
   });
@@ -120,14 +120,14 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
       db,
       actor,
       id,
-      { active: true, type: "Contacto", reason: "KPC en hisopado", since: "2026-11-28" },
+      { active: true, types: ["Protector", "Contacto"], reason: "KPC en hisopado", since: "2026-11-28" },
       client,
       NOW,
     );
     let rec = (await loadAdmission(db, id))!.record;
     expect(rec.isolation).toEqual({
       active: true,
-      type: "Contacto",
+      types: ["Contacto", "Protector"],
       reason: "KPC en hisopado",
       since: "2026-11-28",
     });
@@ -137,17 +137,20 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
         db,
         actor,
         id,
-        { active: true, type: "Otro" as "Contacto", since: "2026-11-28" },
+        { active: true, types: ["Aéreo" as "Contacto"], since: "2026-11-28" },
         client,
         NOW,
       ),
-    ).rejects.toThrow(/tipo/);
+    ).rejects.toThrow(/Precaución/);
     await expect(
-      setIsolation(db, actor, id, { active: true, type: "Gotas", since: "2026-12-05" }, client, NOW),
+      setIsolation(db, actor, id, { active: true, types: [], since: "2026-11-28" }, client, NOW),
+    ).rejects.toThrow(/al menos una precaución/);
+    await expect(
+      setIsolation(db, actor, id, { active: true, types: ["Gotas"], since: "2026-12-05" }, client, NOW),
     ).rejects.toThrow(/futura/);
     await setIsolation(db, actor, id, { active: false }, client, NOW);
     rec = (await loadAdmission(db, id))!.record;
-    expect(rec.isolation).toEqual({ active: false, type: null, reason: null, since: null });
+    expect(rec.isolation).toEqual({ active: false, types: [], reason: null, since: null });
     const actions = await db.auditLog.findMany({
       where: { entityId: code, action: { startsWith: "admission.isolation" }, at: { gte: start } },
       orderBy: { id: "asc" },
@@ -165,7 +168,9 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
       return f;
     };
     const levelForm = form({ code, level: "UTI2", date: "2026-11-21", reason: "Estable" });
-    const isoForm = form({ code, active: "on", type: "Gotas", since: "2026-11-21", reason: "" });
+    const isoForm = form({ code, active: "on", since: "2026-11-21", reason: "" });
+    isoForm.append("types", "Gotas");
+    isoForm.append("types", "Respiratorio");
 
     session.current = { id: direccion.userId, role: direccion.role };
     await expect(changeCareLevelAction(undefined, levelForm)).rejects.toThrow(/editClinical/);
@@ -181,6 +186,10 @@ describe.skipIf(!hasDb)("niveles de cuidado y aislamiento", () => {
       await changeCareLevelAction(undefined, form({ code, level: "CE", date: "2026-11-22", reason: "" })),
     ).toEqual({ error: "Escribí el motivo del cambio de nivel" });
     const after = await db.admission.findUniqueOrThrow({ where: { id } });
-    expect([after.sectorId, after.isolationActive, after.isolationType]).toEqual(["UTI2", true, "Gotas"]);
+    expect([after.sectorId, after.isolationActive, after.isolationTypes]).toEqual([
+      "UTI2",
+      true,
+      ["Gotas", "Respiratorio"],
+    ]);
   });
 });

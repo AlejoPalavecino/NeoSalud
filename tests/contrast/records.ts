@@ -47,11 +47,11 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
     isolation: p.isolation?.active
       ? {
           active: true,
-          type: p.isolation.type || null,
+          types: [...(p.isolation.types ?? [])],
           reason: p.isolation.reason || null,
           since: p.isolation.since || null,
         }
-      : { active: false, type: null, reason: null, since: null },
+      : { active: false, types: [], reason: null, since: null },
     status: p.status,
     dischargeDate: p.dischargeDate || null,
     values: toValues(p),
@@ -60,6 +60,7 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
     dxSnomed: a.dxSnomed ?? {},
     dxCustom: a.dxCustom ?? {},
     indicationProfile: a.indicationProfile || null,
+    indicationAddons: a.indicationAddons ?? [],
     neocosurMort: a.neocosurMort || null,
     neocosurHic: a.neocosurHic || null,
     timelines: tl,

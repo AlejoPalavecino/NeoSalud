@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { computeStatistics } from "@/clinical-engine/statistics";
+import { receptionKpis } from "@/clinical-engine/receptions";
 import { loadAdmissions } from "@/server/clinical/record";
+import { listReceptions } from "@/server/receptions/service";
 import { seedCohort } from "../../prisma/seed-cohort";
 import { preparedPatients, maqueta } from "../contrast/records";
 import { hasDb, resetDb, testPrisma } from "./db";
@@ -22,6 +24,36 @@ describe.skipIf(!hasDb)("cohorte ficticia en la base", () => {
     expect(await db.admission.count()).toBe(30);
     expect((await seedCohort(db)).created).toBe(0);
     expect(await db.admission.count()).toBe(30);
+  });
+
+  it("libro de recepciones: mismas filas, vínculos e indicadores que la maqueta (PED-05)", async () => {
+    const names = (maqueta.data.createSeedState().users ?? [])
+      .filter((u: { name: string }) => /^(Dra?\.)/.test(u.name))
+      .map((u: { name: string }) => u.name);
+    const m = maqueta.cohort.generateReceptions(preparedPatients(), names) as {
+      id: string;
+      destination: string;
+      patientId: string;
+      f: Record<string, unknown>;
+    }[];
+    const list = await listReceptions(db);
+    expect(list.map((r) => r.code).sort()).toEqual(m.map((r) => r.id).sort());
+    expect(
+      list
+        .filter((r) => r.admission)
+        .map((r) => `${r.code}>${r.admission!.code}`)
+        .sort(),
+    ).toEqual(
+      m
+        .filter((r) => r.patientId)
+        .map((r) => `${r.id}>${r.patientId}`)
+        .sort(),
+    );
+    const mk = receptionKpis(m.map((r) => ({ destination: r.destination, values: r.f })));
+    expect(receptionKpis(list)).toEqual(mk);
+    expect(mk.total).toBeGreaterThan(0);
+    expect((await seedCohort(db)).receptions).toBe(m.length);
+    expect(await db.reception.count()).toBe(m.length);
   });
 
   it("estadísticas desde la base iguales a la maqueta", async () => {
@@ -60,8 +92,13 @@ describe.skipIf(!hasDb)("cohorte ficticia en la base", () => {
       );
       expect(r.isolation, p.id).toEqual(
         p.isolation.active
-          ? { active: true, type: p.isolation.type, reason: p.isolation.reason, since: p.isolation.since }
-          : { active: false, type: null, reason: null, since: null },
+          ? {
+              active: true,
+              types: p.isolation.types,
+              reason: p.isolation.reason || null,
+              since: p.isolation.since,
+            }
+          : { active: false, types: [], reason: null, since: null },
       );
       if (p.isolation.active) isolated++;
     }

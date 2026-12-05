@@ -2,7 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { computeDraftDiff, currentSnapshot, PLACEHOLDER, type Snapshot } from "@/clinical-engine/drafts";
+import {
+  computeDraftDiff,
+  currentSnapshot,
+  PLACEHOLDER,
+  type IndicationTemplate,
+  type Snapshot,
+} from "@/clinical-engine/drafts";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import {
   amendDocumentAction,
@@ -11,6 +17,7 @@ import {
   validateDocumentAction,
 } from "@/app/(app)/pacientes/[code]/document-actions";
 import type { MetaData } from "@/server/clinical/record";
+import { IndicationPicker } from "./indication-picker";
 
 // Borrador y firma médica de los documentos (maqueta viewIngreso «Generador determinístico de
 // borrador…» y viewEpicrisis «Borrador de epicrisis por sistemas»).
@@ -122,7 +129,6 @@ export function DraftPanel({
   code,
   fullName,
   rec,
-  meta,
   today,
   current,
   history,
@@ -137,13 +143,12 @@ export function DraftPanel({
   code: string;
   fullName: string;
   rec: ClinicalRecord;
-  meta: MetaData;
   /** Fecha de hoy (Argentina), para calcular la epicrisis de un internado sin fecha de egreso. */
   today: string;
   current: DraftDoc | null;
   history: DraftDoc[];
-  /** Plantillas de indicaciones (solo el ingreso). */
-  templates?: { id: string; name: string; example: boolean }[];
+  /** Modelos y complementos de indicaciones (solo el ingreso). */
+  templates?: IndicationTemplate[];
   canEdit: boolean;
   canSign: boolean;
   saveMeta: (patch: Partial<MetaData>) => Promise<unknown>;
@@ -303,28 +308,13 @@ export function DraftPanel({
         )}
 
         {kind === "admission" && (
-          <div className="field profile-field">
-            <label htmlFor="ind-profile">Perfil de indicaciones</label>
-            <select
-              className="select"
-              id="ind-profile"
-              disabled={!canEdit || signed}
-              value={meta.indicationProfile ?? ""}
-              onChange={(e) => void saveMeta({ indicationProfile: e.target.value || null })}
-            >
-              <option value="">Sin plantilla (indicaciones generales)</option>
-              {(templates ?? []).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                  {t.example ? " · ejemplo" : ""}
-                </option>
-              ))}
-            </select>
-            <span className="field-hint">
-              Carga la sección 6 del borrador con la plantilla (editable) al generarlo. Las plantillas se
-              administran en Configuración.
-            </span>
-          </div>
+          <IndicationPicker
+            rec={rec}
+            templates={templates ?? []}
+            disabled={!canEdit || signed}
+            hasDraft={Boolean(current?.body)}
+            onChange={(patch) => void saveMeta(patch)}
+          />
         )}
 
         {history.length > 0 && (

@@ -22,7 +22,9 @@ import {
 import { hasPermission, requirePagePermission } from "@/server/access";
 import { careLevels } from "@/server/clinical/levels";
 import { todayAR } from "@/server/clinical/today";
+import { getSettings } from "@/server/config/settings";
 import { prisma } from "@/server/db/client";
+import { serviceOccupancy } from "@/clinical-engine/care-levels";
 import { loadCohort } from "@/server/stats/cohort";
 import { parseStatsQuery, STATS_TABS, statsFilters, statsSearch } from "@/server/stats/query";
 
@@ -37,7 +39,11 @@ export default async function EstadisticasPage({
 }) {
   const session = await requirePagePermission("viewStats");
   const today = todayAR();
-  const [all, sectors] = await Promise.all([loadCohort(prisma), careLevels(prisma)]);
+  const [all, sectors, settings] = await Promise.all([
+    loadCohort(prisma),
+    careLevels(prisma),
+    getSettings(prisma),
+  ]);
   const q = parseStatsQuery(
     await searchParams,
     sectors.map((s) => s.id),
@@ -54,7 +60,16 @@ export default async function EstadisticasPage({
         <strong>Ningún paciente cumple los filtros</strong>Probá ampliar el período o quitar algún filtro.
       </div>
     );
-  else if (q.tab === "poblacion") body = <PopulationTab data={populationTab(cohort, today, sectors)} />;
+  else if (q.tab === "poblacion")
+    body = (
+      <PopulationTab
+        data={populationTab(cohort, today, sectors)}
+        occupancy={serviceOccupancy(
+          all.filter((r) => r.status === "hospitalizado" || r.status === "ingreso_incompleto").length,
+          settings.serviceBeds,
+        )}
+      />
+    );
   else if (q.tab === "respiratorio") body = <RespiratoryTab data={respiratoryTab(cohort, today)} />;
   else if (q.tab === "infecciones") body = <InfectionsTab data={infectionsTab(cohort)} st={st} />;
   else if (q.tab === "nutricion") body = <NutritionTab data={nutritionTab(cohort, today)} st={st} />;

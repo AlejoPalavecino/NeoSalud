@@ -30,7 +30,7 @@ describe.skipIf(!hasDb)("epicrisis y cierre de la internación", () => {
   afterAll(() => db.$disconnect());
   beforeEach(async () => {
     await resetDb(db);
-    await db.sector.create({ data: { id: "ucin", name: "UCIN", capacity: 4, sortOrder: 0 } });
+    await db.sector.create({ data: { id: "ucin", name: "UCIN", sortOrder: 0 } });
     const u = await db.user.create({
       data: {
         username: "planta",

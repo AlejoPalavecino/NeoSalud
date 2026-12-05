@@ -3,6 +3,7 @@ import { hasPermission, requirePagePermission } from "@/server/access";
 import { careLevels } from "@/server/clinical/levels";
 import { patientHeader } from "@/server/clinical/patient";
 import { todayAR } from "@/server/clinical/today";
+import { getSettings } from "@/server/config/settings";
 import { prisma } from "@/server/db/client";
 import { PatientStrip } from "./patient-strip";
 
@@ -20,7 +21,7 @@ export async function PatientFrame({
   const today = todayAR();
   const p = await patientHeader(prisma, decodeURIComponent(code), today);
   if (!p) notFound();
-  const levels = await careLevels(prisma);
+  const [levels, settings] = await Promise.all([careLevels(prisma), getSettings(prisma)]);
   return (
     <div className="-mx-4 -mt-[18px] sm:-mx-7 sm:-mt-7">
       <PatientStrip
@@ -29,6 +30,7 @@ export async function PatientFrame({
         canEdit={await hasPermission(session, "editClinical")}
         levels={levels}
         today={today}
+        protocolUrl={settings.levelProtocol}
       />
       <div className="px-4 pt-6 sm:px-7">{children}</div>
     </div>

@@ -9,10 +9,10 @@ import { downloadHeaders, toCsv } from "@/server/exports/csv";
 import {
   exportDataset,
   fullJson,
-  MASTER_HEADER,
   masterCells,
-  PSEUDO_HEADER,
+  masterHeader,
   pseudoCells,
+  pseudoHeader,
 } from "@/server/exports/dataset";
 import { DICTIONARY_VERSION, dictionaryRows } from "@/server/exports/dictionary";
 import { masterWorkbook } from "@/server/exports/excel";
@@ -76,11 +76,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ tipo: s
       filename = `neosalud_excel_maestro_${today}.xlsx`;
       type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
     } else if (kind === "base-csv") {
-      body = toCsv(MASTER_HEADER, masterCells(d));
+      body = toCsv(masterHeader(d), masterCells(d));
       filename = `neosalud_base_maestra_${today}.csv`;
       type = "text/csv; charset=utf-8";
     } else if (kind === "seudonimizado-csv") {
-      body = toCsv(PSEUDO_HEADER, pseudoCells(d));
+      body = toCsv(pseudoHeader(d), pseudoCells(d));
       filename = `neosalud_seudonimizado_${today}.csv`;
       type = "text/csv; charset=utf-8";
     } else {

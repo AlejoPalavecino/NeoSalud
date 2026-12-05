@@ -31,7 +31,54 @@ import { birthSizeLines, calcCrib2, calcNeocosur, hypertensiveDisorders } from "
 // El examen físico lleva «_____» para completar a mano; no se puede firmar con marcadores.
 
 export type InstitutionParams = { kaiserVersion: KaiserVersion; eosIncidence: number | null };
-export type IndicationTemplate = { id: string; name: string; text: string };
+/**
+ * Plantilla de indicaciones: un modelo base por nivel (UCI / UTI / Básico) o un complemento que se suma
+ * (Respiratorio, Ictericia). Sin `kind` se trata como complemento.
+ */
+export type IndicationTemplate = {
+  id: string;
+  name: string;
+  text: string;
+  kind?: "base" | "addon" | string;
+  /** Niveles que proponen este modelo base cuando no se eligió otro. */
+  levels?: readonly string[];
+  /** «respSupport»: solo se suma con soporte respiratorio registrado. */
+  requires?: string | null;
+  active?: boolean;
+  example?: boolean;
+};
+
+/**
+ * ¿Tiene soporte respiratorio? Lo dice la línea respiratoria (modalidad actual distinta de aire
+ * ambiente) o, si todavía no hay línea, la recepción (CPAP, intubación u oxígeno > 21 %).
+ * Portado de maqueta/engine.js hasRespiratorySupport.
+ */
+export function hasRespiratorySupport(rec: ClinicalRecord): boolean {
+  const events = [...rec.timelines.resp].sort((x, y) => (num(x.day) ?? 0) - (num(y.day) ?? 0));
+  if (events.length) return events[events.length - 1]!.modality !== "AA";
+  const v = rec.values;
+  const o2 = num(v.maxO2Delivery);
+  return v.drCpap === "Sí" || v.intubation === "Sí" || (o2 !== null && o2 > 21);
+}
+
+/**
+ * Indicaciones del ingreso: el modelo base elegido o, si no se eligió, el del nivel actual (es una
+ * plantilla, no un dato clínico), más los complementos elegidos. «Respiratorio» se excluye sin soporte
+ * respiratorio. Portado de maqueta/engine.js resolveIndications.
+ */
+export function resolveIndications(rec: ClinicalRecord, templates: readonly IndicationTemplate[]) {
+  const tpls = templates.filter((t) => t.active !== false);
+  const bases = tpls.filter((t) => t.kind === "base");
+  const chosen = bases.find((t) => t.id === rec.indicationProfile);
+  const byLevel = bases.find((t) => (t.levels ?? []).includes(rec.sector ?? ""));
+  const base = chosen ?? byLevel ?? null;
+  const respSupport = hasRespiratorySupport(rec);
+  const chosenAddons = rec.indicationAddons ?? [];
+  const addons = tpls
+    .filter((t) => t.kind !== "base" && chosenAddons.includes(t.id))
+    .filter((t) => t.requires !== "respSupport" || respSupport);
+  return { base, fromLevel: !chosen && !!byLevel, addons, respSupport };
+}
 
 export const PLACEHOLDER = "_____";
 
@@ -257,12 +304,15 @@ export function generateAdmissionDraft(
     ? rec.diagnoses.map((c, i) => `${i + 1}. ${i === 0 ? "[Principal] " : ""}${dxLine(rec, c)}`).join("\n")
     : "1. Sin diagnósticos consignados.";
 
-  const tpl = opts.templates.find((t) => t.id === rec.indicationProfile);
-  const ind = tpl
-    ? tpl.text
-        .split("\n")
-        .map((t) => t.trim())
-        .filter(Boolean)
+  // Indicaciones: modelo base + complementos elegidos + sugerencias automáticas.
+  const plan = resolveIndications(rec, opts.templates);
+  const ind = plan.base
+    ? [plan.base, ...plan.addons].flatMap((t) =>
+        t.text
+          .split("\n")
+          .map((x) => x.trim())
+          .filter(Boolean),
+      )
     : [
         `Ingreso a nivel de cuidados ${rec.sectorName || rec.sector || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
         "Monitorización multiparamétrica continua (FC, FR, SatO2).",
@@ -349,7 +399,7 @@ export function generateAdmissionDraft(
     "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)",
     dxLines,
     "",
-    `6. INDICACIONES DE INGRESO${tpl ? ` · Perfil: ${tpl.name}` : ""}`,
+    `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base, ...plan.addons].map((t) => t.name).join(" + ")}` : ""}`,
     ...ind.map((t, i) => `${i + 1}. ${t.replace(/^\d+[.)]\s*/, "")}`),
     ...(sug.length ? ["", "Sugerencias automáticas (revisar):", ...sug.map((t) => `- ${t}`)] : []),
     "",
@@ -512,7 +562,8 @@ export type Snapshot = Record<string, string>;
 
 const SNAPSHOT_LABELS: Record<string, string> = {
   diagnoses: "Diagnósticos de ingreso",
-  indicationProfile: "Perfil de indicaciones",
+  indicationProfile: "Modelo de indicaciones",
+  indicationAddons: "Complementos de indicaciones",
   respEvents: "Eventos respiratorios",
   respCoverage: "Cobertura respiratoria",
   nutrEvents: "Eventos nutricionales",
@@ -531,6 +582,7 @@ export function admissionSnapshot(rec: ClinicalRecord): Snapshot {
   for (const sec of ADMISSION_SECTIONS) for (const f of sec.fields) snap[f.key] = asText(rec.values[f.key]);
   snap.diagnoses = rec.diagnoses.join(",");
   snap.indicationProfile = rec.indicationProfile ?? "";
+  snap.indicationAddons = (rec.indicationAddons ?? []).join(",");
   return snap;
 }
 
