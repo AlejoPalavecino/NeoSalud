@@ -20,6 +20,7 @@ test("contraseña incorrecta muestra un error genérico", async ({ page }) => {
 const MENUS: Record<string, string[]> = {
   jefatura: [
     "Inicio",
+    "Recepciones",
     "Ingreso",
     "Hospitalización y epicrisis",
     "Importar datos",
@@ -30,6 +31,7 @@ const MENUS: Record<string, string[]> = {
   ],
   planta: [
     "Inicio",
+    "Recepciones",
     "Ingreso",
     "Hospitalización y epicrisis",
     "Importar datos",
@@ -39,15 +41,24 @@ const MENUS: Record<string, string[]> = {
   ],
   guardia: [
     "Inicio",
+    "Recepciones",
     "Ingreso",
     "Hospitalización y epicrisis",
     "Importar datos",
     "Estadísticas",
     "Configuración",
   ],
-  residente: ["Inicio", "Ingreso", "Hospitalización y epicrisis", "Estadísticas", "Configuración"],
+  residente: [
+    "Inicio",
+    "Recepciones",
+    "Ingreso",
+    "Hospitalización y epicrisis",
+    "Estadísticas",
+    "Configuración",
+  ],
   enfermeria: [
     "Inicio",
+    "Recepciones",
     "Ingreso",
     "Hospitalización y epicrisis",
     "Importar datos",
@@ -56,6 +67,7 @@ const MENUS: Record<string, string[]> = {
   ],
   direccion: [
     "Inicio",
+    "Recepciones",
     "Ingreso",
     "Hospitalización y epicrisis",
     "Estadísticas",

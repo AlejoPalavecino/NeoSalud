@@ -99,7 +99,7 @@ test("cambio de nivel de cuidados con motivo obligatorio, recorrido y aislamient
   await page.getByRole("dialog").getByLabel("Contacto").check();
   await page
     .getByRole("dialog")
-    .getByLabel(/^Protector/)
+    .getByRole("checkbox", { name: /^Protector/ })
     .check();
   await page.getByRole("dialog").getByLabel("Motivo o germen").fill("Hisopado positivo para KPC");
   await page.getByRole("button", { name: "Guardar" }).click();
