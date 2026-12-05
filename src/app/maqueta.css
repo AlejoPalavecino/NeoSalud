@@ -2604,11 +2604,11 @@ body.is-login .main-canvas { padding-top: 0; }
 
 /* Perfil de indicaciones y plantillas */
 .profile-field { max-width: 520px; margin-bottom: 14px; }
-.tpl-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; margin-top: 12px; }
-.tpl-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.tpl-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 14px; margin-top: 12px; }
+.tpl-card { display: grid; grid-row: span 2; grid-template-rows: subgrid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
 .tpl-card.is-off { opacity: .6; }
-.tpl-head { display: flex; align-items: center; gap: 8px; }
-.tpl-head .input { flex: 1 1 auto; font-weight: 600; }
+.tpl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.tpl-head .input { flex: 1 1 100%; min-width: 0; font-weight: 600; }
 .tpl-active { display: flex; align-items: center; gap: 4px; font-size: 13px; white-space: nowrap; }
 /* Preguntas que abren un grupo (reanimación, gases) empiezan siempre una fila nueva */
 .form-grid > .field.row-start { grid-column-start: 1; }
@@ -2690,7 +2690,7 @@ body.is-login .main-canvas { padding-top: 0; }
 .ind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
 .ind-label { min-width: 64px; font-weight: 600; }
 .ind-row .yn-btn { min-width: 0; padding-inline: 14px; }
-.tpl-kind { font-size: 12px; opacity: .8; white-space: nowrap; }
+.tpl-kind { font-size: 12px; opacity: .8; }
 
 /* Recepciones */
 .rec-filters { display: flex; gap: 8px; flex-wrap: wrap; }
@@ -2926,3 +2926,7 @@ body.is-login .main-canvas { padding-top: 0; }
 
 /* Una calculadora con tabla no empuja el ancho de la grilla del formulario */
 .calc-box { min-width: 0; }
+
+/* Sin recortes a 390 px: el selector de archivo y los textos sin espacios (listas de columnas) se ajustan al ancho. */
+input[type="file"] { max-width: 100%; }
+.wrap-any { overflow-wrap: anywhere; }

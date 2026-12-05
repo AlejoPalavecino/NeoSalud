@@ -2498,7 +2498,7 @@
             <div class="grid-equal">
               <div class="dropzone">
                 <strong style="display:block;color:var(--navy);margin-bottom:6px">Cargar archivo CSV desde tu equipo</strong>
-                <p class="field-hint" style="margin:0 0 14px">Columnas: <span class="mono">hc,nombre,madre,sexo,fecha_nacimiento,eg_sem,eg_dias,peso_g,nivel_cuidados</span> (UCI, UTI1, UTI2 o CE)</p>
+                <p class="field-hint" style="margin:0 0 14px">Columnas: <span class="mono wrap-any">hc,nombre,madre,sexo,fecha_nacimiento,eg_sem,eg_dias,peso_g,nivel_cuidados</span> (UCI, UTI1, UTI2 o CE)</p>
                 <input type="file" id="csv-file-input" accept=".csv,text/csv" ${!canImport ? "disabled" : ""} />
               </div>
 
