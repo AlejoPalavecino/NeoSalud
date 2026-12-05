@@ -1,7 +1,13 @@
 import ExcelJS from "exceljs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { dataDictionary } from "@/clinical-schema";
-import { exportDataset, MASTER_HEADER, PSEUDO_HEADER, pseudoCells } from "@/server/exports/dataset";
+import {
+  exportDataset,
+  masterCells,
+  masterHeader,
+  pseudoCells,
+  pseudoHeader,
+} from "@/server/exports/dataset";
 import { dictionaryRows } from "@/server/exports/dictionary";
 import { masterWorkbook, SHEETS } from "@/server/exports/excel";
 import { pseudonym } from "@/server/exports/pseudonym";
@@ -33,7 +39,10 @@ describe.skipIf(!hasDb)("exportaciones", () => {
     expect(wb.worksheets.map((w) => w.name)).toEqual(SHEETS.map(([, title]) => title));
     const base = wb.getWorksheet("2. Base maestra")!;
     expect(base.rowCount).toBe(31);
-    expect((base.getRow(1).values as unknown[]).slice(1)).toEqual(MASTER_HEADER);
+    expect((base.getRow(1).values as unknown[]).slice(1)).toEqual(masterHeader(d));
+    // Una columna por variable del esquema más las derivadas, con los mismos valores que el motor.
+    expect(masterHeader(d)).toHaveLength(2 + dataDictionary().length + d.table.derived.length);
+    expect(masterCells(d)).toHaveLength(30);
     const codes = base.getColumn(1).values.slice(2);
     expect(codes).toContain("NEO-2026-000001");
     const rates = wb.getWorksheet("6. Tasas de morbilidad")!;
@@ -46,7 +55,22 @@ describe.skipIf(!hasDb)("exportaciones", () => {
   it("el CSV pseudonimizado no lleva nombre, HC ni DNI y el seudónimo es estable", async () => {
     const d = await exportDataset(db, "2026-11-22");
     const rows = pseudoCells(d);
-    expect(PSEUDO_HEADER).not.toContain("nombre");
+    const header = pseudoHeader(d);
+    expect(header[0]).toBe("codigo_anon");
+    for (const k of [
+      "id",
+      "nombre",
+      "hc",
+      "rnDni",
+      "motherName",
+      "motherDni",
+      "fatherName",
+      "birthTime",
+      "idBand",
+    ])
+      expect(header).not.toContain(k);
+    expect(header).toContain("dias_antibioticos");
+    expect(rows.every((r) => r.length === header.length)).toBe(true);
     const text = JSON.stringify(rows);
     for (const r of d.master) {
       expect(text).not.toContain(r.fullName);
@@ -54,6 +78,7 @@ describe.skipIf(!hasDb)("exportaciones", () => {
       if (r.hc) expect(text).not.toContain(r.hc);
     }
     expect(new Set(rows.map((r) => r[0])).size).toBe(30);
+    expect(rows.every((r) => /^PSN-[0-9A-F]{12}$/.test(String(r[0])))).toBe(true);
     expect(pseudonym("NEO-2026-000001")).toBe(pseudonym("NEO-2026-000001"));
     expect(pseudonym("NEO-2026-000001")).toMatch(/^PSN-[0-9A-F]{12}$/);
   });

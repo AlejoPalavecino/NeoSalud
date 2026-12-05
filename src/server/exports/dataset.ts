@@ -1,4 +1,5 @@
 import type { Snapshot } from "@/clinical-engine/drafts";
+import { buildExportTable } from "@/clinical-engine/export-table";
 import { debtRows, masterRow } from "@/clinical-engine/export-rows";
 import { computeStatistics } from "@/clinical-engine/statistics";
 import { SERIES_SECTION } from "@/server/clinical/events";
@@ -21,68 +22,20 @@ export async function exportDataset(db: Db, today: string) {
     records,
     stats: computeStatistics(records, {}, today),
     master: records.map((r) => masterRow(r, today)),
+    table: buildExportTable(records, { asOf: today }),
+    pseudoTable: buildExportTable(records, { anon: true, asOf: today, pseudonym: (r) => pseudonym(r.code) }),
     debt: all.flatMap((a) => debtRows(a.record, admissionSnap(a))),
   };
 }
 export type ExportDataset = Awaited<ReturnType<typeof exportDataset>>;
 
-/** Base maestra identificada (maqueta btn-exp-master, más INTERGROWTH-21st). */
-export const MASTER_HEADER = [
-  "id",
-  "hc",
-  "nombre",
-  "sexo",
-  "eg_sem",
-  "eg_dias",
-  "peso_g",
-  "fenton",
-  "intergrowth",
-  "trastorno_hipertensivo_embarazo",
-  "dias_o2",
-  "dbp_jensen",
-  "dias_cateter",
-  "estado",
-];
-export function masterCells(d: ExportDataset) {
-  return d.master.map((r) => [
-    r.code,
-    r.hc,
-    r.fullName,
-    r.sex,
-    r.gaWeeks,
-    r.gaDays,
-    r.birthWeight,
-    r.fenton,
-    r.intergrowth,
-    r.hypertensive,
-    r.o2Days,
-    r.dbpJensen,
-    r.catheterDays,
-    r.status,
-  ]);
-}
+/** Base maestra identificada (PED-05): una columna por variable del esquema más las derivadas. */
+export const masterHeader = (d: ExportDataset) => d.table.headers.map(([key]) => key);
+export const masterCells = (d: ExportDataset) => d.table.rows;
 
-/** CSV pseudonimizado (maqueta btn-exp-anon): sin nombre, HC ni DNI; código estable por HMAC. */
-export const PSEUDO_HEADER = [
-  "codigo_seudonimo",
-  "sexo",
-  "eg_sem",
-  "eg_dias",
-  "peso_g",
-  "dbp_jensen",
-  "estado",
-];
-export function pseudoCells(d: ExportDataset) {
-  return d.master.map((r) => [
-    pseudonym(r.code),
-    r.sex,
-    r.gaWeeks,
-    r.gaDays,
-    r.birthWeight,
-    r.dbpJensen,
-    r.status,
-  ]);
-}
+/** CSV pseudonimizado: mismas variables clínicas, sin nombre, HC ni DNI y con fechas a mes/año; código estable por HMAC. */
+export const pseudoHeader = (d: ExportDataset) => d.pseudoTable.headers.map(([key]) => key);
+export const pseudoCells = (d: ExportDataset) => d.pseudoTable.rows;
 
 /** JSON completo del servicio: fichas, cronologías, tablas seriadas y documentos. */
 export function fullJson(d: ExportDataset, exportedBy: string) {

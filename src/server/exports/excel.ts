@@ -1,7 +1,7 @@
 import ExcelJS from "exceljs";
 import type { Tally } from "@/clinical-engine/statistics";
 import { fmtDate } from "@/clinical-engine/format";
-import { MASTER_HEADER, masterCells, type ExportDataset } from "./dataset";
+import { masterCells, masterHeader, type ExportDataset } from "./dataset";
 import { DICTIONARY_VERSION, dictionaryRows } from "./dictionary";
 
 // Excel Maestro (maqueta viewExportacion: «Vista previa de las 7 hojas»): un único .xlsx con
@@ -104,7 +104,7 @@ export async function masterWorkbook(d: ExportDataset, exportedBy: string): Prom
     return ws;
   };
   sheet(SHEETS[0][1], ["Campo", "Valor"], metadataRows(d, exportedBy));
-  sheet(SHEETS[1][1], MASTER_HEADER, masterCells(d));
+  sheet(SHEETS[1][1], masterHeader(d), masterCells(d));
   sheet(SHEETS[2][1], ["Valor en la celda", "Qué significa", "Cómo tratarlo en el análisis"], HOW_TO_READ);
   sheet(
     SHEETS[3][1],

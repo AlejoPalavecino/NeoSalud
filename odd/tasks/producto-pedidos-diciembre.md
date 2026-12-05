@@ -42,11 +42,11 @@ Pone al día el producto con lo que la rama `maqueta-pedidos-diciembre` (PR #3) 
 - **Blocker:** none
 
 ### TASK-004 — Exportación con todas las variables
-- **State:** PLANNED
+- **State:** DONE
 - **Depends on:** TASK-001
-- **Owner:** orchestrator
+- **Owner:** chuli_worker (revisado e integrado por orchestrator)
 - **Acceptance:** Base y pseudonimizada con las columnas del esquema más las derivadas, iguales a `buildExportTable` de la maqueta; vacío = sin responder.
-- **Evidence:** —
+- **Evidence:** `src/clinical-engine/export-table.ts` (motor puro). `tests/contrast/export-table.test.ts`: cabeceras, reglas de derivadas y celdas iguales a la maqueta en los 30 pacientes, identificada (219 columnas) y pseudonimizada (211); días por nivel suman la estadía; antibióticos 10 + 7 = 17 y vacío sin cierre; paciente en blanco sin 0 ni «No». Excluidas del contraste con motivo: `fenton_clasificacion` (bloqueo de datos oficiales), `codigo_anon` (HMAC `PSN-…` en vez de `ANON-NNNN`) y `aislamiento_desde` en la pseudonimizada (mm/aaaa: la maqueta deja la fecha exacta, contra PED-05). Pseudonimizada sin `hc`, `rnDni`, `motherName`, `motherDni`, `fatherName`, `birthTime`, `idBand` (igual a la maqueta). `tests/integration/exports.test.ts` 3/3. `tests/contrast` + exports: 275/275. Cambios de contrato: sale `intergrowth` de la base maestra (la maqueta no lo exporta) y el CSV pseudonimizado pasa de 7 a 211 columnas con claves del esquema.
 - **Blocker:** none
 
 ### TASK-005 — Recepciones e «Internar»
