@@ -423,7 +423,7 @@ export async function setIsolation(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sección «_meta»: diagnósticos, perfil de indicaciones y resultados oficiales registrados.
+// Sección «_meta»: diagnósticos, modelo y complementos de indicaciones y resultados oficiales.
 
 const snomedCode = z.string().regex(/^\d{6,18}$/, "Código SNOMED CT inválido (solo números, 6 a 18 dígitos)");
 const officialScore = z
@@ -441,6 +441,10 @@ export const metaPatchSchema = z
     dxSnomed: z.record(z.string(), snomedCode),
     dxCustom: z.record(z.string(), z.object({ term: z.string().trim().min(3).max(200) })),
     indicationProfile: z.string().max(60).nullable(),
+    indicationAddons: z
+      .array(z.string().max(60))
+      .max(10)
+      .transform((ids) => [...new Set(ids)]),
     kaiserOfficial: officialScore,
     neocosurMort: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
     neocosurHic: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
@@ -467,6 +471,30 @@ export async function saveMeta(
     for (const c of data.diagnoses) if (c.startsWith("SCT:")) snomedCode.parse(c.slice(4));
   }
   return db.$transaction(async (tx) => {
+    // El modelo tiene que ser un modelo base activo y los complementos, complementos activos.
+    if (data.indicationProfile || data.indicationAddons?.length) {
+      const tpls = await tx.indicationTemplate.findMany({ where: { active: true } });
+      const kindOf = (id: string) => tpls.find((t) => t.id === id)?.kind;
+      if (data.indicationProfile && kindOf(data.indicationProfile) !== "base")
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["indicationProfile"],
+            message: "Modelo de indicaciones inexistente",
+            input: data.indicationProfile,
+          },
+        ]);
+      const bad = (data.indicationAddons ?? []).filter((id) => kindOf(id) !== "addon");
+      if (bad.length)
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["indicationAddons"],
+            message: "Complemento de indicaciones inexistente",
+            input: bad,
+          },
+        ]);
+    }
     const row = await tx.recordSection.findUnique({
       where: { admissionId_section: { admissionId, section: META_SECTION } },
     });

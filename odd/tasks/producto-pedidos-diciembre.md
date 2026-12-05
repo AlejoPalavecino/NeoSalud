@@ -34,11 +34,11 @@ Pone al día el producto con lo que la rama `maqueta-pedidos-diciembre` (PR #3) 
 - **Blocker:** none
 
 ### TASK-003 — Indicaciones por modelo de nivel y complementos
-- **State:** PLANNED
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Modelo base por nivel o elegido; Respiratorio solo con soporte; borrador con encabezado «Modelo X + Complemento»; contraste de borradores verde.
-- **Evidence:** —
+- **Evidence:** `tests/contrast` 265/265 (antes 36 rojos: `drafts.test.ts` 30 y `stats-tabs.test.ts` 6). `src/clinical-engine/drafts.test.ts`: modelo del nivel o elegido, Respiratorio solo con soporte (línea actual ≠ AA o recepción), «Modelo Básico + Ictericia» con las líneas en orden, desfasaje por complementos. `tests/integration/indications.test.ts` (3): borrador con modelo del nivel, Básico + Ictericia guardado sin repetidos y auditado, Respiratorio excluido sin soporte, rechazo de complemento como modelo, modelo como complemento e inactivas. Migración `20261204122000_indicaciones_por_nivel` en `migration-december.test.ts`: ejemplos por patología sin editar se borran, editadas y propias quedan como complemento, Ictericia con texto nuevo, fichas con perfil viejo → complemento o modelo del nivel. `pnpm check` verde: 463/463; `prisma migrate diff` vacía. UI: selector «Modelo / Sumar» en el borrador de ingreso y tipo de plantilla en Configuración; no verificado en navegador.
 - **Blocker:** none
 
 ### TASK-004 — Exportación con todas las variables

@@ -14,6 +14,7 @@ export type MetaData = {
   dxSnomed?: Record<string, string>;
   dxCustom?: Record<string, { term?: string }>;
   indicationProfile?: string | null;
+  indicationAddons?: string[];
   neocosurMort?: string | null;
   neocosurHic?: string | null;
   /** Resultado registrado de la calculadora Kaiser oficial (/1000), para comparar con el calculado. */
@@ -91,6 +92,7 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     dxSnomed: meta.dxSnomed ?? {},
     dxCustom: meta.dxCustom ?? {},
     indicationProfile: meta.indicationProfile ?? null,
+    indicationAddons: meta.indicationAddons ?? [],
     neocosurMort: meta.neocosurMort ?? null,
     neocosurHic: meta.neocosurHic ?? null,
     timelines: timelines as unknown as ClinicalRecord["timelines"],

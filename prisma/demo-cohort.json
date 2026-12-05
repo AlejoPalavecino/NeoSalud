@@ -263,6 +263,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -846,6 +847,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -1111,6 +1113,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -1331,6 +1334,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -1576,6 +1580,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -1955,6 +1960,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -2285,6 +2291,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -2539,6 +2546,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -2864,6 +2872,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -3248,6 +3257,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -3585,6 +3595,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -3773,6 +3784,9 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": "tpl-basico",
+    "indicationAddons": [
+     "tpl-icter"
+    ],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -3927,6 +3941,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -4196,6 +4211,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -4694,6 +4710,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -5099,6 +5116,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -5497,6 +5515,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -5852,6 +5871,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -6170,6 +6190,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -6423,6 +6444,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -6649,6 +6671,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -6877,6 +6900,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -7119,6 +7143,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -7408,6 +7433,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -7871,6 +7897,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -8257,6 +8284,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -8612,6 +8640,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -8869,6 +8898,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -9089,6 +9119,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {
@@ -9337,6 +9368,7 @@
     "dxSnomed": {},
     "dxCustom": {},
     "indicationProfile": null,
+    "indicationAddons": [],
     "neocosurMort": null,
     "neocosurHic": null,
     "coverage": {

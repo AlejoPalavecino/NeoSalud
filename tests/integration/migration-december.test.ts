@@ -5,12 +5,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { hasDb } from "./db";
 
 // Migraciones de los pedidos de diciembre sobre una base con datos de la versión anterior:
-// aislamiento con un solo tipo (Contacto, Gotas, Aéreo, Contacto y gotas, sin tipo) y cunas por nivel.
+// aislamiento con un solo tipo (Contacto, Gotas, Aéreo, Contacto y gotas, sin tipo), cunas por nivel y
+// plantillas de indicaciones por patología elegidas como «perfil» en las fichas.
 // Usa una base propia: aplica las migraciones previas, carga el estado viejo y aplica las nuevas.
 
 const DIR = "prisma/migrations";
 const FIRST = "20261204120000_aislamiento_precauciones";
-const TARGETS = [FIRST, "20261204121000_cunas_del_servicio"];
+const TARGETS = [FIRST, "20261204121000_cunas_del_servicio", "20261204122000_indicaciones_por_nivel"];
 const all = readdirSync(DIR)
   .filter((d) => /^\d{14}_/.test(d))
   .sort();
@@ -56,6 +57,33 @@ describe.skipIf(!hasDb)("migraciones de diciembre (aislamiento y cunas)", () => 
     await adm(6, false, null, null);
     // Tipo desconocido (no lo permitía la app, pero se revisa): queda sin precaución registrada.
     await adm(7, true, "Cohorte", null);
+
+    // Plantillas de ejemplo por patología con su texto original (el que la migración reconoce), una
+    // editada por el servicio y una propia.
+    const legacyText = Object.fromEntries(
+      [...sql(TARGETS[2]!).matchAll(/WHERE "id" = '([\w-]+)' AND "text" = '((?:[^']|'')*)'/g)].map((m) => [
+        m[1]!,
+        m[2]!.replace(/''/g, "'"),
+      ]),
+    );
+    const tpl = (id: string, text: string) =>
+      db.query(
+        `INSERT INTO indication_templates (id, name, text, example, "updatedAt") VALUES ($1, $1, $2, true, now())`,
+        [id, text],
+      );
+    for (const id of ["tpl-prem32", "tpl-sepsis", "tpl-hmd", "tpl-icter"]) await tpl(id, legacyText[id]!);
+    await tpl("tpl-dr", "Texto propio del servicio para dificultad respiratoria");
+    await tpl("tpl-propia", "Plantilla propia");
+    const meta = (n: number, profile: string | null) =>
+      db.query(
+        `INSERT INTO record_sections ("admissionId", section, data, "updatedAt") VALUES ($1, '_meta', $2, now())`,
+        [A(n), JSON.stringify({ diagnoses: ["P59.9"], indicationProfile: profile })],
+      );
+    await meta(1, "tpl-icter");
+    await meta(2, "tpl-propia");
+    await meta(3, "tpl-prem32");
+    await meta(4, "tpl-dr");
+    await meta(5, null);
 
     for (const t of TARGETS) await db.query(sql(t));
   }, 60_000);
@@ -113,5 +141,40 @@ describe.skipIf(!hasDb)("migraciones de diciembre (aislamiento y cunas)", () => 
     expect(cols.rowCount).toBe(0);
     const levels = await db.query(`SELECT id FROM sectors ORDER BY rank`);
     expect(levels.rows.map((r) => r.id)).toEqual(["UCI", "UTI1", "UTI2", "CE"]);
+  });
+
+  it("plantillas: las de ejemplo sin editar se reemplazan por modelos y complementos; lo editado queda", async () => {
+    const { rows } = await db.query(
+      `SELECT id, kind, levels, requires FROM indication_templates ORDER BY "sortOrder", id`,
+    );
+    expect(rows).toEqual([
+      { id: "tpl-uci", kind: "base", levels: ["UCI"], requires: null },
+      { id: "tpl-uti", kind: "base", levels: ["UTI1", "UTI2"], requires: null },
+      { id: "tpl-basico", kind: "base", levels: ["CE"], requires: null },
+      { id: "tpl-resp", kind: "addon", levels: [], requires: "respSupport" },
+      { id: "tpl-icter", kind: "addon", levels: [], requires: null },
+      { id: "tpl-dr", kind: "addon", levels: [], requires: null },
+      { id: "tpl-propia", kind: "addon", levels: [], requires: null },
+    ]);
+    const ict = await db.query(`SELECT name, text FROM indication_templates WHERE id = 'tpl-icter'`);
+    expect(ict.rows[0].name).toBe("Ictericia");
+    expect(ict.rows[0].text).toContain("Hidratación y lactancia frecuente");
+    const dr = await db.query(`SELECT text FROM indication_templates WHERE id = 'tpl-dr'`);
+    expect(dr.rows[0].text).toBe("Texto propio del servicio para dificultad respiratoria");
+  });
+
+  it("fichas: el perfil que no es modelo pasa a complemento si la plantilla sigue; el resto no se toca", async () => {
+    const meta = async (n: number) =>
+      (await db.query(`SELECT data FROM record_sections WHERE "admissionId" = $1`, [A(n)])).rows[0].data;
+    expect(await meta(1)).toEqual({
+      diagnoses: ["P59.9"],
+      indicationProfile: null,
+      indicationAddons: ["tpl-icter"],
+    });
+    expect(await meta(2)).toMatchObject({ indicationProfile: null, indicationAddons: ["tpl-propia"] });
+    // La plantilla de ejemplo se borró: el borrador toma el modelo del nivel; no queda complemento.
+    expect(await meta(3)).toMatchObject({ indicationProfile: null, indicationAddons: [] });
+    expect(await meta(4)).toMatchObject({ indicationProfile: null, indicationAddons: ["tpl-dr"] });
+    expect(await meta(5)).toEqual({ diagnoses: ["P59.9"], indicationProfile: null });
   });
 });

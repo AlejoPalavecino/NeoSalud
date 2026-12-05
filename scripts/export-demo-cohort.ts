@@ -156,6 +156,7 @@ const cohort = patients.map((p: any) => {
       dxSnomed: a.dxSnomed ?? {},
       dxCustom: a.dxCustom ?? {},
       indicationProfile: a.indicationProfile || null,
+      indicationAddons: a.indicationAddons ?? [],
       neocosurMort: a.neocosurMort || null,
       neocosurHic: a.neocosurHic || null,
       coverage: {

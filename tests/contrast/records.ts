@@ -60,6 +60,7 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
     dxSnomed: a.dxSnomed ?? {},
     dxCustom: a.dxCustom ?? {},
     indicationProfile: a.indicationProfile || null,
+    indicationAddons: a.indicationAddons ?? [],
     neocosurMort: a.neocosurMort || null,
     neocosurHic: a.neocosurHic || null,
     timelines: tl,

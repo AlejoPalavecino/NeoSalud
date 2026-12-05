@@ -218,10 +218,11 @@ export default async function ConfigPage() {
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h2 className="panel-title">Plantillas de indicaciones</h2>
+            <h2 className="panel-title">Modelos de indicaciones</h2>
             <p className="panel-sub">
-              Se eligen en Ingreso con «Perfil de indicaciones» y llenan la sección 6 del borrador (editable).
-              Una indicación por línea
+              Al final del ingreso se elige un modelo (UCI, UTI o Básico; por defecto el del nivel actual) y
+              se suman complementos. Llenan la sección 6 del borrador (editable). Una indicación por línea;
+              las plantillas nuevas son complementos
             </p>
           </div>
         </div>
@@ -237,7 +238,16 @@ export default async function ConfigPage() {
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor={`tpl-name-${t?.id ?? "nueva"}`}>
-                      {t ? "Nombre" : "Nueva plantilla"}{" "}
+                      {t ? "Nombre" : "Nuevo complemento"}{" "}
+                      {t && (
+                        <span className="tpl-kind">
+                          {t.kind === "base"
+                            ? `Modelo · ${t.levels.map((l) => sectors.find((s) => s.id === l)?.name ?? l).join(", ")}`
+                            : t.requires === "respSupport"
+                              ? "Complemento · solo con soporte respiratorio"
+                              : "Complemento"}
+                        </span>
+                      )}{" "}
                       {t?.example && <span className="badge-confirm">ejemplo</span>}
                     </label>
                     <input

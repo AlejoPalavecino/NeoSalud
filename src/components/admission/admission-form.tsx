@@ -134,7 +134,6 @@ export function AdmissionForm({
         kind="admission"
         code={code}
         rec={rec}
-        meta={meta}
         canEdit={canEdit}
         saveMeta={saveMeta}
         flush={flush}

@@ -44,8 +44,12 @@ export function DischargeForm({
   current: DraftDoc | null;
   history: DraftDoc[];
 }) {
-  const { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill } =
-    useRecordState({ code, base, versions, meta: initialMeta });
+  const { values, raw, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill } = useRecordState({
+    code,
+    base,
+    versions,
+    meta: initialMeta,
+  });
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
   const checks = (text: string) => {
@@ -115,7 +119,6 @@ export function DischargeForm({
         code={code}
         fullName={fullName}
         rec={rec}
-        meta={meta}
         today={today}
         current={current}
         history={history}

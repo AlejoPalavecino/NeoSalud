@@ -357,12 +357,19 @@ model Financier {
   @@map("financiers")
 }
 
-/// Plantillas de indicaciones («Perfil de indicaciones» del ingreso, docs/09 §9.3).
+/// Plantillas de indicaciones del ingreso (docs/11 PED-04): un modelo base por nivel de cuidados más
+/// complementos que se suman.
 model IndicationTemplate {
   id        String   @id
   name      String
   /// Una indicación por línea.
   text      String
+  /// «base» (modelo UCI / UTI / Básico, uno por ingreso) o «addon» (complemento que se suma).
+  kind      String   @default("addon")
+  /// Niveles de cuidado que proponen este modelo base por defecto (UCI; UTI1 y UTI2; CE).
+  levels    String[] @default([])
+  /// Condición para sumar el complemento: «respSupport» = solo con soporte respiratorio registrado.
+  requires  String?
   active    Boolean  @default(true)
   example   Boolean  @default(false)
   sortOrder Int      @default(0)

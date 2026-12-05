@@ -25,39 +25,56 @@
   },
   "templates": [
     {
-      "id": "tpl-prem32",
-      "name": "Prematuro < 32 semanas",
-      "example": true,
-      "active": true,
-      "text": "Incubadora de doble pared con humedad según protocolo; normotermia 36,5–37,5 °C.\nMonitorización continua: FC, FR, SatO2 (objetivo 90–95 %), TA no invasiva.\nSoporte respiratorio según evaluación: CPAP / ventilación; surfactante según protocolo.\nPlan hídrico inicial 80 mL/kg/día con glucosa; NPT precoz con aminoácidos.\nCalostroterapia y estímulo enteral trófico con leche materna cuando esté estable.\nCatéteres umbilicales según necesidad; control radiológico de posición.\nEcografía cerebral a las 72 h y a los 7 días."
+      "id": "tpl-uci",
+      "name": "Modelo UCI",
+      "text": "Incubadora de doble pared con humedad según protocolo; normotermia 36,5–37,5 °C.\nMonitorización multiparamétrica continua (FC, FR, SatO2, TA).\nPlan hídrico y aporte de glucosa según peso y días de vida; NPT precoz.\nAccesos vasculares centrales según necesidad; control radiológico de posición.\nBalance de ingresos y egresos cada 6 h.",
+      "kind": "base",
+      "levels": [
+        "UCI"
+      ],
+      "requires": null,
+      "active": true
     },
     {
-      "id": "tpl-sepsis",
-      "name": "RN de término con riesgo de sepsis",
-      "example": true,
-      "active": true,
-      "text": "Control de signos vitales según la recomendación de la calculadora Kaiser.\nHemocultivo antes de iniciar antibióticos, si corresponde.\nAntibióticos empíricos según protocolo si el riesgo posterior es ≥ 3/1000 o hay enfermedad clínica.\nAlimentación a demanda con lactancia materna si está clínicamente estable.\nReevaluación clínica a las 24 y 48 h."
+      "id": "tpl-uti",
+      "name": "Modelo UTI",
+      "text": "Incubadora o servocuna con control térmico.\nMonitorización de FC y SatO2.\nAlimentación enteral progresiva con leche materna según tolerancia.\nControl de peso diario.",
+      "kind": "base",
+      "levels": [
+        "UTI1",
+        "UTI2"
+      ],
+      "requires": null,
+      "active": true
     },
     {
-      "id": "tpl-hmd",
-      "name": "Hijo de madre diabética",
-      "example": true,
-      "active": true,
-      "text": "Alimentación precoz dentro de la primera hora (pecho o fórmula).\nGlucemias capilares preprandiales a la 1, 3, 6, 12 y 24 h de vida.\nSi glucemia < 45 mg/dL: gel de dextrosa / plan de hidratación según protocolo.\nControl de calcemia, hematocrito y bilirrubina según clínica.\nEcocardiograma si hay soplo o signos de miocardiopatía."
+      "id": "tpl-basico",
+      "name": "Modelo Básico",
+      "text": "Cuna con control de temperatura por turno.\nControl de signos vitales por turno.\nAlimentación a demanda con lactancia materna; apoyo a la madre.\nControl de peso diario.",
+      "kind": "base",
+      "levels": [
+        "CE"
+      ],
+      "requires": null,
+      "active": true
     },
     {
-      "id": "tpl-dr",
-      "name": "Dificultad respiratoria del RN",
-      "example": true,
-      "active": true,
-      "text": "Monitorización continua con oximetría pre y posductal.\nOxígeno / CPAP para SatO2 objetivo 91–95 %.\nRadiografía de tórax y gases en sangre.\nAyuno inicial y plan de hidratación parenteral; progresar alimentación según evolución.\nScore de Silverman cada 4 h."
+      "id": "tpl-resp",
+      "name": "Respiratorio",
+      "text": "Soporte respiratorio según modalidad indicada; SatO2 objetivo 90–95 %.\nGases en sangre según evolución.\nRadiografía de tórax según indicación clínica.\nAspiración de secreciones según necesidad.",
+      "kind": "addon",
+      "levels": [],
+      "requires": "respSupport",
+      "active": true
     },
     {
       "id": "tpl-icter",
-      "name": "Ictericia neonatal",
-      "example": true,
-      "active": true,
-      "text": "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.\nFototerapia según curvas de riesgo por edad gestacional y horas de vida.\nLactancia materna frecuente (8–12 veces por día).\nControl de peso diario y de diuresis."
+      "name": "Ictericia",
+      "text": "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.\nFototerapia según curvas de riesgo por edad gestacional y horas de vida.\nHidratación y lactancia frecuente; control de peso y diuresis.",
+      "kind": "addon",
+      "levels": [],
+      "requires": null,
+      "active": true
     }
   ]
 }
