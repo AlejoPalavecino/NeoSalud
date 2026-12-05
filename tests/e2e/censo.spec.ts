@@ -35,14 +35,13 @@ test("Inicio: los indicadores coinciden con la maqueta para la cohorte ficticia"
   expect(await kpi(page, "Altas pendientes")).toBe(
     patients.filter((p: any) => !isActive(p) && !p.epicrisisDraft.validated).length,
   );
-  // Cada nivel de cuidados muestra «N de cunas» según los niveles sembrados en la base
-  // (prisma/demo-cohort.json, exportado de la maqueta): la maqueta puede ir adelante del producto.
-  const seeded = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")).levels as {
-    name: string;
-    capacity: number;
-  }[];
+  // Las cunas son del servicio (12): cada nivel dice cuántos internados tiene, sin tope por nivel, y las
+  // cunas libres van aparte (prisma/demo-cohort.json, exportado de la maqueta).
+  const seeded = JSON.parse(readFileSync("prisma/demo-cohort.json", "utf8")).levels as { name: string }[];
   for (const s of seeded)
-    await expect(page.locator(".sector-title", { hasText: s.name })).toContainText(`de ${s.capacity}`);
+    await expect(page.locator(".sector-title", { hasText: s.name })).toContainText(/\d+ internados?/);
+  const free = Math.max(0, 12 - patients.filter(isActive).length);
+  await expect(page.locator("#sec-libres")).toContainText(`${free} de 12`);
 });
 
 test("Inicio: el buscador atenúa las cunas que no coinciden", async ({ page }) => {
@@ -94,15 +93,22 @@ test("cambio de nivel de cuidados con motivo obligatorio, recorrido y aislamient
   await page.getByRole("button", { name: "Cancelar" }).click();
 
   await page.getByRole("button", { name: "Indicar aislamiento" }).click();
-  await page.getByRole("dialog").getByLabel("Tipo").selectOption("Contacto");
+  // Sin precauciones no se guarda; se pueden combinar.
+  await page.getByRole("button", { name: "Guardar" }).click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toContainText("al menos una precaución");
+  await page.getByRole("dialog").getByLabel("Contacto").check();
+  await page
+    .getByRole("dialog")
+    .getByRole("checkbox", { name: /^Protector/ })
+    .check();
   await page.getByRole("dialog").getByLabel("Motivo o germen").fill("Hisopado positivo para KPC");
   await page.getByRole("button", { name: "Guardar" }).click();
-  await expect(page.locator(".history-id .iso-badge")).toHaveText("Aislamiento: contacto");
+  await expect(page.locator(".history-id .iso-badge")).toHaveText("Aislamiento: contacto + protector");
   await expect(page.locator(".history-facts")).toContainText("UTI 2");
 
   await page.goto("/inicio");
   await expect(page.locator(".cuna", { hasText: name }).locator(".cuna-iso")).toHaveText(
-    "Aislamiento: contacto",
+    "Aislamiento: contacto + protector",
   );
   await expect(
     page

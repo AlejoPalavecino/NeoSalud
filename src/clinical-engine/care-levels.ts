@@ -17,12 +17,35 @@ export type CareLevel = {
 /** Un período del recorrido: desde `date` en `level`, viniendo de `from` (vacío en el ingreso). */
 export type LevelStep = { date: string; level: string; from: string | null; reason: string | null };
 
-export type Isolation = { active: boolean; type: string | null; reason: string | null; since: string | null };
+/** Aislamiento con precauciones combinables (Contacto + Gotas, etc.). */
+export type Isolation = {
+  active: boolean;
+  types: readonly string[];
+  reason: string | null;
+  since: string | null;
+};
 
-export const NO_ISOLATION: Isolation = { active: false, type: null, reason: null, since: null };
+export const NO_ISOLATION: Isolation = { active: false, types: [], reason: null, since: null };
 
-/** Tipos de aislamiento de la maqueta, a confirmar con el servicio. */
-export const ISOLATION_TYPES = ["Contacto", "Gotas", "Aéreo", "Contacto y gotas"] as const;
+/** Precauciones que usa el servicio (médico, 03/12/2026). Se pueden combinar (D3). */
+export const ISOLATION_TYPES = ["Contacto", "Gotas", "Respiratorio", "Protector"] as const;
+
+export const ISOLATION_HINTS: Readonly<Record<string, string>> = {
+  Protector: "Paciente inmunocomprometido sin infección",
+};
+
+/** Tipos viejos (un solo tipo por paciente) → precauciones actuales. Lo desconocido se descarta. */
+const LEGACY_ISOLATION: Readonly<Record<string, readonly string[]>> = {
+  Aéreo: ["Respiratorio"],
+  "Contacto y gotas": ["Contacto", "Gotas"],
+};
+
+export function migrateIsolationType(old: string | null | undefined): string[] {
+  if (!old) return [];
+  return [...(LEGACY_ISOLATION[old] ?? [old])].filter((t) =>
+    (ISOLATION_TYPES as readonly string[]).includes(t),
+  );
+}
 
 export type MoveKind = "Ingreso" | "Escalada" | "Descenso";
 
@@ -59,10 +82,25 @@ export function levelDays(
   return out;
 }
 
-/** «Aislamiento: contacto» o vacío si no está aislado. */
+/**
+ * Ocupación del servicio: internados sobre cunas del servicio (las cunas son intercambiables entre
+ * niveles). Puede pasar del 100 %: la sobreocupación se avisa, no se bloquea (D2).
+ */
+export function serviceOccupancy(activeCount: number, beds: number) {
+  const pct = beds > 0 ? Math.round((100 * activeCount) / beds) : null;
+  return {
+    active: activeCount,
+    beds,
+    pct,
+    free: Math.max(0, beds - activeCount),
+    over: Math.max(0, activeCount - beds),
+  };
+}
+
+/** «Aislamiento: contacto + gotas» o vacío si no está aislado. */
 export function isolationText(iso: Isolation | null | undefined): string {
   if (!iso?.active) return "";
-  return `Aislamiento${iso.type ? `: ${iso.type.toLowerCase()}` : ""}`;
+  return `Aislamiento${iso.types.length ? `: ${iso.types.join(" + ").toLowerCase()}` : ""}`;
 }
 
 const fold = (s: string) =>

@@ -14,12 +14,14 @@ export function PatientStrip({
   canEdit,
   levels,
   today,
+  protocolUrl,
 }: {
   p: PatientHeader;
   current: string;
   canEdit: boolean;
   levels: CareLevel[];
   today: string;
+  protocolUrl?: string | null;
 }) {
   const [label, cls] = STATUS[p.status] ?? [p.status, "status-na"];
   const facts = [
@@ -62,6 +64,7 @@ export function PatientStrip({
                 levels={levels}
                 history={p.levelHistory}
                 today={today}
+                protocolUrl={protocolUrl}
               />
               <IsolationDialog
                 code={p.code}

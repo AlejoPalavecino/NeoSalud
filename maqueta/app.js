@@ -3,6 +3,7 @@
   const ENG = window.NEOSALUD_ENGINE;
   const SCHEMA = window.NEOSALUD_SCHEMA;
   const TL = window.NEOSALUD_TIMELINES;
+  const COHORT = window.NEOSALUD_COHORT;
   const STORAGE_KEY = "neosalud.maqueta.v1";
 
   let state = loadState();
@@ -90,61 +91,54 @@
     st.roles.sort((a, b) => DATA.ROLE_ORDER.indexOf(a.id) - DATA.ROLE_ORDER.indexOf(b.id));
     if (!st.financiers) st.financiers = JSON.parse(JSON.stringify(DATA.FINANCIERS));
     if (!st.indicationTemplates) st.indicationTemplates = DATA.INDICATION_TEMPLATES.map((t) => Object.assign({}, t));
+    if (!st.indicationTemplates.some((t) => t.kind === "base")) {
+      // Plantillas por patología → modelos por nivel + complementos. Las propias del servicio quedan como complemento.
+      const own = st.indicationTemplates.filter((t) => !DATA.LEGACY_TEMPLATE_IDS.includes(t.id) && t.id !== "tpl-icter").map((t) => Object.assign({ kind: "addon" }, t));
+      st.indicationTemplates = DATA.INDICATION_TEMPLATES.map((t) => Object.assign({}, t)).concat(own);
+      st.patients.forEach((p) => {
+        const a = p.admission || {};
+        if (a.indicationProfile === "tpl-icter") a.indicationAddons = ["tpl-icter"];
+        else if (own.some((t) => t.id === a.indicationProfile)) a.indicationAddons = [a.indicationProfile];
+        if (!st.indicationTemplates.some((t) => t.kind === "base" && t.id === a.indicationProfile)) a.indicationProfile = "";
+      });
+    }
     if (!st.kaiserVersion) st.kaiserVersion = "2024";
+    if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
+    if (!Array.isArray(st.receptions)) st.receptions = null; // se genera al final, con los pacientes ya preparados
+    if (st.levelProtocol === undefined) st.levelProtocol = "";
     st.patients.forEach((p) => {
       SCHEMA.migrateAdmissionV4(p);
       p.hosp = p.hosp || {};
       TL.upgradeRecords(p);
       TL.seedSeries(p);
-      fillDerivedAnswers(p);
+      migrateLegacyAnswers(p);
       DATA.ensureCareFields(p, ENG.REF_DATE);
     });
+    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
 
-  // Las preguntas de la v2 (relevadas de la referencia) se completan a partir de lo que cada
-  // paciente ya tiene cargado. Solo se escribe donde todavía no hay respuesta.
-  function fillDerivedAnswers(p) {
+  // Migraciones de formato de estado guardado: solo reescriben lo que ya estaba cargado en el
+  // formato nuevo. Nunca crean respuestas: lo no registrado sigue «Sin responder» (las respuestas
+  // de la demo ficticia se completan al crearla, en cohort.js deriveDemoAnswers).
+  function migrateLegacyAnswers(p) {
     const h = p.hosp || (p.hosp = {});
-    const d = p.discharge || (p.discharge = {});
-    const set = (obj, key, val) => { if (obj[key] === undefined) obj[key] = val; };
-    const yn = (cond) => (cond ? "Sí" : "No");
-    const ga = Number(p.gaWeeks);
-    const bw = Number(p.birthWeight);
-    const alive = d.condition && d.condition !== "Fallecido";
-    const caths = (h.catheters || []).map((c) => c.type);
-
-    set(h, "surfactant", h.surfactantDoses ? "Sí" : h.sdr ? "No" : "");
-    set(h, "iaas", yn((h.iaasEpisodes || []).length));
-    set(h, "npt", (h.nutrEvents || []).length ? yn(h.nutrEvents.some((e) => e.route === "Parenteral")) : "");
-    set(h, "transfusionNeeded", yn((h.transfusions || []).length));
-    set(h, "surgeryDuring", yn((h.surgeries || []).length));
-    set(h, "phototherapy", ga ? yn(ga < 35) : "");
-    set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
-    set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
-    set(h, "coombs", "Negativo");
-    if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
-    h.access = h.access || {};
-    [["cvu", "CVU"], ["cau", "CAU"], ["picc", "PICC"], ["cvc", "CVC"]].forEach(([k, t]) => set(h.access, k, yn(caths.includes(t))));
-    h.neuro = h.neuro || {};
     const n = h.neuro;
-    if (n.usDone === undefined && n.cranialUs) {
+    if (n && n.usDone === undefined && n.cranialUs) {
       n.usDone = n.cranialUs === "No realizada" ? "No" : "Sí";
       n.cranialUs = n.cranialUs === "No realizada" ? "" : n.cranialUs === "Normal" ? "Sin hallazgos" : n.cranialUs;
     }
-    if (n.mriDone === undefined && n.mri) {
+    if (n && n.mriDone === undefined && n.mri) {
       n.mriDone = n.mri === "No realizada" ? "No" : "Sí";
       n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
     }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
-    // DBP a las 36 semanas: se evalúa si llegó internado a esa edad corregida.
+    // DBP a las 36 semanas: se calcula con la EG y los días de internación (no se inventa: internado
+    // y sin llegar a las 36 semanas queda vacío).
+    const ga = Number(p.gaWeeks);
     if (ga && ga < 36 && h.dbpEval36 === undefined) {
       const pma = ga + ENG.getPatientStayDays(p) / 7;
       h.dbpEval36 = pma >= 36 ? "Sí" : isActive(p) ? "" : "No evaluable";
-    }
-    if (alive) {
-      set(d, "healthStatus", d.homeO2 === "Sí" || ga < 32 ? "Con patología en seguimiento" : "Sano");
-      set(d, "requiresMeds", yn(d.medications));
     }
   }
 
@@ -237,6 +231,7 @@
     const paths = {
       home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
       users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+      baby: '<circle cx="12" cy="8" r="4"/><path d="M6 21v-1a6 6 0 0 1 12 0v1"/><path d="M10.5 7.5h.01M13.5 7.5h.01"/>',
       clipboard: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 2h6v4H9z"/><path d="M9 11h6M9 15h4"/>',
       activity: '<path d="M3 12h4l3-7 4 14 3-7h4"/>',
       file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
@@ -289,6 +284,8 @@
 
   function closeModal() {
     document.getElementById("modal-backdrop").hidden = true;
+    document.querySelector(".modal-dialog")?.classList.remove("modal-wide");
+    ui.recDraft = null;
   }
 
   function renderNav() {
@@ -299,6 +296,7 @@
     // Accesos por tarea (docs/08 §2). Administración solo para quien administra usuarios.
     const items = [
       { id: "unidad", label: "Inicio", icon: "home", count: activeCount, hint: "internados" },
+      { id: "recepciones", label: "Recepciones", icon: "baby", count: null },
       { id: "ingresos", label: "Ingreso", icon: "clipboard", count: unsignedAdm || null, hint: "ingresos sin firmar" },
       { id: "he", label: "Hospitalización y epicrisis", icon: "activity", count: null },
       { id: "importar", label: "Importar datos", icon: "upload", count: pendingImport || null, hint: "filas por revisar" },
@@ -330,6 +328,7 @@
 
     const titles = {
       unidad: "Inicio",
+      recepciones: "Recepciones",
       ingresos: "Ingreso",
       he: "Hospitalización y epicrisis",
       importar: "Importar datos",
@@ -398,6 +397,15 @@
   }
 
   // Nombre corto más descripción, para listas desplegables («UTI 1 · Terapia intermedia…»).
+  // El nivel lo elige el médico según el protocolo del servicio; la maqueta no sugiere ninguno.
+  function levelProtocolHint(inline) {
+    const url = (state.levelProtocol || "").trim();
+    const link = /^https?:\/\//i.test(url) ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Ver protocolo</a>` : "";
+    return inline
+      ? `según el protocolo de categorización del servicio.${link}`
+      : `<span class="field-hint">Según el protocolo de categorización del servicio.${link}</span>`;
+  }
+
   function levelOptionLabel(s) {
     return s.full && s.full !== s.name ? `${s.name} · ${s.full}` : s.name;
   }
@@ -422,7 +430,8 @@
   }
 
   function isolationText(p) {
-    return isIsolated(p) ? `Aislamiento${p.isolation.type ? `: ${p.isolation.type.toLowerCase()}` : ""}` : "";
+    const types = (p.isolation && p.isolation.types) || [];
+    return isIsolated(p) ? `Aislamiento${types.length ? `: ${types.join(" + ").toLowerCase()}` : ""}` : "";
   }
 
   // Días en cada nivel según el recorrido registrado (hasta el egreso o la fecha de la demo).
@@ -524,6 +533,9 @@
     const v = SCHEMA.readField(p, f);
     const id = `fx-${f.key}`;
     const dataAttr = `data-sfield="${f.key}"`;
+    // Dato único: lo cargado en Recepciones se muestra leído en la ficha, no se vuelve a cargar.
+    const fromRec = fromReception(p, f.key);
+    if (fromRec) canEdit = false;
     const dis = canEdit ? "" : "disabled";
     let control;
     if (f.type === "yesno") {
@@ -574,7 +586,9 @@
       : "";
     const mark = parent ? `<span class="branch-mark" aria-hidden="true">↳</span>` : "";
     const wide = f.type === "textarea" || f.type === "checkgroup" ? " field-wide" : "";
-    const help = f.help ? `<span class="field-hint">${esc(f.help)}</span>` : "";
+    const help = fromRec
+      ? `<span class="field-hint from-reception">Tomado de Recepciones (${esc(fromRec.id)}, ${esc(ENG.fmtDate(fromRec.date))}): se carga una sola vez.</span>`
+      : f.help ? `<span class="field-hint">${esc(f.help)}</span>` : "";
     const rowStart = f.rowStart ? " row-start" : "";
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
@@ -733,18 +747,37 @@
     return out.length ? `<div style="display:grid;gap:12px;margin-top:16px">${out.join("")}</div>` : "";
   }
 
+  // Indicaciones al final del ingreso: un modelo base (UCI / UTI / Básico) y complementos.
   function indicationProfileHtml(p, canEdit) {
     const tpls = (state.indicationTemplates || []).filter((t) => t.active !== false);
-    const cur = p.admission.indicationProfile || "";
+    const plan = ENG.resolveIndications(p, state.indicationTemplates);
+    const on = canEdit && !p.admissionDraft.validated;
+    const addonsChosen = p.admission.indicationAddons || [];
+    const baseBtn = (t) => {
+      const sel = plan.base && plan.base.id === t.id;
+      return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-base="${esc(t.id)}" aria-pressed="${sel}" ${on ? "" : "disabled"}>${esc(t.name.replace(/^Modelo /, ""))}</button>`;
+    };
+    const addonBtn = (t) => {
+      const needsResp = t.requires === "respSupport" && !plan.respSupport;
+      const sel = addonsChosen.includes(t.id) && !needsResp;
+      return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-addon="${esc(t.id)}" aria-pressed="${sel}" ${on && !needsResp ? "" : "disabled"} ${needsResp ? `aria-describedby="ind-resp-why"` : ""}>+ ${esc(t.name)}</button>${t.confirm ? ` <span class="badge-confirm">A confirmar</span>` : ""}`;
+    };
+    const anyExample = [plan.base, ...tpls.filter((t) => t.kind !== "base")].some((t) => t && t.example);
     return `
-      <div class="field profile-field">
-        <label for="ind-profile">Perfil de indicaciones</label>
-        <select class="select" id="ind-profile" ${canEdit && !p.admissionDraft.validated ? "" : "disabled"}>
-          <option value="">Sin plantilla (indicaciones generales)</option>
-          ${tpls.map((t) => `<option value="${esc(t.id)}" ${t.id === cur ? "selected" : ""}>${esc(t.name)}${t.example ? " · ejemplo" : ""}</option>`).join("")}
-        </select>
-        <span class="field-hint">Carga la sección 6 del borrador con la plantilla (editable). Las plantillas se administran en Configuración.</span>
-      </div>`;
+      <section class="ind-section" aria-labelledby="ind-title">
+        <h3 class="modal-subtitle" id="ind-title">Indicaciones</h3>
+        <div class="ind-row" role="group" aria-label="Modelo de indicaciones">
+          <span class="ind-label">Modelo</span>
+          ${tpls.filter((t) => t.kind === "base").map(baseBtn).join("")}
+        </div>
+        <div class="ind-row" role="group" aria-label="Complementos de indicaciones">
+          <span class="ind-label">Sumar</span>
+          ${tpls.filter((t) => t.kind !== "base").map(addonBtn).join("")}
+        </div>
+        <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${plan.respSupport ? "Tiene soporte respiratorio: se puede sumar «Respiratorio»." : "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."}</p>
+        ${anyExample ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Los textos son de ejemplo y se editan en Configuración.</p>` : ""}
+        <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
+      </section>`;
   }
 
   // ===================== VIEW 3: INGRESO =====================
@@ -1538,7 +1571,9 @@
     const r = activeRole();
     const today = ENG.REF_DATE;
     const active = state.patients.filter(isActive);
-    const totalBeds = DATA.SECTORS.reduce((a, s) => a + s.capacity, 0);
+    const totalBeds = Number(state.serviceBeds) || DATA.SERVICE_BEDS;
+    const freeBeds = Math.max(0, totalBeds - active.length);
+    const overBeds = active.length - totalBeds;
     const admittedToday = state.patients.filter((p) => p.admitDate === today);
     const dischargedToday = state.patients.filter((p) => p.dischargeDate === today);
     const unsignedAdm = state.patients.filter((p) => p.status === "ingreso_incompleto" || (isActive(p) && !p.admissionDraft.validated));
@@ -1591,7 +1626,7 @@
       </div>
 
       <div class="kpis">
-        ${kpi("Internados", active.length, `${totalBeds - active.length} cunas libres de ${totalBeds}`, 'data-scroll-to="mapa"')}
+        ${kpi("Internados", active.length, overBeds > 0 ? `Sobreocupación: ${overBeds} más que las ${totalBeds} cunas` : `${freeBeds} cunas libres de ${totalBeds}`, 'data-scroll-to="mapa"', overBeds > 0 ? "action" : "")}
         ${kpi("Ingresos de hoy", admittedToday.length, admittedToday.length ? `Último: ${admittedToday[0].fullName}` : "Sin ingresos todavía", 'data-nav="ingresos"')}
         ${kpi("Egresos de hoy", dischargedToday.length, dischargedToday.length ? "Ver en Hospitalización" : "Sin egresos todavía", 'data-he-filter-go="egresados"')}
         ${kpi("Ingresos sin firmar", unsignedAdm.length, unsignedAdm.length ? "Incompletos o sin validar" : "Todo firmado", 'data-nav="ingresos"', unsignedAdm.length ? "action" : "")}
@@ -1624,27 +1659,239 @@
 
       <section class="panel" id="mapa">
         <div class="panel-head">
-          <div><h2 class="panel-title">Mapa de cunas por nivel de cuidados</h2><p class="panel-sub">Tocá una cuna para abrir al bebé, o una libre para ingresar a uno nuevo en ese nivel${active.some(isIsolated) ? ` · ${active.filter(isIsolated).length} en aislamiento` : ""}</p></div>
+          <div><h2 class="panel-title">Mapa de cunas por nivel de cuidados</h2><p class="panel-sub">${totalBeds} cunas intercambiables: cada bebé aparece en el nivel que le asignó el médico. Tocá una cuna para abrirlo, o una libre para ingresar a uno nuevo${active.some(isIsolated) ? ` · ${active.filter(isIsolated).length} en aislamiento` : ""}</p></div>
           <input class="input unit-search" id="unit-search" type="search" placeholder="Buscar por nombre, HC o DNI de la madre" value="${esc(ui.unitSearch || "")}" aria-label="Buscar paciente" />
         </div>
+        ${overBeds > 0 ? `<div class="banner banner-warn" role="status" style="margin:0 20px 12px"><div><strong>Sobreocupación:</strong> ${active.length} internados para ${totalBeds} cunas. El ingreso no se bloquea; revisá altas o derivaciones.</div></div>` : ""}
         <div class="panel-body unit-map">
           ${DATA.SECTORS.map((sec) => {
             const here = active.filter((p) => p.sector === sec.id);
-            const free = Math.max(0, sec.capacity - here.length);
             return `
               <section class="sector" aria-labelledby="sec-${esc(sec.id)}">
-                <h3 class="sector-title" id="sec-${esc(sec.id)}">${esc(sec.name)}${sec.full && sec.full !== sec.name ? ` <span class="sector-desc">${esc(sec.full)}</span>` : ""} <span class="sector-count">${here.length} de ${sec.capacity}</span></h3>
+                <h3 class="sector-title" id="sec-${esc(sec.id)}">${esc(sec.name)}${sec.full && sec.full !== sec.name ? ` <span class="sector-desc">${esc(sec.full)}</span>` : ""} <span class="sector-count">${here.length} ${here.length === 1 ? "internado" : "internados"}</span></h3>
                 <div class="cuna-grid">
-                  ${here.map(cunaHtml).join("")}
-                  ${Array.from({ length: free }, () => r.permissions.createPatient
-                    ? `<button class="cuna cuna-free" type="button" data-new-patient-sector="${esc(sec.id)}">Cuna libre<span>Ingresar aquí</span></button>`
-                    : `<div class="cuna cuna-free" aria-label="Cuna libre">Cuna libre</div>`).join("")}
+                  ${here.length ? here.map(cunaHtml).join("") : `<p class="empty-state">Nadie en este nivel.</p>`}
                 </div>
               </section>`;
           }).join("")}
+          <section class="sector" aria-labelledby="sec-libres">
+            <h3 class="sector-title" id="sec-libres">Cunas libres <span class="sector-count">${freeBeds} de ${totalBeds}</span></h3>
+            <div class="cuna-grid">
+              ${freeBeds ? Array.from({ length: freeBeds }, () => r.permissions.createPatient
+                ? `<button class="cuna cuna-free" type="button" data-new-patient-sector="">Cuna libre<span>Ingresar y elegir nivel</span></button>`
+                : `<div class="cuna cuna-free" aria-label="Cuna libre">Cuna libre</div>`).join("") : `<p class="empty-state">No quedan cunas libres.</p>`}
+            </div>
+          </section>
           ${active.some((p) => !p.sector) ? `<section class="sector"><h3 class="sector-title">Sin nivel de cuidados asignado</h3><div class="cuna-grid">${active.filter((p) => !p.sector).map(cunaHtml).join("")}</div></section>` : ""}
         </div>
       </section>`;
+  }
+
+  // ===================== RECEPCIONES (PED-06) =====================
+  // Libro de recepción de nacimientos: todos los recién nacidos recibidos, se internen o no.
+  // Se carga con un formulario corto o transcribiendo la foto de la planilla (simulación: sin OCR).
+  const REC_DESTINATIONS = ["Internación conjunta", "Neonatología", "Derivado a otra institución", "Fallecido en sala de partos"];
+
+  function fromReception(p, key) {
+    const link = p && p.admission && p.admission.fromReception;
+    if (!link || !(link.keys || []).includes(key)) return null;
+    return (state.receptions || []).find((r) => r.id === link.id) || null;
+  }
+
+  function recFields() {
+    return COHORT.REC_PATIENT_KEYS.concat(COHORT.REC_KEYS).map((k) => SCHEMA.FIELD_BY_KEY[k]).filter(Boolean);
+  }
+
+  function recVisible(f, vals) {
+    const c = f.showIf;
+    if (!c) return true;
+    const parent = SCHEMA.FIELD_BY_KEY[c.key];
+    if (parent && parent.showIf && !recVisible(parent, vals)) return false;
+    const v = vals[c.key];
+    return c.eq !== undefined ? v === c.eq : c.in ? c.in.includes(v) : true;
+  }
+
+  function recDisplay(r, key) {
+    const v = r.f[key];
+    if (v === "" || v === undefined || v === null) return "—";
+    const f = SCHEMA.FIELD_BY_KEY[key];
+    return f ? fieldDisplayValue(f, v) : String(v);
+  }
+
+  function viewRecepciones() {
+    const r = activeRole();
+    const canAdd = r.permissions.createPatient;
+    const all = state.receptions || [];
+    const q = fold(ui.recSearch || "");
+    const dest = ui.recDest || "all";
+    const list = all.filter((x) => (dest === "all" || x.destination === dest)
+      && (!q || fold(`${x.id} ${x.f.motherName} ${x.f.motherDni} ${x.receivedBy}`).includes(q)))
+      .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
+    const n = all.length;
+    const pct = (k) => (n ? Math.round((100 * k) / n) : 0);
+    const resus = all.filter((x) => x.f.resuscitation === "Sí").length;
+    const toNeo = all.filter((x) => x.destination === "Neonatología").length;
+    const preterm = all.filter((x) => ENG.num(x.f.gaWeeks) !== null && ENG.num(x.f.gaWeeks) < 37).length;
+    const lbw = all.filter((x) => ENG.num(x.f.birthWeight) !== null && ENG.num(x.f.birthWeight) < 2500).length;
+    const recKpi = (label, value, note) => `
+      <div class="kpi kpi-static"><span class="kpi-label">${esc(label)}</span><span class="kpi-value num">${value}</span><span class="kpi-note">${esc(note)}</span></div>`;
+    return `
+      <div class="page-head">
+        <div>
+          <h1 class="page-title">Recepciones</h1>
+          <p class="page-desc">Libro de recepción de nacimientos: todos los recién nacidos recibidos en sala de partos, se internen o no. Si se internan, «Internar» abre el ingreso con estos datos ya cargados.</p>
+        </div>
+        <div class="page-actions">
+          ${canAdd ? `<button class="btn btn-secondary" type="button" data-rec-new="foto">Cargar foto de la planilla</button>
+          <button class="btn btn-primary" type="button" data-rec-new="formulario">Nueva recepción</button>` : ""}
+        </div>
+      </div>
+      <div class="kpis">
+        ${recKpi("Nacimientos recibidos", n, "Últimos 30 días")}
+        ${recKpi("Reanimación", `${pct(resus)} %`, `${resus} de ${n}`)}
+        ${recKpi("Internados en Neo", `${pct(toNeo)} %`, `${toNeo} de ${n}`)}
+        ${recKpi("Prematuros (< 37 sem)", preterm, `${lbw} con menos de 2.500 g`)}
+      </div>
+      <section class="panel">
+        <div class="panel-head">
+          <div><h2 class="panel-title">Nacimientos</h2><p class="panel-sub">${list.length} de ${n} · de lo más reciente a lo más antiguo</p></div>
+          <div class="rec-filters">
+            <input class="input" id="rec-search" type="search" placeholder="Buscar por madre, DNI o quién recibió" value="${esc(ui.recSearch || "")}" aria-label="Buscar recepción" />
+            <select class="select" id="rec-dest" aria-label="Filtrar por destino">
+              <option value="all">Todos los destinos</option>
+              ${REC_DESTINATIONS.map((d) => `<option ${d === dest ? "selected" : ""}>${esc(d)}</option>`).join("")}
+            </select>
+          </div>
+        </div>
+        <div class="panel-body tight">
+          <div class="table-wrap">
+            <table class="clinical-table">
+              <thead><tr><th>Fecha y hora</th><th>Madre</th><th>Sexo</th><th>EG</th><th>Peso</th><th>Apgar</th><th>Reanimación</th><th>Destino</th><th>Recibió</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+              <tbody>
+                ${list.map((x) => {
+                  const p = x.patientId ? state.patients.find((pp) => pp.id === x.patientId) : null;
+                  const action = p
+                    ? `<button class="btn btn-ghost btn-sm" type="button" data-open-patient="${esc(p.id)}" data-target-route="ingreso">Ver ingreso</button>`
+                    : x.destination === "Neonatología" && canAdd
+                      ? `<button class="btn btn-secondary btn-sm" type="button" data-rec-admit="${esc(x.id)}">Internar</button>`
+                      : "";
+                  return `<tr>
+                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? ` <span class="badge-soft" title="Transcripta de la foto de la planilla">foto</span>` : ""}</td>
+                    <td>${esc(x.f.motherName || "—")}</td>
+                    <td>${esc(recDisplay(x, "sex"))}</td>
+                    <td class="num">${esc(ENG.fmtGa(x.f.gaWeeks, x.f.gaDays, "—"))}</td>
+                    <td class="num">${esc(ENG.fmtWeight(x.f.birthWeight, "—"))}</td>
+                    <td class="num">${esc(`${x.f.apgar1 === "" ? "—" : x.f.apgar1} / ${x.f.apgar5 === "" ? "—" : x.f.apgar5}`)}</td>
+                    <td>${esc(recDisplay(x, "resuscitation"))}</td>
+                    <td>${esc(x.destination || "—")}${x.level ? ` · ${esc(sectorName(x.level))}` : ""}</td>
+                    <td>${esc(x.receivedBy || "—")}</td>
+                    <td>${action}</td>
+                  </tr>`;
+                }).join("") || `<tr><td colspan="10" class="empty-state">No hay recepciones con ese filtro.</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  // Planilla de recepción de EJEMPLO (ficticia) para la simulación de la foto.
+  function receptionPhotoSvg() {
+    const line = (y, label, value) => `<text x="24" y="${y}" class="ph-l">${label}</text><line x1="190" y1="${y + 4}" x2="460" y2="${y + 4}" class="ph-r"/><text x="196" y="${y}" class="ph-h">${value}</text>`;
+    return `<svg class="rec-photo" viewBox="0 0 480 560" role="img" aria-label="Foto de ejemplo de una planilla de recepción completada a mano (ficticia)">
+      <rect x="6" y="6" width="468" height="548" rx="6" class="ph-bg" transform="rotate(-0.8 240 280)"/>
+      <text x="24" y="44" class="ph-t">PLANILLA DE RECEPCIÓN DEL RECIÉN NACIDO</text>
+      <text x="24" y="64" class="ph-l">Servicio de Neonatología · EJEMPLO FICTICIO</text>
+      ${line(104, "Fecha / hora", "21/11/2026   03:40")}
+      ${line(140, "Madre", "Valeria Quiroga")}
+      ${line(176, "DNI madre", "38.204.117")}
+      ${line(212, "Sexo", "Masc.")}
+      ${line(248, "EG (sem+días)", "33+4")}
+      ${line(284, "Peso (g)", "1.980")}
+      ${line(320, "Tipo de parto", "Cesárea urgencia")}
+      ${line(356, "Líquido amniótico", "Claro")}
+      ${line(392, "Apgar 1 / 5", "6 / 8")}
+      ${line(428, "Reanimación", "Sí · VPPI + CPAP, FiO₂ 40 %")}
+      ${line(464, "Destino", "Neo · UTI 1")}
+      ${line(500, "Recibió", "Dra. Torres")}
+    </svg>`;
+  }
+
+  function receptionFormHtml(vals, extra, withPhoto) {
+    const fields = recFields().filter((f) => recVisible(f, vals));
+    const ctl = (f) => {
+      const v = vals[f.key] === undefined ? "" : vals[f.key];
+      const id = `rec-${f.key}`;
+      if (f.type === "select") {
+        return `<div class="field${v === "" ? " is-empty" : ""}"><label for="${id}">${esc(f.label)}</label><select class="select" id="${id}" data-rfield="${f.key}"><option value="">Sin responder</option>${optionPairs(f).map(([val, lab]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(lab)}</option>`).join("")}</select></div>`;
+      }
+      const type = f.type === "number" ? "number" : "text";
+      return `<div class="field${v === "" ? " is-empty" : ""}"><label for="${id}">${esc(f.label)}</label><input class="input${type === "number" ? " num" : ""}" id="${id}" type="${type}" data-rfield="${f.key}" value="${esc(v)}" placeholder="Sin responder" ${f.min !== undefined ? `min="${f.min}"` : ""} ${f.max !== undefined ? `max="${f.max}"` : ""} ${f.step ? `step="${f.step}"` : ""} /></div>`;
+    };
+    const form = `
+      <div class="form-grid">
+        <div class="field"><label for="rec-date">Fecha de nacimiento <span class="req">*</span></label><input class="input" id="rec-date" type="date" value="${esc(extra.date || "")}" max="${ENG.REF_DATE}" /></div>
+        <div class="field"><label for="rec-time">Hora</label><input class="input" id="rec-time" type="time" value="${esc(extra.time || "")}" /></div>
+        ${fields.map(ctl).join("")}
+        <div class="field"><label for="rec-destination">Destino <span class="req">*</span></label><select class="select" id="rec-destination" data-rextra="destination"><option value="">Sin responder</option>${REC_DESTINATIONS.map((d) => `<option ${d === extra.destination ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
+        ${extra.destination === "Neonatología" ? `<div class="field"><label for="rec-level">Nivel de cuidados</label><select class="select" id="rec-level"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === extra.level ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>` : ""}
+        <div class="field"><label for="rec-by">Recibió</label><input class="input" id="rec-by" value="${esc(extra.receivedBy || "")}" /></div>
+      </div>`;
+    return withPhoto
+      ? `<p class="field-hint" style="margin:0 0 12px">Transcribí la planilla al formulario. <span class="badge-confirm">A confirmar</span> En la maqueta no se lee la foto automáticamente: si se hace en producción es una decisión pendiente (ADR-001).</p>
+         <div class="rec-photo-split"><div>${receptionPhotoSvg()}</div><div>${form}</div></div>`
+      : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». Con destino Neonatología, «Internar» abre el ingreso con estos datos.</p>${form}`;
+  }
+
+  function readReceptionForm() {
+    const vals = {};
+    document.querySelectorAll("[data-rfield]").forEach((el) => {
+      const f = SCHEMA.FIELD_BY_KEY[el.getAttribute("data-rfield")];
+      vals[f.key] = f.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value;
+    });
+    const extra = {
+      date: document.getElementById("rec-date")?.value || "",
+      time: document.getElementById("rec-time")?.value || "",
+      destination: document.getElementById("rec-destination")?.value || "",
+      level: document.getElementById("rec-level")?.value || "",
+      receivedBy: (document.getElementById("rec-by")?.value || "").trim()
+    };
+    return { vals, extra };
+  }
+
+  function openReceptionModal(source, vals, extra) {
+    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.REF_DATE, receivedBy: activeRole().name } };
+    openModal(
+      source === "foto" ? "Nueva recepción desde la foto de la planilla" : "Nueva recepción",
+      receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, source === "foto"),
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
+       <button class="btn btn-primary" type="button" id="rec-save">Guardar recepción</button>`
+    );
+    document.querySelector(".modal-dialog")?.classList.toggle("modal-wide", source === "foto");
+  }
+
+  // Al internar se crea el ingreso con lo ya cargado; esos campos quedan «tomados de Recepciones».
+  function admitFromReception(rec) {
+    const newId = nextCorrelativeId();
+    const f = rec.f;
+    const p = DATA.createBlankPatient({
+      id: newId, fullName: `RN de ${f.motherName || "madre sin consignar"}`, motherName: f.motherName || "", sex: f.sex || "",
+      birthDate: rec.date, admitDate: rec.date, sector: rec.level || "", gaWeeks: f.gaWeeks, gaDays: f.gaDays, birthWeight: f.birthWeight
+    });
+    p.birthTime = rec.time || "";
+    p.motherDni = f.motherDni || "";
+    const keys = ["birthDate", "birthTime"];
+    for (const k of COHORT.REC_PATIENT_KEYS) if (f[k] !== "" && f[k] !== undefined) { p[k] = f[k]; keys.push(k); }
+    for (const k of COHORT.REC_KEYS) if (f[k] !== "" && f[k] !== undefined) { p.admission[k] = f[k]; keys.push(k); }
+    p.admission.origin = "Intramuros";
+    p.admission.originSector = "Sala de partos";
+    p.admission.fromReception = { id: rec.id, keys };
+    DATA.ensureCareFields(p, ENG.REF_DATE);
+    state.patients.unshift(p);
+    rec.patientId = newId;
+    saveState();
+    logAudit("Internación desde Recepciones", `${newId} (${p.fullName})`, `${rec.id} · ${keys.length} datos tomados de la recepción`);
+    return p;
   }
 
   // ===================== INGRESO =====================
@@ -1659,7 +1906,7 @@
         <div class="field"><label for="np-mother">Nombre de la madre</label><input class="input" id="np-mother" placeholder="Opcional" /></div>
         <div class="field"><label for="np-bdate">Fecha de nacimiento</label><input class="input" id="np-bdate" type="date" /></div>
         <div class="field"><label for="np-adate">Fecha de ingreso a la unidad</label><input class="input" id="np-adate" type="date" value="${ENG.REF_DATE}" /></div>
-        <div class="field"><label for="np-sector">Nivel de cuidados</label><select class="select" id="np-sector"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === presetSector ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select></div>
+        <div class="field"><label for="np-sector">Nivel de cuidados</label><select class="select" id="np-sector"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === presetSector ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>
         <div class="field"><label for="np-gaw">EG semanas</label><input class="input num" id="np-gaw" type="number" min="22" max="43" placeholder="Opcional" /></div>
         <div class="field"><label for="np-gad">EG días</label><input class="input num" id="np-gad" type="number" min="0" max="6" placeholder="Opcional" /></div>
         <div class="field"><label for="np-wt">Peso al nacer (g)</label><input class="input num" id="np-wt" type="number" min="350" max="5500" placeholder="Opcional" /></div>
@@ -2311,7 +2558,8 @@
               <div><span>Máxima</span><strong class="num">${Math.max(...stays)} d</strong></div>
             </div>` : `<p class="field-hint">Sin egresos en la cohorte.</p>`)}
           ${statPanel("Internados por nivel de cuidados", "Ocupación actual de los internados de la cohorte",
-            barRowsHtml(DATA.SECTORS.map((s) => [s.name, cohort.filter((p) => isActive(p) && p.sector === s.id).length, `de ${s.capacity} cunas`]), 0))}
+            barRowsHtml(DATA.SECTORS.map((s) => [s.name, cohort.filter((p) => isActive(p) && p.sector === s.id).length]), 0) +
+            `<p class="field-hint" style="margin-top:10px">Ocupación del servicio: ${state.patients.filter(isActive).length} internados / ${Number(state.serviceBeds) || DATA.SERVICE_BEDS} cunas (${Math.round((100 * state.patients.filter(isActive).length) / (Number(state.serviceBeds) || DATA.SERVICE_BEDS))} %)</p>`)}
           ${(() => {
             const days = {};
             cohort.forEach((p) => Object.entries(levelDays(p)).forEach(([k, v]) => { days[k] = (days[k] || 0) + v; }));
@@ -2324,7 +2572,7 @@
           ${(() => {
             const iso = cohort.filter((p) => isActive(p) && isIsolated(p));
             return statPanel("Aislamiento en internados", "Transversal: se indica en cualquier nivel de cuidados",
-              iso.length ? barRowsHtml(DATA.ISOLATION_TYPES.map((t) => [t, iso.filter((p) => p.isolation.type === t).length]).filter(([, c]) => c), 0)
+              iso.length ? barRowsHtml(DATA.ISOLATION_TYPES.map((t) => [t, iso.filter((p) => (p.isolation.types || []).includes(t)).length]).filter(([, c]) => c), 0)
                 + `<p class="field-hint">${iso.length} de ${cohort.filter(isActive).length} internados · ${DATA.SECTORS.map((s) => [s.name, iso.filter((p) => p.sector === s.id).length]).filter(([, c]) => c).map(([l, c]) => `${c} en ${l}`).join(", ")}</p>`
                 : `<p class="field-hint">Ningún internado de la cohorte está en aislamiento.</p>`);
           })()}
@@ -2538,18 +2786,12 @@
         }
       }
     }
-    const derived = [
-      ["fenton_clasificacion", "Fenton 2025: PEG / AEG / GEG, Z-score y percentil", "Derivada de EG, sexo y peso al nacer"],
+    // Las derivadas salen del motor: las mismas columnas que la base maestra.
+    const derived = ENG.buildExportTable([]).derived.map((d) => [d.key, d.label, d.rule]).concat([
       ["crib2_puntaje", "Score CRIB II", "Derivada si EG de 22 a 32 sem; requiere temperatura y exceso de base (gases)"],
       ["neocosur_mortalidad / neocosur_hic", "Scores Neocosur (muerte · HIC grave)", "Se calculan en neocosur.org con los datos de la ficha (500–1.500 g · 500–1.249 g) y se registra el resultado"],
-      ["trastorno_hipertensivo_embarazo", "Trastornos hipertensivos del embarazo", "Sí si se marcó SHIE (con su tipo) o HTA crónica en patologías obstétricas"],
-      ["kaiser_riesgo_posterior", "Kaiser 2024: riesgo de sepsis precoz", "Derivada si EG ≥ 35 sem; usa la incidencia local institucional"],
-      ["dias_o2 / cpap / vni / vmc / vafo", "Días por modalidad respiratoria", "Derivada de la línea de tiempo respiratoria"],
-      ["dbp_jensen / dbp_bancalari", "Clasificación de displasia broncopulmonar", "Derivada si EG < 32 sem y cronología completa"],
-      ["dias_npt / dia_100cc_kg", "Hitos nutricionales", "Derivada de la línea de tiempo nutricional"],
-      ["dias_cateter", "Días-catéter por tipo", "Derivada de colocación y retiro"],
-      ["rop_peor_estadio", "Peor estadio de ROP", "Derivada de los controles oftalmológicos"]
-    ];
+      ["kaiser_riesgo_posterior", "Kaiser 2024: riesgo de sepsis precoz", "Derivada si EG ≥ 35 sem; usa la incidencia local institucional"]
+    ]);
     for (const [key, label, domain] of derived) rows.push({ key, label, module: "Derivadas (no se cargan)", type: "derivada", domain, status: "Derivada" });
     return rows;
   }
@@ -2591,18 +2833,19 @@
         </table>
       `;
     } else if (sheet === "base") {
+      const table = ENG.buildExportTable(state.patients);
+      const pick = ["id", "nombre", "eg_semanas_dias", "peso_nacer_g", "nivel_actual", "dias_uci", "dias_uti1", "dias_uti2", "dias_ce", "aislamiento_tipos", "dias_vm", "dias_cpap", "dias_o2", "dbp_jensen", "dias_cvu", "dias_cau", "dias_picc", "dias_cvc", "dias_antibioticos", "nec", "rop_peor_estadio", "cardio.chd", "estadia_dias", "estado"];
+      const idx = pick.map((k) => table.headers.findIndex((h) => h[0] === k)).filter((i) => i >= 0);
       previewHtml = `
+        <p class="field-hint" style="margin:0 0 10px">${table.headers.length} columnas por paciente: todas las variables del esquema más ${table.derived.length} derivadas. Acá se ven ${idx.length}; la descarga trae todas. Vacío = sin responder · NA = no aplica · SD = sin dato.</p>
+        <div class="table-wrap">
         <table class="clinical-table">
-          <thead><tr><th>ID</th><th>Sexo</th><th>EG</th><th>Peso (g)</th><th>Fenton</th><th>Días O2</th><th>DBP Jensen</th><th>Días-catéter</th><th>Estado</th></tr></thead>
+          <thead><tr>${idx.map((i) => `<th title="${esc(table.headers[i][0])}">${esc(table.headers[i][1])}</th>`).join("")}</tr></thead>
           <tbody>
-            ${state.patients.map((p) => {
-              const fen = ENG.calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
-              const resp = ENG.deriveRespiratory(p);
-              const cath = ENG.deriveCatheters(p);
-              return `<tr><td class="mono">${esc(p.id)}</td><td>${esc(p.sex)}</td><td class="num">${esc(ENG.fmtGa(p.gaWeeks, p.gaDays, ""))}</td><td class="num">${esc(String(p.birthWeight ?? ""))}</td><td>${esc(fen.classification.split(" ")[0])}</td><td class="num">${resp.totals.o2}</td><td>${esc(resp.jensen)}</td><td class="num">${cath.totalDays}</td><td>${esc(p.status)}</td></tr>`;
-            }).join("")}
+            ${table.rows.map((r) => `<tr>${idx.map((i) => `<td class="${typeof r[i] === "number" ? "num" : ""}">${esc(String(r[i]))}</td>`).join("")}</tr>`).join("")}
           </tbody>
         </table>
+        </div>
       `;
     } else if (sheet === "como-leer") {
       previewHtml = `
@@ -2678,13 +2921,13 @@
           <div class="grid-equal">
             <div class="option-tile">
               <strong>Base maestra (CSV compatible Excel)</strong>
-              <p class="field-hint" style="margin:4px 0 14px">Una fila por paciente con variables primarias y derivadas (Fenton, DBP, días-catéter).</p>
+              <p class="field-hint" style="margin:4px 0 14px">Una fila por paciente con todas las variables cargadas y las derivadas: días por nivel, por soporte respiratorio, por catéter y de antibióticos, DBP, NEC, ROP, cardiopatía.</p>
               <button class="btn btn-primary btn-sm" type="button" id="btn-exp-master" ${!r.permissions.exportFull || ui.exportLoading ? "disabled" : ""}>${ui.exportLoading === "master" ? '<span class="spinner" aria-hidden="true"></span>Preparando...' : "Descargar base maestra"}</button>
               ${!r.permissions.exportFull ? `<span class="field-hint" style="margin-left:8px">Requiere rol Planta o Jefatura</span>` : ""}
             </div>
             <div class="option-tile">
               <strong>CSV pseudonimizado (sin datos filiatorios)</strong>
-              <p class="field-hint" style="margin:4px 0 14px">Excluye nombres, HC y DNI materno. Apto para redes neonatales, Dirección y estadística.</p>
+              <p class="field-hint" style="margin:4px 0 14px">Las mismas variables clínicas sin nombres, HC, DNI ni hora de nacimiento; fechas a año y mes. Apto para redes neonatales, Dirección y estadística.</p>
               <button class="btn btn-secondary btn-sm" type="button" id="btn-exp-anon" ${ui.exportLoading ? "disabled" : ""}>${ui.exportLoading === "anon" ? '<span class="spinner" aria-hidden="true"></span>Preparando...' : "Descargar CSV pseudonimizado"}</button>
             </div>
             <div class="option-tile">
@@ -2804,18 +3047,30 @@
           <div class="panel-head">
             <div>
               <h2 class="panel-title">Niveles de cuidado y cunas</h2>
-              <p class="panel-sub">Se clasifica por nivel de cuidados, no por sector físico. El aislamiento es aparte y puede indicarse en cualquier nivel ${DATA.CAPACITY_TO_CONFIRM ? `<span class="badge-confirm">Cunas a confirmar</span>` : ""}</p>
+              <p class="panel-sub">Las cunas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es aparte y puede indicarse en cualquier nivel</p>
             </div>
           </div>
-          <div class="panel-body tight">
-            <div class="table-wrap">
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="inst-beds">Cunas del servicio</label>
+                <input class="input num" id="inst-beds" type="number" min="1" max="80" data-inst="serviceBeds" value="${esc(state.serviceBeds)}" ${canAdmin ? "" : "disabled"} />
+                <span class="field-hint">${state.patients.filter(isActive).length} internados hoy</span>
+              </div>
+              <div class="field field-wide">
+                <label for="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
+                <input class="input" id="inst-protocol" type="url" data-inst="levelProtocol" value="${esc(state.levelProtocol || "")}" placeholder="https://…" ${canAdmin ? "" : "disabled"} />
+                <span class="field-hint">Si se carga, «Ver protocolo» aparece junto a cada selector de nivel</span>
+              </div>
+            </div>
+            <div class="table-wrap" style="margin-top:14px">
               <table class="clinical-table">
-                <thead><tr><th>Nivel de cuidados</th><th>Cunas</th><th>Ocupadas</th><th>Libres</th><th>En aislamiento</th></tr></thead>
+                <thead><tr><th>Nivel de cuidados</th><th>Internados</th><th>En aislamiento</th></tr></thead>
                 <tbody>
                   ${DATA.SECTORS.map((sec) => {
                     const occ = state.patients.filter((p) => p.sector === sec.id && (p.status === "hospitalizado" || p.status === "ingreso_incompleto")).length;
                     const iso = state.patients.filter((p) => p.sector === sec.id && isActive(p) && isIsolated(p)).length;
-                    return `<tr><td><strong>${esc(sec.name)}</strong>${sec.full && sec.full !== sec.name ? `<div class="field-hint">${esc(sec.full)}</div>` : ""}</td><td class="num">${sec.capacity}</td><td class="num">${occ}</td><td class="num">${Math.max(0, sec.capacity - occ)}</td><td class="num">${iso}</td></tr>`;
+                    return `<tr><td><strong>${esc(sec.name)}</strong>${sec.full && sec.full !== sec.name ? `<div class="field-hint">${esc(sec.full)}</div>` : ""}</td><td class="num">${occ}</td><td class="num">${iso}</td></tr>`;
                   }).join("")}
                 </tbody>
               </table>
@@ -2854,17 +3109,18 @@
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Plantillas de indicaciones</h2>
-            <p class="panel-sub">Se eligen en Ingreso con «Perfil de indicaciones» y llenan la sección 6 del borrador (editable). Una indicación por línea</p>
+            <p class="panel-sub">Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos. Una indicación por línea</p>
           </div>
-          ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar plantilla</button>` : ""}
+          ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar complemento</button>` : ""}
         </div>
         <div class="panel-body">
-          <div class="banner banner-info"><div>Las plantillas marcadas «ejemplo» son provisorias: el médico del servicio va a mandar las suyas.</div></div>
+          <div class="banner banner-info"><div>Los textos marcados «ejemplo» son provisorios: el médico del servicio ya escribió los modelos UCI y Respiratorio y va a mandar UTI y Básico.</div></div>
           <div class="tpl-list">
             ${(state.indicationTemplates || []).map((t) => `
               <div class="tpl-card${t.active === false ? " is-off" : ""}">
                 <div class="tpl-head">
                   <input class="input" aria-label="Nombre de la plantilla" data-tpl="${esc(t.id)}:name" value="${esc(t.name)}" ${canAdmin ? "" : "disabled"} />
+                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.requires === "respSupport" ? "Complemento · solo con soporte respiratorio" : "Complemento"}</span>
                   ${t.example ? `<span class="badge-confirm">ejemplo</span>` : ""}
                   <label class="tpl-active"><input type="checkbox" data-tpl="${esc(t.id)}:active" ${t.active === false ? "" : "checked"} ${canAdmin ? "" : "disabled"} /> Activa</label>
                 </div>
@@ -2898,6 +3154,7 @@
       pacientes: viewInicio,
       ingreso: viewIngreso,
       ingresos: viewIngresos,
+      recepciones: viewRecepciones,
       he: viewHE,
       admin: viewAdmin,
       importar: viewImportar,
@@ -2916,16 +3173,16 @@
       "Guion de la reunión con el servicio",
       `<p class="field-hint" style="margin:0 0 12px">Objetivo: salir con respuestas a cuatro preguntas. ¿Falta alguna variable? ¿Sobra alguna? ¿El borrador se redactaría distinto? ¿Las tasas son las que informan a Jefatura?</p>
       <ol class="guide-steps">
-        <li><strong>Perfiles e Inicio (2 min).</strong> Pantalla de perfiles con sus permisos, tablero de Inicio y mapa de cunas. Tocá tu nombre arriba a la derecha y entrá como <em>Dirección</em> para mostrar la vista de solo lectura.
-          <span class="guide-ask">Preguntar: ¿cuántas cunas tiene cada nivel (UCI, UTI 1, UTI 2, Cuidados especiales)? ¿Cuáles son los criterios de escalada y descenso entre niveles? ¿Qué tipos de aislamiento usan?</span></li>
-        <li><strong>Ficha de ingreso (4 min).</strong> Desde <em>Ingreso</em>, creá un paciente solo con el nombre. Abrí <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). Abrí y cerrá la rama de embarazo gemelar.
-          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Cargan el SIP?</span></li>
-        <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: Resumen, línea respiratoria (agregá un cambio), evaluación nutricional y quincenales. <em>Martina Álvarez</em>: sífilis congénita. Generá la epicrisis y leé dos secciones.
+        <li><strong>Inicio (2 min).</strong> Las 12 cunas del servicio, los internados por nivel y las cunas libres. <em>Thiago Fernández</em>: aislamiento protector; combiná dos precauciones en otro bebé.
+          <span class="guide-ask">Preguntar: ¿cuál es el enlace al protocolo de niveles (Configuración)?</span></li>
+        <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: cargá una recepción con «foto de la planilla» e internala; los datos pasan a la ficha sin volver a cargarse.
+          <span class="guide-ask">Preguntar: ¿quién carga la recepción hoy? Pedir la planilla en blanco.</span></li>
+        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo de indicaciones Básico + Ictericia y el borrador.
+          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Nos pasan los textos de sus modelos?</span></li>
+        <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
           <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan?</span></li>
-        <li><strong>Importar (2 min).</strong> Pestaña <em>Documento</em>: procesá la nota de sala de partos y aceptá o rechazá campos.
-          <span class="guide-ask">Preguntar: ¿tienen planillas históricas o derivaciones en PDF / Word?</span></li>
-        <li><strong>Estadísticas y exportación (2 min).</strong> Tasas con denominador, filtro &lt; 1.500 g y las 7 hojas del Excel.
-          <span class="guide-ask">Preguntar: ¿son las tasas que informan? ¿Falta alguna?</span></li>
+        <li><strong>Estadísticas y exportación (3 min).</strong> Ocupación sobre las 12 cunas y tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
+          <span class="guide-ask">Preguntar: ¿son las tasas que informan? ¿Falta alguna columna?</span></li>
         <li><strong>Cierre (2 min).</strong> Volvé a las cuatro preguntas y anotá las respuestas. El diccionario CSV (Exportación) sirve como planilla de relevamiento.</li>
       </ol>`
     );
@@ -3183,6 +3440,18 @@
     if (btnMissing) btnMissing.onclick = () => { ui.unitFilter = ui.unitFilter === "missing" ? "" : "missing"; render(); };
 
     // Búsqueda en Unidad
+    const recSearch = document.getElementById("rec-search");
+    if (recSearch) {
+      recSearch.oninput = () => {
+        ui.recSearch = recSearch.value;
+        render();
+        const again = document.getElementById("rec-search");
+        if (again) { again.focus(); again.setSelectionRange(ui.recSearch.length, ui.recSearch.length); }
+      };
+    }
+    const recDest = document.getElementById("rec-dest");
+    if (recDest) recDest.onchange = () => { ui.recDest = recDest.value; render(); };
+
     const unitSearch = document.getElementById("unit-search");
     if (unitSearch) {
       unitSearch.oninput = () => {
@@ -3268,6 +3537,7 @@
     main.querySelectorAll("[data-inst]").forEach((el) => {
       el.onchange = () => {
         const key = el.getAttribute("data-inst");
+        if (key === "serviceBeds" && !(Number(el.value) >= 1)) { toast("El servicio necesita al menos 1 cuna."); el.value = state.serviceBeds; return; }
         const before = state[key];
         state[key] = el.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value.trim();
         saveState();
@@ -3302,21 +3572,6 @@
         render();
       };
     });
-
-    // Perfil de indicaciones: cambia la sección 6 del borrador al regenerarlo.
-    const indProfile = document.getElementById("ind-profile");
-    if (indProfile) {
-      indProfile.onchange = () => {
-        const p = activePatient();
-        const prev = p.admission.indicationProfile || "";
-        p.admission.indicationProfile = indProfile.value;
-        saveState();
-        const name = (id) => (state.indicationTemplates.find((t) => t.id === id) || { name: "Sin plantilla" }).name;
-        logAudit("Perfil de indicaciones", `${p.id} (${p.fullName})`, `${name(prev)} → ${name(indProfile.value)}`);
-        toast(p.admissionDraft.text ? "Perfil cambiado: regenerá el borrador para aplicar la plantilla." : "Perfil elegido: se aplica al generar el borrador.");
-        render();
-      };
-    }
 
     // Configuración: financiadores y plantillas de indicaciones (jefatura).
     main.querySelectorAll("[data-fin]").forEach((el) => {
@@ -3649,30 +3904,20 @@
     const bExpMaster = document.getElementById("btn-exp-master");
     if (bExpMaster) {
       bExpMaster.onclick = () => runExportWithSpinner("master", () => {
-        const header = "id,hc,nombre,sexo,eg_sem,eg_dias,peso_g,fenton,trastorno_hipertensivo_embarazo,dias_o2,dbp_jensen,dias_cateter,estado\n";
-        const body = state.patients.map((p) => {
-          const fen = ENG.calcFenton2025(p.gaWeeks, p.gaDays, p.sex, p.birthWeight);
-          const resp = ENG.deriveRespiratory(p);
-          const cath = ENG.deriveCatheters(p);
-          const htn = ENG.hypertensiveDisorders(p);
-          return [p.id, p.hc, `"${p.fullName}"`, p.sex, p.gaWeeks, p.gaDays, p.birthWeight, `"${fen.classification}"`, `"${htn.value}${htn.items.length ? " (" + htn.items.join("; ") + ")" : ""}"`, resp.totals.o2, `"${resp.jensen}"`, cath.totalDays, p.status].join(",");
-        }).join("\n");
-        downloadFile(`neosalud_base_maestra_${ENG.REF_DATE}.csv`, header + body, "text/csv;charset=utf-8");
-        logAudit("Exportación Base Maestra", "CSV institucional", `${state.patients.length} registros`);
-        toast("Base maestra descargada.");
+        const table = ENG.buildExportTable(state.patients);
+        downloadFile(`neosalud_base_maestra_${ENG.REF_DATE}.csv`, ENG.toCsv(table), "text/csv;charset=utf-8");
+        logAudit("Exportación Base Maestra", "CSV institucional", `${state.patients.length} registros · ${table.headers.length} columnas`);
+        toast(`Base maestra descargada: ${table.headers.length} columnas.`);
       });
     }
 
     const bExpAnon = document.getElementById("btn-exp-anon");
     if (bExpAnon) {
       bExpAnon.onclick = () => runExportWithSpinner("anon", () => {
-        const header = "codigo_anon,sexo,eg_sem,eg_dias,peso_g,dbp_jensen,estado\n";
-        const body = state.patients.map((p, idx) => [
-          `ANON-${String(idx + 1).padStart(4, "0")}`, p.sex, p.gaWeeks, p.gaDays, p.birthWeight, `"${ENG.deriveRespiratory(p).jensen}"`, p.status
-        ].join(",")).join("\n");
-        downloadFile(`neosalud_pseudonimizado_${ENG.REF_DATE}.csv`, header + body, "text/csv;charset=utf-8");
-        logAudit("Exportación pseudonimizada", "CSV sin datos filiatorios", `${state.patients.length} registros`);
-        toast("CSV pseudonimizado descargado.");
+        const table = ENG.buildExportTable(state.patients, { anon: true });
+        downloadFile(`neosalud_pseudonimizado_${ENG.REF_DATE}.csv`, ENG.toCsv(table), "text/csv;charset=utf-8");
+        logAudit("Exportación pseudonimizada", "CSV sin datos filiatorios", `${state.patients.length} registros · ${table.headers.length} columnas`);
+        toast(`CSV pseudonimizado descargado: ${table.headers.length} columnas.`);
       });
     }
 
@@ -3702,6 +3947,36 @@
   // Global delegated clicks (nav, modals, patient buttons, tabs)
   document.addEventListener("click", (e) => {
     const t = e.target;
+
+    const recNew = t.closest("[data-rec-new]");
+    if (recNew) { openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
+    if (t.id === "rec-save") {
+      const { vals, extra } = readReceptionForm();
+      if (!extra.date) { toast("La fecha de nacimiento es obligatoria."); return; }
+      if (!extra.destination) { toast("Elegí el destino del recién nacido."); return; }
+      // Cero datos huérfanos: lo que quedó en una rama cerrada no se guarda.
+      for (const f of recFields()) if (!recVisible(f, vals)) delete vals[f.key];
+      const num = (state.receptions || []).length + 1;
+      const rec = { id: `REC-2026-${String(num).padStart(4, "0")}`, date: extra.date, time: extra.time, f: vals, destination: extra.destination,
+        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, source: ui.recDraft ? ui.recDraft.source : "formulario" };
+      state.receptions = [rec].concat(state.receptions || []);
+      saveState();
+      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? " · transcripta de la foto" : ""}`);
+      closeModal();
+      ui.recDraft = null;
+      toast(`Recepción ${rec.id} guardada.`);
+      render();
+      return;
+    }
+    const recAdmit = t.closest("[data-rec-admit]");
+    if (recAdmit) {
+      const rec = (state.receptions || []).find((x) => x.id === recAdmit.getAttribute("data-rec-admit"));
+      if (!rec || rec.patientId) return;
+      const p = admitFromReception(rec);
+      toast(`${p.fullName} internado (${p.id}) con los datos de la recepción.`);
+      navigate("ingreso", p.id);
+      return;
+    }
 
     const freeCuna = t.closest("[data-new-patient-sector]");
     if (freeCuna) { showNewPatientModal(freeCuna.getAttribute("data-new-patient-sector")); return; }
@@ -3877,8 +4152,33 @@
       return;
     }
 
+    const indBase = t.closest("[data-ind-base]");
+    const indAddon = t.closest("[data-ind-addon]");
+    if (indBase || indAddon) {
+      const p = activePatient();
+      if (!p || p.admissionDraft.validated) return;
+      const tname = (id) => (state.indicationTemplates.find((x) => x.id === id) || { name: "—" }).name;
+      if (indBase) {
+        const id = indBase.getAttribute("data-ind-base");
+        const prev = ENG.resolveIndications(p, state.indicationTemplates).base;
+        if (prev && prev.id === id && p.admission.indicationProfile === id) return;
+        p.admission.indicationProfile = id;
+        logAudit("Modelo de indicaciones", `${p.id} (${p.fullName})`, `${prev ? prev.name : "Sin modelo"} → ${tname(id)}`);
+      } else {
+        const id = indAddon.getAttribute("data-ind-addon");
+        const list = p.admission.indicationAddons || (p.admission.indicationAddons = []);
+        const has = list.includes(id);
+        p.admission.indicationAddons = has ? list.filter((x) => x !== id) : list.concat(id);
+        logAudit(has ? "Complemento de indicaciones quitado" : "Complemento de indicaciones sumado", `${p.id} (${p.fullName})`, tname(id));
+      }
+      saveState();
+      toast(p.admissionDraft.text ? "Indicaciones cambiadas: regenerá el borrador para aplicarlas." : "Se aplica al generar el borrador.");
+      render();
+      return;
+    }
+
     if (t.closest("#btn-add-tpl")) {
-      state.indicationTemplates.push({ id: `tpl-${Date.now()}`, name: "Nueva plantilla", text: "", active: true });
+      state.indicationTemplates.push({ id: `tpl-${Date.now()}`, kind: "addon", name: "Nuevo complemento", text: "", active: true });
       saveState();
       logAudit("Alta de plantilla de indicaciones", "Configuración", "Nueva plantilla");
       render();
@@ -3920,7 +4220,7 @@
       if (!p) return;
       openModal(
         `Cambio de nivel de cuidados · ${p.fullName}`,
-        `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. <span class="badge-confirm">Criterios de traslado a definir con el servicio</span></p>
+        `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. Lo decide el médico ${levelProtocolHint(true)}</p>
         <div class="form-grid">
           <div class="field"><label for="tr-sec">Nuevo nivel de cuidados</label><select class="select" id="tr-sec">${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === p.sector ? "selected" : ""}>${esc(levelOptionLabel(s))}${s.id === p.sector ? " (actual)" : ""}</option>`).join("")}</select></div>
           <div class="field"><label for="tr-date">Fecha del cambio</label><input class="input" id="tr-date" type="date" value="${ENG.REF_DATE}" min="${esc(((p.levelHistory || []).slice(-1)[0] || {}).date || p.admitDate || "")}" max="${ENG.REF_DATE}" /></div>
@@ -3941,10 +4241,10 @@
       const iso = p.isolation || {};
       openModal(
         `Aislamiento · ${p.fullName}`,
-        `<p class="field-hint" style="margin:0 0 12px">El aislamiento es independiente del nivel de cuidados: el bebé sigue en ${esc(p.sector ? sectorName(p.sector) : "su nivel")}. <span class="badge-confirm">Tipos a confirmar</span></p>
+        `<p class="field-hint" style="margin:0 0 12px">Es una indicación del paciente, no un sector: el bebé sigue en ${esc(p.sector ? sectorName(p.sector) : "su nivel")}. Se pueden combinar precauciones.</p>
         <label class="check-line"><input type="checkbox" id="iso-active" ${iso.active ? "checked" : ""} /> En aislamiento</label>
         <div class="form-grid">
-          <div class="field"><label for="iso-type">Tipo</label><select class="select" id="iso-type">${DATA.ISOLATION_TYPES.map((x) => `<option ${x === iso.type ? "selected" : ""}>${esc(x)}</option>`).join("")}</select></div>
+          <fieldset class="field iso-types"><legend>Precauciones</legend>${DATA.ISOLATION_TYPES.map((x) => `<label class="check-line"><input type="checkbox" name="iso-type" value="${esc(x)}" ${(iso.types || []).includes(x) ? "checked" : ""} /> ${esc(x)}${DATA.ISOLATION_HINTS[x] ? ` <span class="field-hint">· ${esc(DATA.ISOLATION_HINTS[x])}</span>` : ""}</label>`).join("")}</fieldset>
           <div class="field"><label for="iso-since">Desde</label><input class="input" id="iso-since" type="date" value="${esc(iso.since || ENG.REF_DATE)}" max="${ENG.REF_DATE}" /></div>
         </div>
         <div class="field"><label for="iso-reason">Motivo o germen</label><input class="input" id="iso-reason" value="${esc(iso.reason || "")}" placeholder="Ej. Hisopado de vigilancia positivo para KPC" /></div>`,
@@ -3960,9 +4260,11 @@
       if (!p) return;
       const before = isIsolated(p) ? isolationText(p) : "Sin aislamiento";
       const active = !!document.getElementById("iso-active")?.checked;
+      const types = Array.from(document.querySelectorAll('input[name="iso-type"]:checked')).map((x) => x.value);
+      if (active && !types.length) { toast("Marcá al menos una precaución."); return; }
       p.isolation = active
-        ? { active: true, type: document.getElementById("iso-type")?.value || "", reason: (document.getElementById("iso-reason")?.value || "").trim(), since: document.getElementById("iso-since")?.value || ENG.REF_DATE }
-        : { active: false, type: "", reason: "", since: "" };
+        ? { active: true, types, reason: (document.getElementById("iso-reason")?.value || "").trim(), since: document.getElementById("iso-since")?.value || ENG.REF_DATE }
+        : { active: false, types: [], reason: "", since: "" };
       saveState();
       logAudit(active ? "Indicación de aislamiento" : "Suspensión de aislamiento", `${p.id} (${p.fullName})`, `${before} → ${active ? `${isolationText(p)}${p.isolation.reason ? ` · ${p.isolation.reason}` : ""}` : "Sin aislamiento"}`);
       toast(active ? `${isolationText(p)} registrado.` : "Aislamiento suspendido.");
@@ -4172,6 +4474,20 @@
 
   // Administración: permisos por rol (se aplican al instante) y ayuda del rol en el alta de usuario.
   document.addEventListener("change", (e) => {
+    const rf = e.target.closest && e.target.closest("[data-rfield], [data-rextra]");
+    if (rf && ui.recDraft) {
+      const { vals, extra } = readReceptionForm();
+      ui.recDraft.vals = Object.assign(ui.recDraft.vals, vals);
+      ui.recDraft.extra = extra;
+      const body = document.querySelector(".modal-body");
+      const key = rf.getAttribute("data-rfield") || rf.getAttribute("data-rextra");
+      const opensBranch = key === "destination" || recFields().some((f) => f.showIf && f.showIf.key === key);
+      if (body && opensBranch) {
+        body.innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, ui.recDraft.source === "foto");
+        document.getElementById(rf.id)?.focus();
+      }
+      return;
+    }
     const cb = e.target.closest && e.target.closest("[data-perm-role]");
     if (cb) {
       const role = roleOf(cb.getAttribute("data-perm-role"));

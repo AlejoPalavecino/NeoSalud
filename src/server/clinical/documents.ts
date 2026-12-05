@@ -47,7 +47,14 @@ async function engineDraft(db: Db, kind: DocumentKind, rec: ClinicalRecord, toda
   const [settings, templates] = await Promise.all([getSettings(db), listTemplates(db, true)]);
   return {
     body: generateAdmissionDraft(rec, {
-      templates: templates.map((t) => ({ id: t.id, name: t.name, text: t.text })),
+      templates: templates.map((t) => ({
+        id: t.id,
+        name: t.name,
+        text: t.text,
+        kind: t.kind,
+        levels: t.levels,
+        requires: t.requires,
+      })),
       institution: { kaiserVersion: settings.kaiserVersion, eosIncidence: settings.eosIncidence },
     }),
     snapshot: admissionSnapshot(rec),

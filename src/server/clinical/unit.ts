@@ -94,6 +94,10 @@ export async function unitOverview(db: Db, asOf: string) {
   const byId = new Map(all.map((a) => [a.id, a]));
   const active = patients.filter((p) => p.active);
   const sectors = await careLevels(db);
+  const settings = await db.institutionSettings.findUnique({
+    where: { id: 1 },
+    select: { serviceBeds: true, levelProtocol: true },
+  });
 
   const unsignedAdm = patients.filter(
     (p) => p.status === "ingreso_incompleto" || (p.active && !p.admissionSigned),
@@ -157,7 +161,9 @@ export async function unitOverview(db: Db, asOf: string) {
     patients,
     active,
     sectors,
-    totalBeds: sectors.reduce((n, s) => n + s.capacity, 0),
+    /** Cunas del servicio, intercambiables entre niveles (no hay cunas por nivel). */
+    totalBeds: settings?.serviceBeds ?? 12,
+    levelProtocol: settings?.levelProtocol ?? null,
     admittedToday: patients.filter((p) => p.admitDate === asOf),
     dischargedToday: patients.filter((p) => p.dischargeDate === asOf),
     unsignedAdm,

@@ -16,6 +16,13 @@ const PATHS = {
       <path d="M9 11h6M9 15h4" />
     </>
   ),
+  baby: (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M6 21v-1a6 6 0 0 1 12 0v1" />
+      <path d="M10.5 7.5h.01M13.5 7.5h.01" />
+    </>
+  ),
   activity: <path d="M3 12h4l3-7 4 14 3-7h4" />,
   upload: (
     <>

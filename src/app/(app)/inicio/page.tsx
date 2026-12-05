@@ -105,8 +105,13 @@ export default async function InicioPage({
         <Kpi
           label="Internados"
           value={u.active.length}
-          note={`${Math.max(0, u.totalBeds - u.active.length)} cunas libres de ${u.totalBeds}`}
+          note={
+            u.active.length > u.totalBeds
+              ? `Sobreocupación: ${u.active.length - u.totalBeds} más que las ${u.totalBeds} cunas`
+              : `${u.totalBeds - u.active.length} cunas libres de ${u.totalBeds}`
+          }
           href="#mapa"
+          tone={u.active.length > u.totalBeds ? "action" : ""}
         />
         <Kpi
           label="Ingresos de hoy"
@@ -210,7 +215,7 @@ export default async function InicioPage({
         </section>
       </div>
 
-      <UnitMap sectors={u.sectors} active={u.active} canCreate={canCreate} />
+      <UnitMap sectors={u.sectors} active={u.active} totalBeds={u.totalBeds} canCreate={canCreate} />
     </>
   );
 }

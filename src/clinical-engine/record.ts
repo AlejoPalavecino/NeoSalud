@@ -30,7 +30,10 @@ export type ClinicalRecord = {
   dxSnomed: Readonly<Record<string, string>>;
   /** Término de los diagnósticos cargados solo con SNOMED CT. */
   dxCustom: Readonly<Record<string, { term?: string }>>;
+  /** Modelo base de indicaciones elegido (vacío = el del nivel actual). */
   indicationProfile: string | null;
+  /** Complementos de indicaciones elegidos (Respiratorio, Ictericia…). */
+  indicationAddons?: readonly string[];
   /** Resultados registrados de los predictores oficiales de Neocosur (0 a 1). */
   neocosurMort: string | null;
   neocosurHic: string | null;

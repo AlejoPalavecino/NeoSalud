@@ -14,7 +14,33 @@ import {
   summaryRows,
   type SheetId,
 } from "@/server/exports/excel";
-import { pseudonym } from "@/server/exports/pseudonym";
+
+// Columnas de la vista previa de la base maestra, por grupo (la clave de cada una es la de la descarga).
+const PREVIEW_COLUMNS = [
+  "id",
+  "nombre",
+  "codigo_anon",
+  "eg_semanas_dias",
+  "peso_nacer_g",
+  "nivel_actual",
+  "dias_uci",
+  "dias_uti1",
+  "dias_uti2",
+  "dias_ce",
+  "aislamiento_tipos",
+  "dias_vm",
+  "dias_cpap",
+  "dias_o2",
+  "dbp_jensen",
+  "dias_cvu",
+  "dias_cau",
+  "dias_picc",
+  "dias_cvc",
+  "dias_antibioticos",
+  "rop_peor_estadio",
+  "estadia_dias",
+  "estado",
+];
 
 export const metadata = { title: "Exportar · NeoSalud" };
 
@@ -97,38 +123,24 @@ export default async function ExportarPage({ searchParams }: { searchParams: Pro
 
   let preview: React.ReactNode;
   if (sheet === "metadatos") preview = <Table head={["Campo", "Valor"]} rows={metadataRows(d, exportedBy)} />;
-  else if (sheet === "base")
+  else if (sheet === "base") {
+    // Vista previa: las primeras columnas de cada grupo y el total (la descarga trae todas).
+    const table = full ? d.table : d.pseudoTable;
+    const idx = PREVIEW_COLUMNS.map((k) => table.headers.findIndex((h) => h[0] === k)).filter((i) => i >= 0);
     preview = (
-      <Table
-        head={[
-          "ID",
-          "Sexo",
-          "EG",
-          "Peso (g)",
-          "Fenton",
-          "INTERGROWTH",
-          "Días O2",
-          "DBP Jensen",
-          "Días-catéter",
-          "Estado",
-        ]}
-        rows={d.master.map((r) => [
-          <span key="id" className="mono">
-            {full ? r.code : pseudonym(r.code)}
-          </span>,
-          r.sex,
-          r.ga,
-          r.birthWeight ?? "",
-          r.fenton,
-          r.intergrowth,
-          r.o2Days,
-          r.dbpJensen,
-          r.catheterDays,
-          r.status,
-        ])}
-      />
+      <>
+        <p className="field-hint" style={{ margin: "0 0 10px" }}>
+          {table.headers.length} columnas por paciente: todas las variables del esquema más{" "}
+          {table.derived.length} derivadas. Acá se ven {idx.length}; la descarga trae todas. Vacío = sin
+          responder · NA = no aplica · SD = sin dato.
+        </p>
+        <Table
+          head={idx.map((i) => table.headers[i]![1])}
+          rows={table.rows.map((r) => idx.map((i) => r[i]))}
+        />
+      </>
     );
-  else if (sheet === "como-leer")
+  } else if (sheet === "como-leer")
     preview = (
       <Table
         head={["Valor en la celda", "Qué significa", "Cómo tratarlo en el análisis"]}

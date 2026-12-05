@@ -31,8 +31,8 @@ describe.skipIf(!hasDb)("censo e internaciones", () => {
     actor = { userId: u.id, role: u.role };
     await db.sector.createMany({
       data: [
-        { id: "UCIN", name: "UCIN", capacity: 8 },
-        { id: "Intermedios", name: "Intermedios", capacity: 10 },
+        { id: "UCIN", name: "UCIN" },
+        { id: "Intermedios", name: "Intermedios" },
       ],
     });
   });

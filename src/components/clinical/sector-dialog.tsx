@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { changeCareLevelAction } from "@/app/(app)/pacientes/[code]/actions";
 import { levelLabel, type CareLevel, type LevelStep } from "@/clinical-engine/care-levels";
+import { LevelProtocolHint } from "./level-protocol-hint";
 import { LevelTrail } from "./level-trail";
 
 // Cambio de nivel de cuidados con fecha y motivo obligatorio (maqueta: modal «Cambio de nivel de
@@ -14,6 +15,7 @@ export function CareLevelDialog({
   levels,
   history,
   today,
+  protocolUrl,
 }: {
   code: string;
   fullName: string;
@@ -21,6 +23,7 @@ export function CareLevelDialog({
   levels: CareLevel[];
   history: readonly LevelStep[];
   today: string;
+  protocolUrl?: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const [state, action, pending] = useActionState(changeCareLevelAction, undefined);
@@ -60,8 +63,7 @@ export function CareLevelDialog({
                 <input type="hidden" name="code" value={code} />
                 <p className="field-hint" style={{ margin: "0 0 12px" }}>
                   Hoy está en <strong>{currentName}</strong>. El cambio queda en el recorrido del paciente con
-                  fecha y motivo.{" "}
-                  <span className="badge-confirm">Criterios de traslado a definir con el servicio</span>
+                  fecha y motivo. Lo decide el médico <LevelProtocolHint url={protocolUrl} inline />
                 </p>
                 <div className="form-grid">
                   <div className="field">

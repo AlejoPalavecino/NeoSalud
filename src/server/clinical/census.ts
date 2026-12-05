@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   ALL_SECTIONS,
+  FIELD_BY_KEY,
   isEmpty,
   pruneClosedBranches,
   SECTION_BY_ID,
@@ -161,48 +162,88 @@ export async function createQuickAdmission(
     if (data[k] !== null && data[k] !== undefined) values[k] = data[k] as FieldValue;
 
   return db.$transaction(async (tx) => {
-    if (data.sectorId) {
-      const sector = await tx.sector.findFirst({ where: { id: data.sectorId, active: true } });
-      if (!sector) throw new Error("Nivel de cuidados inexistente o inactivo");
-    }
-    const code = await nextAdmissionCode(tx, now.getUTCFullYear());
-    const patient = await tx.patient.create({ data: { fullName: data.fullName } });
-    const admission = await tx.admission.create({
-      data: { code, patientId: patient.id, sectorId: data.sectorId ?? null, createdById: actor.userId },
+    const created = await insertAdmission(tx, actor, {
+      fullName: data.fullName,
+      sectorId: data.sectorId ?? null,
+      values,
+      startAt: data.admitDate ? dateAt(data.admitDate) : now,
+      now,
     });
-    for (const [section, sectionData] of splitBySection(values))
-      await tx.recordSection.create({
-        data: { admissionId: admission.id, section, data: sectionData, updatedById: actor.userId },
-      });
-    await tx.recordSection.create({
-      data: { admissionId: admission.id, section: META_SECTION, data: {}, updatedById: actor.userId },
-    });
-    if (data.sectorId)
-      await tx.sectorStay.create({
-        data: {
-          admissionId: admission.id,
-          sectorId: data.sectorId,
-          byUserId: actor.userId,
-          reason: "Ingreso",
-          startAt: data.admitDate ? dateAt(data.admitDate) : now,
-        },
-      });
-    await syncPromoted(tx, admission.id, values);
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
       action: "admission.create",
       entity: "admission",
-      entityId: code,
+      entityId: created.code,
       ip: client.ip,
       diff: { fullName: data.fullName, ...values, sectorId: data.sectorId ?? null },
     });
-    return { id: admission.id, code };
+    return created;
   });
+}
+
+/**
+ * Crea paciente, internación, secciones con los valores dados, «_meta» y el primer período en el nivel.
+ * Lo usan el ingreso rápido y «Internar» desde Recepciones; la auditoría la escribe quien llama.
+ */
+export async function insertAdmission(
+  tx: Tx,
+  actor: Actor,
+  input: {
+    fullName: string;
+    sectorId: string | null;
+    values: Record<string, FieldValue>;
+    meta?: Record<string, unknown>;
+    startAt: Date;
+    now: Date;
+  },
+): Promise<{ id: string; code: string }> {
+  const { fullName, sectorId, values } = input;
+  if (sectorId) {
+    const sector = await tx.sector.findFirst({ where: { id: sectorId, active: true } });
+    if (!sector) throw new Error("Nivel de cuidados inexistente o inactivo");
+  }
+  const code = await nextAdmissionCode(tx, input.now.getUTCFullYear());
+  const patient = await tx.patient.create({ data: { fullName } });
+  const admission = await tx.admission.create({
+    data: { code, patientId: patient.id, sectorId, createdById: actor.userId },
+  });
+  for (const [section, sectionData] of splitBySection(values))
+    await tx.recordSection.create({
+      data: { admissionId: admission.id, section, data: sectionData, updatedById: actor.userId },
+    });
+  await tx.recordSection.create({
+    data: {
+      admissionId: admission.id,
+      section: META_SECTION,
+      data: (input.meta ?? {}) as object,
+      updatedById: actor.userId,
+    },
+  });
+  if (sectorId)
+    await tx.sectorStay.create({
+      data: {
+        admissionId: admission.id,
+        sectorId,
+        byUserId: actor.userId,
+        reason: "Ingreso",
+        startAt: input.startAt,
+      },
+    });
+  await syncPromoted(tx, admission.id, values);
+  return { id: admission.id, code };
 }
 
 // ---------------------------------------------------------------------------------------------
 // Guardado de una sección con control de versión y poda de ramas en TODA la ficha.
+
+/** Regla clínica o de negocio incumplida: el mensaje se muestra tal cual a quien carga. */
+export class ClinicalRuleError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClinicalRuleError";
+  }
+}
 
 export class VersionConflictError extends Error {
   constructor(
@@ -249,6 +290,20 @@ export async function saveSection(
       else merged[f.key] = v;
     }
     const { values, discarded } = pruneClosedBranches(merged, clinicalContext(merged));
+
+    // Dato único: lo tomado de Recepciones se carga una sola vez y no se edita en la ficha.
+    const meta = rows.find((r) => r.section === META_SECTION)?.data as
+      { fromReception?: { code: string; keys: string[] } } | undefined;
+    const fromRec = meta?.fromReception;
+    if (fromRec) {
+      const touched = fromRec.keys.filter(
+        (k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(values[k] ?? null),
+      );
+      if (touched.length)
+        throw new ClinicalRuleError(
+          `${touched.map((k) => `«${FIELD_BY_KEY.get(k)?.label ?? k}»`).join(", ")}: se tomó de Recepciones (${fromRec.code}) y no se edita en la ficha.`,
+        );
+    }
 
     // Escribe la sección guardada y cualquier otra que la poda haya cambiado.
     const nextBySection = splitBySection(values);
@@ -360,12 +415,17 @@ export async function changeCareLevel(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Aislamiento (transversal al nivel): tipo, motivo o germen y fecha de inicio; o suspensión.
+// Aislamiento (transversal al nivel): precauciones combinables, motivo o germen y fecha de inicio;
+// o suspensión.
 
 const isolationInput = z.discriminatedUnion("active", [
   z.object({
     active: z.literal(true),
-    type: z.enum(ISOLATION_TYPES, { message: "Elegí el tipo de aislamiento" }),
+    types: z
+      .array(z.enum(ISOLATION_TYPES, { message: "Precaución de aislamiento inválida" }))
+      .min(1, "Marcá al menos una precaución")
+      // Sin repetidas y en el orden de la lista (Contacto + Gotas, nunca Gotas + Contacto).
+      .transform((ts) => ISOLATION_TYPES.filter((t) => ts.includes(t))),
     reason: z.string().trim().max(300).optional().default(""),
     since: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha inválida"),
   }),
@@ -388,19 +448,19 @@ export async function setIsolation(
       throw new Error("El aislamiento se indica a un paciente internado");
     const before = {
       active: a.isolationActive,
-      type: a.isolationType,
+      types: a.isolationTypes,
       reason: a.isolationReason,
       since: isoDate(a.isolationSince),
     };
     const after = data.active
-      ? { active: true, type: data.type, reason: data.reason || null, since: data.since }
-      : { active: false, type: null, reason: null, since: null };
+      ? { active: true, types: data.types as string[], reason: data.reason || null, since: data.since }
+      : { active: false, types: [] as string[], reason: null, since: null };
     if (!before.active && !after.active) return;
     await tx.admission.update({
       where: { id: admissionId },
       data: {
         isolationActive: after.active,
-        isolationType: after.type,
+        isolationTypes: after.types,
         isolationReason: after.reason,
         isolationSince: after.since ? new Date(`${after.since}T00:00:00Z`) : null,
       },
@@ -418,7 +478,7 @@ export async function setIsolation(
 }
 
 // ---------------------------------------------------------------------------------------------
-// Sección «_meta»: diagnósticos, perfil de indicaciones y resultados oficiales registrados.
+// Sección «_meta»: diagnósticos, modelo y complementos de indicaciones y resultados oficiales.
 
 const snomedCode = z.string().regex(/^\d{6,18}$/, "Código SNOMED CT inválido (solo números, 6 a 18 dígitos)");
 const officialScore = z
@@ -436,6 +496,10 @@ export const metaPatchSchema = z
     dxSnomed: z.record(z.string(), snomedCode),
     dxCustom: z.record(z.string(), z.object({ term: z.string().trim().min(3).max(200) })),
     indicationProfile: z.string().max(60).nullable(),
+    indicationAddons: z
+      .array(z.string().max(60))
+      .max(10)
+      .transform((ids) => [...new Set(ids)]),
     kaiserOfficial: officialScore,
     neocosurMort: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
     neocosurHic: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
@@ -462,6 +526,30 @@ export async function saveMeta(
     for (const c of data.diagnoses) if (c.startsWith("SCT:")) snomedCode.parse(c.slice(4));
   }
   return db.$transaction(async (tx) => {
+    // El modelo tiene que ser un modelo base activo y los complementos, complementos activos.
+    if (data.indicationProfile || data.indicationAddons?.length) {
+      const tpls = await tx.indicationTemplate.findMany({ where: { active: true } });
+      const kindOf = (id: string) => tpls.find((t) => t.id === id)?.kind;
+      if (data.indicationProfile && kindOf(data.indicationProfile) !== "base")
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["indicationProfile"],
+            message: "Modelo de indicaciones inexistente",
+            input: data.indicationProfile,
+          },
+        ]);
+      const bad = (data.indicationAddons ?? []).filter((id) => kindOf(id) !== "addon");
+      if (bad.length)
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["indicationAddons"],
+            message: "Complemento de indicaciones inexistente",
+            input: bad,
+          },
+        ]);
+    }
     const row = await tx.recordSection.findUnique({
       where: { admissionId_section: { admissionId, section: META_SECTION } },
     });

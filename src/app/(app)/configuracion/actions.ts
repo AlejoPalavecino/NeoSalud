@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/server/access";
 import { currentClient } from "@/server/auth";
 import { userMessage } from "@/server/clinical/actions-support";
-import { saveFinanciers, saveSectorCapacity, saveSettings, saveTemplate } from "@/server/config/settings";
+import { saveFinanciers, saveServiceBeds, saveSettings, saveTemplate } from "@/server/config/settings";
 import { prisma } from "@/server/db/client";
 
 export type ConfigState = { error?: string; message?: string } | undefined;
@@ -36,17 +36,16 @@ export async function saveSettingsAction(_p: ConfigState, form: FormData): Promi
 export async function saveSectorsAction(_p: ConfigState, form: FormData): Promise<ConfigState> {
   const s = await requirePermission("manageConfig");
   try {
-    const client = await currentClient();
-    for (const [k, v] of form.entries())
-      if (k.startsWith("cap:"))
-        await saveSectorCapacity(
-          prisma,
-          { userId: s.user.id, role: s.user.role },
-          k.slice(4),
-          Number(v),
-          client,
-        );
-    return done("Cunas de los niveles de cuidado guardadas.");
+    await saveServiceBeds(
+      prisma,
+      { userId: s.user.id, role: s.user.role },
+      {
+        serviceBeds: String(form.get("serviceBeds") ?? ""),
+        levelProtocol: String(form.get("levelProtocol") ?? ""),
+      },
+      await currentClient(),
+    );
+    return done("Cunas del servicio guardadas.");
   } catch (e) {
     return { error: userMessage(e) };
   }

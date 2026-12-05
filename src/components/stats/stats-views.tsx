@@ -1,4 +1,5 @@
 import type { Statistics, Tally } from "@/clinical-engine/statistics";
+import { serviceOccupancy } from "@/clinical-engine/care-levels";
 import {
   byGaTab,
   fmtFrac,
@@ -186,7 +187,14 @@ export function SummaryTab({ st }: { st: Statistics }) {
   );
 }
 
-export function PopulationTab({ data }: { data: ReturnType<typeof populationTab> }) {
+export function PopulationTab({
+  data,
+  occupancy,
+}: {
+  data: ReturnType<typeof populationTab>;
+  /** Del servicio entero (no de la cohorte filtrada): internados hoy sobre las cunas del servicio. */
+  occupancy: ReturnType<typeof serviceOccupancy>;
+}) {
   const s = data.stays;
   return (
     <div className="stats-grid">
@@ -222,6 +230,10 @@ export function PopulationTab({ data }: { data: ReturnType<typeof populationTab>
       </Panel>
       <Panel title="Internados por nivel de cuidados" sub="Ocupación actual de los internados de la cohorte">
         <Bars items={data.sectors} total={0} />
+        <p className="field-hint" style={{ marginTop: 10 }}>
+          Ocupación del servicio: {occupancy.active} internados / {occupancy.beds} cunas
+          {occupancy.pct === null ? "" : ` (${occupancy.pct} %)`}
+        </p>
       </Panel>
       <Panel
         title="Días de internación por nivel de cuidados"

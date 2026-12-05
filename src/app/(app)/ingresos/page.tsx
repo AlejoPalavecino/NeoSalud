@@ -51,6 +51,7 @@ export default async function IngresosPage({ searchParams }: { searchParams: Pro
                 sectors={unit.sectors.map((s) => ({ id: s.id, name: s.name, description: s.description }))}
                 presetSector={sector}
                 today={today}
+                protocolUrl={unit.levelProtocol}
               />
             </div>
           </section>

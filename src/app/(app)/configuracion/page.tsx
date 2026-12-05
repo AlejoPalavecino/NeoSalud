@@ -114,35 +114,70 @@ export default async function ConfigPage() {
             <div>
               <h2 className="panel-title">Niveles de cuidado y cunas</h2>
               <p className="panel-sub">
-                Se clasifica por nivel de cuidados, no por sector físico. El aislamiento es aparte y puede
-                indicarse en cualquier nivel <span className="badge-confirm">Cunas a confirmar</span>
+                Las cunas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es
+                aparte y puede indicarse en cualquier nivel
               </p>
             </div>
           </div>
           <div className="panel-body">
             <ConfigForm action={saveSectorsAction} canEdit={canEdit}>
               <div className="form-grid">
-                {sectors.map((s) => (
-                  <div className="field" key={s.id}>
-                    <label htmlFor={`cap-${s.id}`}>Cunas de {s.name}</label>
-                    <input
-                      className="input num"
-                      id={`cap-${s.id}`}
-                      name={`cap:${s.id}`}
-                      type="number"
-                      min={0}
-                      max={60}
-                      defaultValue={s.capacity}
-                    />
-                    <span className="field-hint">
-                      {s.description && s.description !== s.name ? `${s.description} · ` : ""}
-                      {occupancy.find((o) => o.sectorId === s.id)?._count ?? 0} internados ahora,{" "}
-                      {isolated.find((o) => o.sectorId === s.id)?._count ?? 0} en aislamiento
-                    </span>
-                  </div>
-                ))}
+                <div className="field">
+                  <label htmlFor="inst-beds">Cunas del servicio</label>
+                  <input
+                    className="input num"
+                    id="inst-beds"
+                    name="serviceBeds"
+                    type="number"
+                    min={1}
+                    max={80}
+                    defaultValue={settings.serviceBeds}
+                  />
+                  <span className="field-hint">
+                    {occupancy.reduce((n, o) => n + o._count, 0)} internados hoy
+                  </span>
+                </div>
+                <div className="field field-wide">
+                  <label htmlFor="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
+                  <input
+                    className="input"
+                    id="inst-protocol"
+                    name="levelProtocol"
+                    type="url"
+                    defaultValue={settings.levelProtocol ?? ""}
+                    placeholder="https://…"
+                  />
+                  <span className="field-hint">
+                    Si se carga, «Ver protocolo» aparece junto a cada selector de nivel
+                  </span>
+                </div>
               </div>
             </ConfigForm>
+            <div className="table-wrap" style={{ marginTop: 14 }}>
+              <table className="clinical-table">
+                <thead>
+                  <tr>
+                    <th>Nivel de cuidados</th>
+                    <th>Internados</th>
+                    <th>En aislamiento</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sectors.map((s) => (
+                    <tr key={s.id}>
+                      <td>
+                        {s.name}
+                        {s.description && s.description !== s.name && (
+                          <span className="field-hint"> · {s.description}</span>
+                        )}
+                      </td>
+                      <td className="num">{occupancy.find((o) => o.sectorId === s.id)?._count ?? 0}</td>
+                      <td className="num">{isolated.find((o) => o.sectorId === s.id)?._count ?? 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </div>
@@ -183,10 +218,11 @@ export default async function ConfigPage() {
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h2 className="panel-title">Plantillas de indicaciones</h2>
+            <h2 className="panel-title">Modelos de indicaciones</h2>
             <p className="panel-sub">
-              Se eligen en Ingreso con «Perfil de indicaciones» y llenan la sección 6 del borrador (editable).
-              Una indicación por línea
+              Al final del ingreso se elige un modelo (UCI, UTI o Básico; por defecto el del nivel actual) y
+              se suman complementos. Llenan la sección 6 del borrador (editable). Una indicación por línea;
+              las plantillas nuevas son complementos
             </p>
           </div>
         </div>
@@ -202,7 +238,16 @@ export default async function ConfigPage() {
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor={`tpl-name-${t?.id ?? "nueva"}`}>
-                      {t ? "Nombre" : "Nueva plantilla"}{" "}
+                      {t ? "Nombre" : "Nuevo complemento"}{" "}
+                      {t && (
+                        <span className="tpl-kind">
+                          {t.kind === "base"
+                            ? `Modelo · ${t.levels.map((l) => sectors.find((s) => s.id === l)?.name ?? l).join(", ")}`
+                            : t.requires === "respSupport"
+                              ? "Complemento · solo con soporte respiratorio"
+                              : "Complemento"}
+                        </span>
+                      )}{" "}
                       {t?.example && <span className="badge-confirm">ejemplo</span>}
                     </label>
                     <input

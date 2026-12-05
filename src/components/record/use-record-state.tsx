@@ -58,6 +58,7 @@ export function useRecordState({
       dxSnomed: meta.dxSnomed ?? {},
       dxCustom: meta.dxCustom ?? {},
       indicationProfile: meta.indicationProfile ?? null,
+      indicationAddons: meta.indicationAddons ?? [],
       neocosurMort: meta.neocosurMort ?? null,
       neocosurHic: meta.neocosurHic ?? null,
       coverage: {

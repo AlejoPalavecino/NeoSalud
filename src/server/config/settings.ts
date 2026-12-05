@@ -63,25 +63,45 @@ export async function saveSettings(
   });
 }
 
-export async function saveSectorCapacity(
+const bedsSchema = z.object({
+  serviceBeds: z.coerce
+    .number({ message: "Cunas del servicio: escribí un número" })
+    .int("Cunas del servicio: número entero")
+    .min(1, "El servicio necesita al menos 1 cuna")
+    .max(80, "Máximo 80 cunas"),
+  levelProtocol: z
+    .string()
+    .trim()
+    .max(500)
+    .refine(
+      (v) => v === "" || /^https?:\/\/\S+$/i.test(v),
+      "El enlace al protocolo tiene que empezar con https://",
+    )
+    .transform((v) => v || null),
+});
+
+/** Cunas del servicio (intercambiables entre niveles) y enlace al protocolo de categorización. */
+export async function saveServiceBeds(
   db: Db,
   actor: Actor,
-  sectorId: string,
-  capacity: number,
+  input: z.input<typeof bedsSchema>,
   client: Client,
 ) {
-  const n = z.coerce.number().int().min(0, "Mínimo 0").max(60, "Máximo 60").parse(capacity);
+  const data = bedsSchema.parse(input);
   await db.$transaction(async (tx) => {
-    const before = await tx.sector.findUniqueOrThrow({ where: { id: sectorId } });
-    await tx.sector.update({ where: { id: sectorId }, data: { capacity: n } });
+    const before = await tx.institutionSettings.findUniqueOrThrow({ where: { id: 1 } });
+    await tx.institutionSettings.update({ where: { id: 1 }, data });
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
-      action: "config.sector_saved",
+      action: "config.service_beds_saved",
       entity: "config",
-      entityId: sectorId,
+      entityId: "cunas",
       ip: client.ip,
-      diff: { capacity: { from: before.capacity, to: n } },
+      diff: {
+        from: { serviceBeds: before.serviceBeds, levelProtocol: before.levelProtocol },
+        to: data,
+      },
     });
   });
 }

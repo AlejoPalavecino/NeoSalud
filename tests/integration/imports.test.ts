@@ -82,7 +82,7 @@ describe.skipIf(!hasDb)("lote de importación", () => {
       },
     });
     actor = { userId: u.id, role: u.role };
-    await db.sector.createMany({ data: [{ id: "UTI2", name: "UTI 2", rank: 3, capacity: 8 }] });
+    await db.sector.createMany({ data: [{ id: "UTI2", name: "UTI 2", rank: 3 }] });
   });
 
   /** Paciente ficticio existente: HC-91355, M, 22/11/2026, temperatura 36,5. */

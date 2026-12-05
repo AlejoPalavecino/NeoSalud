@@ -8,12 +8,17 @@ import type { Db, Tx } from "@/server/db/client";
 
 export const META_SECTION = "_meta";
 
+export type FromReception = { code: string; date: string; keys: string[] };
+
 export type MetaData = {
   diagnoses?: string[];
   dischargeDiagnoses?: string[];
   dxSnomed?: Record<string, string>;
   dxCustom?: Record<string, { term?: string }>;
   indicationProfile?: string | null;
+  indicationAddons?: string[];
+  /** Datos que vinieron de Recepciones al internar: se muestran leídos y no se editan en la ficha. */
+  fromReception?: FromReception;
   neocosurMort?: string | null;
   neocosurHic?: string | null;
   /** Resultado registrado de la calculadora Kaiser oficial (/1000), para comparar con el calculado. */
@@ -79,7 +84,7 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     })),
     isolation: {
       active: a.isolationActive,
-      type: a.isolationType,
+      types: a.isolationTypes,
       reason: a.isolationReason,
       since: isoDate(a.isolationSince),
     },
@@ -91,6 +96,7 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     dxSnomed: meta.dxSnomed ?? {},
     dxCustom: meta.dxCustom ?? {},
     indicationProfile: meta.indicationProfile ?? null,
+    indicationAddons: meta.indicationAddons ?? [],
     neocosurMort: meta.neocosurMort ?? null,
     neocosurHic: meta.neocosurHic ?? null,
     timelines: timelines as unknown as ClinicalRecord["timelines"],

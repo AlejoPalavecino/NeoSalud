@@ -2649,3 +2649,31 @@ body.is-login .main-canvas { padding-top: 0; }
   margin-bottom: 16px;
 }
 .care-summary-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 10px; }
+
+/* Aislamiento: precauciones combinables */
+.iso-types { border: 0; padding: 0; margin: 0 0 12px; grid-column: 1 / -1; }
+.iso-types legend { font-weight: 600; margin-bottom: 6px; }
+.iso-types .check-line { display: flex; align-items: baseline; gap: 6px; margin: 4px 0; }
+
+/* Indicaciones: modelo por nivel + complementos */
+.ind-section { margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--line, #e5e7eb); }
+.ind-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
+.ind-label { min-width: 64px; font-weight: 600; }
+.ind-row .yn-btn { min-width: 0; padding-inline: 14px; }
+.tpl-kind { font-size: 12px; opacity: .8; white-space: nowrap; }
+
+/* Recepciones */
+.rec-filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.rec-filters .input { min-width: 260px; }
+.kpi-static { cursor: default; }
+.badge-soft { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--surface-sunken); color: var(--text-muted, inherit); }
+.modal-dialog.modal-wide { width: min(1100px, 96vw); max-width: none; }
+.rec-photo-split { display: grid; grid-template-columns: minmax(260px, 1fr) 1.3fr; gap: 18px; align-items: start; }
+@media (max-width: 820px) { .rec-photo-split { grid-template-columns: 1fr; } }
+.rec-photo { width: 100%; height: auto; border-radius: 8px; box-shadow: var(--shadow-soft); }
+.rec-photo .ph-bg { fill: #fbf8ef; stroke: #d9d2bd; }
+.rec-photo .ph-t { font: 700 15px Lexend, sans-serif; fill: #2b2b2b; }
+.rec-photo .ph-l { font: 12px "Atkinson Hyperlegible Next", sans-serif; fill: #555; }
+.rec-photo .ph-r { stroke: #b9b2a0; stroke-width: 1; }
+.rec-photo .ph-h { font: italic 17px "Segoe Print", "Bradley Hand", cursive; fill: #1d3d8f; }
+.from-reception { color: var(--accent-dark, inherit); }

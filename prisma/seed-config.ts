@@ -5,7 +5,15 @@ import type { PrismaClient } from "../src/generated/prisma/client";
 
 type Config = {
   financiers: Record<string, string[]>;
-  templates: { id: string; name: string; text: string; active: boolean }[];
+  templates: {
+    id: string;
+    name: string;
+    text: string;
+    kind: string;
+    levels: string[];
+    requires: string | null;
+    active: boolean;
+  }[];
 };
 
 export async function seedConfig(prisma: PrismaClient) {
@@ -25,6 +33,9 @@ export async function seedConfig(prisma: PrismaClient) {
         id: t.id,
         name: t.name,
         text: t.text,
+        kind: t.kind,
+        levels: t.levels,
+        requires: t.requires,
         active: t.active !== false,
         example: true,
         sortOrder: i,
