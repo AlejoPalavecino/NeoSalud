@@ -1,9 +1,10 @@
-import { generateInternmentSummary } from "@/clinical-engine/drafts";
+import { generateInternmentSummary, indicationsSheet } from "@/clinical-engine/drafts";
 import { getSettings } from "@/server/config/settings";
 import type { Db } from "@/server/db/client";
 import { DOCX_MIME, textToDocx } from "./docx";
 import { documentHtml, documentPlainText, PdfUnavailableError, renderPdf, type PdfInput } from "./pdf";
-import { loadAdmissions } from "./record";
+import { documentHistory } from "./documents";
+import { arDateTime, loadAdmissions } from "./record";
 
 // Descargas de documentos clínicos en PDF, Word o vista de impresión (docs/12 PED-19, PED-20, D12).
 // El PDF y el Word salen del mismo texto; las rutas autorizan y auditan cada descarga.
@@ -87,6 +88,51 @@ export async function summaryDownload(db: Db, code: string, cutDate: string, tod
     code: a.record.code,
     file: `${a.record.code}-resumen-internacion-${cutDate}`,
     audit: { cutDate },
+  };
+}
+
+/**
+ * Hoja de indicaciones provisoria (PED-21, D23): la sección 6 del documento de ingreso vigente (firmado o
+ * borrador), tal cual. Sin documento o sin esa sección, NoIndicationsError. No escribe nada salvo la
+ * auditoría (en la ruta).
+ */
+export class NoIndicationsError extends Error {}
+
+export async function indicationsDownload(db: Db, code: string) {
+  const [a] = await loadAdmissions(db, { code });
+  if (!a) return null;
+  const doc = (await documentHistory(db, a.id, "admission")).filter((d) => d.status !== "amended").at(-1);
+  const signed = doc?.status === "validated";
+  const body = doc
+    ? indicationsSheet(a.record, {
+        text: doc.body,
+        signed,
+        signedBy: doc.validatedBy?.fullName ?? null,
+        signedAt: doc.validatedAt ? arDateTime(doc.validatedAt) : null,
+      })
+    : null;
+  if (!doc || !body)
+    throw new NoIndicationsError(
+      "La hoja necesita el documento de ingreso con su sección «6. INDICACIONES».",
+    );
+  const settings = await getSettings(db);
+  const input: PdfInput = {
+    institution: settings.name,
+    title: "Hoja de indicaciones",
+    patient: { fullName: a.record.fullName, code: a.record.code, hc: a.raw.patient.hc },
+    body,
+    status: "indications",
+    signer: null,
+    validatedAt: null,
+    sha256: null,
+    amendReason: null,
+    generatedAt: new Date(),
+  };
+  return {
+    input,
+    code: a.record.code,
+    file: `${a.record.code}-indicaciones${signed ? "" : "-borrador"}`,
+    audit: { document: doc.id, status: doc.status },
   };
 }
 

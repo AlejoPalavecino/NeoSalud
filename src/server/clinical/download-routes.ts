@@ -5,6 +5,8 @@ import { prisma } from "@/server/db/client";
 import {
   documentDownload,
   downloadResponse,
+  indicationsDownload,
+  NoIndicationsError,
   summaryDownload,
   SummaryRuleError,
   type Format,
@@ -75,5 +77,25 @@ export async function handleSummaryDownload(
   }
   if (!d) return new Response("No encontrado", { status: 404 });
   await audit(auth.session, "document.summary", d.code, { ...d.audit, format });
+  return downloadResponse(format, d.input, d.file);
+}
+
+/** Hoja de indicaciones provisoria (PED-21, D23), del ingreso vigente. */
+export async function handleIndicationsDownload(code: string, format: Format): Promise<Response> {
+  const auth = await authorized();
+  if ("error" in auth) return auth.error;
+  let d;
+  try {
+    d = await indicationsDownload(prisma, code);
+  } catch (e) {
+    if (e instanceof NoIndicationsError)
+      return new Response(e.message, {
+        status: 409,
+        headers: { "Content-Type": "text/plain; charset=utf-8" },
+      });
+    throw e;
+  }
+  if (!d) return new Response("No encontrado", { status: 404 });
+  await audit(auth.session, "document.indications", d.code, { ...d.audit, format });
   return downloadResponse(format, d.input, d.file);
 }

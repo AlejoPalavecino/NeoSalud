@@ -61,3 +61,16 @@ describe("texto del Word", () => {
     }
   });
 });
+
+// PED-21 provisoria (D23): la hoja no tiene firma propia ni marca de documento; lleva su aclaración.
+describe("hoja de indicaciones", () => {
+  it("aclara que es provisoria en el PDF y en el Word, sin bloque de firma ni la nota del resumen", () => {
+    const input = { ...base, status: "indications" as const, signer: null, sha256: null, validatedAt: null };
+    for (const out of [documentPlainText(input), documentHtml(input)]) {
+      expect(out).toContain("Formato a confirmar con el servicio.");
+      expect(out).not.toContain("No constituye epicrisis ni alta.");
+      expect(out).not.toContain("Firmado por");
+      expect(out).not.toContain("BORRADOR — sin validez");
+    }
+  });
+});
