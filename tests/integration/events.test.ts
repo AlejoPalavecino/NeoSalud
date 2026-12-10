@@ -163,4 +163,55 @@ describe.skipIf(!hasDb)("cronologías y tablas seriadas", () => {
     // No se mezclan con los valores de la ficha.
     expect(Object.keys((await loadAdmission(db, admissionId))!.record.values)).not.toContain("growth");
   });
+
+  it("diagnóstico por sistema: guarda solo fecha, texto y observaciones; códigos y sistema se derivan", async () => {
+    // Un cliente que manda sistema o códigos no los impone: se descartan y se derivan del catálogo.
+    const e = await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "dxNeuro",
+      {
+        date: "2026-11-03",
+        dx: "  encefalopatia hipoxico-isquemica del recien nacido ",
+        notes: "Sarnat II",
+        system: "Respiratorio",
+        cie: "Z99.9",
+      },
+      null,
+      client,
+    );
+    const row = await db.clinicalEvent.findUniqueOrThrow({ where: { id: e.id } });
+    expect(row.kind).toBe("dxNeuro");
+    expect(Object.keys(row.data as object).sort()).toEqual(["date", "dx", "notes"]);
+    let rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.timelines.dxNeuro[0]).toMatchObject({
+      day: 2,
+      system: "Neurológico",
+      dx: "Encefalopatía hipóxico-isquémica del recién nacido",
+      cie: "P91.6",
+    });
+    expect(rec.timelines.dxResp).toEqual([]);
+
+    // Texto libre: sin código.
+    await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "dxNeuro",
+      { date: "2026-11-04", dx: "Convulsiones neonatales" },
+      null,
+      client,
+    );
+    rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.timelines.dxNeuro.find((r) => r.dx === "Convulsiones neonatales")).toMatchObject({
+      cie: null,
+      snomed: null,
+    });
+
+    // Sin diagnóstico no se guarda.
+    await expect(
+      saveEvent(db, actor, admissionId, "dxNeuro", { date: "2026-11-04", dx: "   " }, null, client),
+    ).rejects.toThrow(/Falta completar: Diagnóstico/);
+  });
 });

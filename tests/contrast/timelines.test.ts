@@ -1,27 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { normalizeRecord, timelineIssues } from "@/clinical-engine/timelines";
-import {
-  pruneRecord,
-  recordSchema,
-  TIMELINE_IDS,
-  TIMELINES,
-  type TimelineId,
-} from "@/clinical-schema/timelines";
+import { pruneRecord, recordSchema, TIMELINE_IDS, TIMELINES } from "@/clinical-schema/timelines";
+import { maquetaRecords } from "./lists";
 import { loadMaqueta } from "./maqueta";
 
-// Contraste con la maqueta: normalización y avisos de las 7 cronologías en los 30 pacientes ficticios.
+// Contraste con la maqueta: normalización y avisos de las cronologías en los 30 pacientes ficticios.
 
 const maqueta = loadMaqueta();
-const LIST: Record<TimelineId, string> = {
-  resp: "respEvents",
-  nutr: "nutrEvents",
-  iaas: "iaasEpisodes",
-  cath: "catheters",
-  tx: "transfusions",
-  rop: "ropExams",
-  surg: "surgeries",
-};
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const clean = (r: Record<string, any>) =>
   Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v === "" || v === undefined ? null : v]));
@@ -36,7 +21,7 @@ describe("contraste con la maqueta: cronologías", () => {
   it.each(TIMELINE_IDS)("%s: normalización y avisos iguales", (id) => {
     let records = 0;
     for (const p of patients) {
-      const list: any[] = p.hosp[LIST[id]] ?? [];
+      const list: any[] = maquetaRecords(p, id);
       const mine = list.map((r: any, i: number) =>
         normalizeRecord(id, { ...clean(r), id: r.id ?? `r${i}` }, p.birthDate),
       );
@@ -60,7 +45,8 @@ describe("contraste con la maqueta: cronologías", () => {
       ).toEqual(theirIssues);
       records += list.length;
     }
-    if (id !== "surg") expect(records).toBeGreaterThan(0);
+    // Sin cirugías ni diagnósticos cardiovasculares en la cohorte demo.
+    if (id !== "surg" && id !== "dxCardio") expect(records).toBeGreaterThan(0);
   });
 });
 
@@ -87,7 +73,7 @@ describe("registros de la cohorte ficticia contra el esquema", () => {
   it.each(TIMELINE_IDS)("%s: solo fallan los valores heredados conocidos", (id) => {
     const found: Record<string, Set<string>> = {};
     for (const p of patients)
-      for (const r of p.hosp[LIST[id]] ?? [])
+      for (const r of maquetaRecords(p, id))
         for (const f of TIMELINES[id].fields) {
           const v = r[f.key];
           if (!f.options || v === undefined || v === "") continue;

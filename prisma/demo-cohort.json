@@ -3732,6 +3732,14 @@
       "milk": "Calostro / leche materna",
       "ccKg": 60
      }
+    },
+    {
+     "kind": "dxInfec",
+     "data": {
+      "date": "2026-11-18",
+      "dx": "Sífilis congénita, sin otra especificación",
+      "notes": "Lesiones cutáneas; VDRL del RN reactiva"
+     }
     }
    ],
    "series": {
@@ -4111,6 +4119,30 @@
       "event": "Inicio de alimentación enteral",
       "milk": "Calostro / leche materna",
       "ccKg": 60
+     }
+    },
+    {
+     "kind": "dxResp",
+     "data": {
+      "date": "2026-11-21",
+      "dx": "Persistencia de la circulación fetal / hipertensión pulmonar",
+      "notes": "Ecocardiograma con HTP; inicia iNO"
+     }
+    },
+    {
+     "kind": "dxNeuro",
+     "data": {
+      "date": "2026-11-21",
+      "dx": "Encefalopatía hipóxico-isquémica del recién nacido",
+      "notes": "Sarnat II"
+     }
+    },
+    {
+     "kind": "dxNeuro",
+     "data": {
+      "date": "2026-11-22",
+      "dx": "Convulsiones neonatales",
+      "notes": "Controladas con fenobarbital"
      }
     }
    ],

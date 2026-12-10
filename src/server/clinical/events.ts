@@ -19,6 +19,10 @@ const DATE_FIELD: Record<TimelineId, string> = {
   tx: "date",
   rop: "date",
   surg: "date",
+  dxResp: "date",
+  dxCardio: "date",
+  dxInfec: "date",
+  dxNeuro: "date",
 };
 
 /** Limpia el formulario: vacíos a ausentes, números como número. */

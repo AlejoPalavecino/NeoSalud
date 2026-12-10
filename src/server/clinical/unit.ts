@@ -97,6 +97,10 @@ const TIMELINE_TAB: Record<string, string> = {
   tx: "hemato",
   rop: "prematurez",
   surg: "procedimientos",
+  dxResp: "respiratorio",
+  dxCardio: "cardio",
+  dxInfec: "infeccioso",
+  dxNeuro: "neuro",
 };
 
 export async function unitOverview(db: Db, asOf: string) {
