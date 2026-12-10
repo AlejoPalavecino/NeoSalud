@@ -1,3 +1,4 @@
+import type { TimelineId } from "@/clinical-schema/timelines";
 import {
   ADMISSION_SECTIONS,
   conditionMet,
@@ -50,7 +51,7 @@ export function admissionMissingCore(rec: ClinicalRecord) {
 
 /** Registro de una pestaña: una cronología o una tabla seriada. */
 export type TabPanel = {
-  id: "resp" | "nutr" | "iaas" | "cath" | "tx" | "rop" | "surg" | "growth" | "labs";
+  id: TimelineId | "growth" | "labs";
   /** Va antes de las preguntas del sistema. */
   before?: boolean;
   /** Pregunta que lo habilita: aparece cuando vale «Sí» (como en la referencia). */
@@ -68,9 +69,18 @@ export type HospitalizationTab = {
 
 // maqueta/app.js HE_TABS (sin «Resumen», que no tiene preguntas).
 export const HOSPITALIZATION_TABS: readonly HospitalizationTab[] = [
-  { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }] },
-  { id: "cardio", label: "Cardiovascular" },
-  { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }] },
+  // Diagnósticos por sistema (MEC-A): al final de su pestaña, sin pregunta que los habilite.
+  {
+    id: "respiratorio",
+    label: "Respiratorio",
+    panels: [{ id: "resp", before: true }, { id: "dxResp" }],
+  },
+  { id: "cardio", label: "Cardiovascular", panels: [{ id: "dxCardio" }] },
+  {
+    id: "infeccioso",
+    label: "Infeccioso",
+    panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }],
+  },
   {
     id: "nutricion",
     label: "Nutrición y crecimiento",
@@ -88,7 +98,7 @@ export const HOSPITALIZATION_TABS: readonly HospitalizationTab[] = [
       { id: "rop", when: "ropScreening" },
     ],
   },
-  { id: "neuro", label: "Neurológico" },
+  { id: "neuro", label: "Neurológico", panels: [{ id: "dxNeuro" }] },
   {
     id: "hemato",
     label: "Hematología",
