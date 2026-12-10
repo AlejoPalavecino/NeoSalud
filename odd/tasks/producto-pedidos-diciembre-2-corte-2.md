@@ -18,17 +18,17 @@ Pedido del 10/12/2026: «Arrancá con el producto del corte 2». Pone el product
 ## Tasks
 
 ### TASK-001 — Diagnósticos por sistema: datos, epicrisis y exportación
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Contraste en verde, incluidos los 4 rojos del corte 2 (epicrisis y exportación). Un diagnóstico guarda solo fecha, texto y observaciones; el sistema y los códigos se derivan; texto libre sin código; sin diagnóstico no se guarda. Punto 11 sin repetidos y sin observaciones; borradores viejos no quedan desfasados.
-- **Evidence:** Local, 10/12/2026: contraste con el corte 2 antes de los cambios, 4 rojos de 272 (`drafts` 2, `export-table` 2); después, `npx vitest run --exclude "tests/integration/**"` → 421/421 (incluye 10 nuevos en `src/clinical-engine/system-diagnoses.test.ts`). `pnpm typecheck`, eslint, depcruise, prettier y `pnpm build` en verde. Cohorte demo regenerada con los 4 diagnósticos de la maqueta. **Pendiente en CI:** el nuevo caso de `tests/integration/events.test.ts` (sin Docker local).
+- **Evidence:** Local, 10/12/2026: contraste con el corte 2 antes de los cambios, 4 rojos de 272 (`drafts` 2, `export-table` 2); después, `npx vitest run --exclude "tests/integration/**"` → 421/421 (incluye 10 nuevos en `src/clinical-engine/system-diagnoses.test.ts`). `pnpm typecheck`, eslint, depcruise, prettier y `pnpm build` en verde. Cohorte demo regenerada con los 4 diagnósticos de la maqueta. CI del PR #11 (run 48563577777, 10/12/2026): vitest con Postgres 499/499 (43 archivos), incluida «cronologías y tablas seriadas» 4/4 con el caso nuevo; migraciones y seed OK.
 - **Blocker:** none
 
 ### TASK-002 — Diagnósticos por sistema en las cuatro pestañas
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Panel «Diagnósticos · <sistema>» al final de Respiratorio, Cardiovascular, Infeccioso y Neurológico. Campo con el catálogo como lista y aviso en vivo (catálogo o texto libre). Las sugerencias abren el formulario precargado, no guardan solas y desaparecen cuando ya están cargadas. Título «Agregar diagnóstico · <sistema>».
-- **Evidence:** Tipos y build en verde. Sin navegador sobre el producto (necesita Postgres, sin Docker local). **Pendiente en CI:** e2e nuevo en `tests/e2e/internacion.spec.ts` (sugerencia precargada que no guarda al cancelar, código del catálogo, texto libre sin código).
+- **Evidence:** Tipos y build en verde. Sin navegador sobre el producto (necesita Postgres, sin Docker local). CI del PR #11 (run 48563577777): Playwright 35/35 (antes 34), incluido el e2e nuevo de `tests/e2e/internacion.spec.ts` (sugerencia precargada que no guarda al cancelar, código del catálogo, texto libre sin código).
 - **Blocker:** none
