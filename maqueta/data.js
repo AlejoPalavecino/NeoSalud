@@ -326,6 +326,15 @@
       "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
       "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
       "Hidratación y lactancia frecuente; control de peso y diuresis."
+    ].join("\n") },
+    // PED-18: precarga las indicaciones del egreso. Texto de ejemplo hasta recibir el del servicio (M8).
+    { id: "tpl-alta", kind: "discharge", name: "Indicaciones al alta", example: true, confirm: true, active: true, text: [
+      "Lactancia materna a demanda; si no es posible, fórmula según indicación.",
+      "Control pediátrico a las 48–72 h del alta y luego según calendario.",
+      "Seguimiento en consultorio de alto riesgo: _____",
+      "Pesquisas pendientes: _____",
+      "Consultar por guardia ante fiebre, rechazo del alimento, ictericia, dificultad respiratoria o somnolencia.",
+      "Dormir boca arriba, en su cuna, sin objetos blandos."
     ].join("\n") }
   ];
   // Textos de ejemplo que la maqueta trajo hasta el 10/12/2026: si siguen sin editar, se reemplazan

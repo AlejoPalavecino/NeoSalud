@@ -222,8 +222,8 @@ export default async function ConfigPage() {
             <h2 className="panel-title">Plantillas de indicaciones</h2>
             <p className="panel-sub">
               Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos.
-              Llenan la sección 6 del borrador (editable). Una indicación por línea; las plantillas nuevas son
-              complementos
+              Llenan la sección 6 del borrador (editable). «Indicaciones al alta» precarga las indicaciones
+              del egreso. Una indicación por línea; las plantillas nuevas son complementos
             </p>
           </div>
         </div>
@@ -265,9 +265,11 @@ export default async function ConfigPage() {
                             ? `Modelo · ${t.levels.map((l) => sectors.find((s) => s.id === l)?.name ?? l).join(", ")}`
                             : t.kind === "resp-block"
                               ? `Bloque de «Respiratorio» · ${t.modalities.join(", ")}`
-                              : t.requires === "respSupport"
-                                ? "Complemento · suma el bloque de la modalidad actual"
-                                : "Complemento"}
+                              : t.kind === "discharge"
+                                ? "Indicaciones al alta · precarga el egreso"
+                                : t.requires === "respSupport"
+                                  ? "Complemento · suma el bloque de la modalidad actual"
+                                  : "Complemento"}
                       </span>
                       {t?.example && <span className="badge-confirm">ejemplo</span>}
                       <label className="tpl-active">

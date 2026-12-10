@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { documentHtml } from "./pdf";
+import { documentHtml, documentPlainText } from "./pdf";
 
 const base = {
   institution: "Servicio de Neonatología",
@@ -30,5 +30,34 @@ describe("HTML del PDF", () => {
     const html = documentHtml({ ...base, status: "draft", signer: null, sha256: null, validatedAt: null });
     expect(html).toContain("BORRADOR — sin validez");
     expect(html).not.toContain("Firmado por");
+  });
+});
+
+// PED-20: el Word sale de documentPlainText; lleva el mismo cuerpo y las mismas marcas que el PDF.
+describe("texto del Word", () => {
+  it("firmado: cuerpo sin escapar, firma con matrícula, fecha y huella, sin marca de borrador", () => {
+    const t = documentPlainText({ ...base, status: "validated" });
+    expect(t).toContain("Linea 1\n<b>no es HTML</b> & más");
+    expect(t).toContain("Firmado por: Dra. Prueba · MN 1");
+    expect(t).toContain("Fecha y hora: 02/12/2026 12:00");
+    expect(t).toContain("a".repeat(64));
+    expect(t).not.toContain("BORRADOR");
+  });
+  it("borrador y versión enmendada llevan la misma marca que el PDF", () => {
+    for (const [status, mark] of [
+      ["draft", "BORRADOR — sin validez"],
+      ["amended", "VERSIÓN REEMPLAZADA POR UNA ENMIENDA"],
+    ] as const) {
+      expect(documentPlainText({ ...base, status })).toContain(mark);
+      expect(documentHtml({ ...base, status })).toContain(mark);
+    }
+  });
+  it("resumen sin alta: sin firma ni marca de borrador, con la aclaración en los dos formatos", () => {
+    const input = { ...base, status: "summary" as const, signer: null, sha256: null, validatedAt: null };
+    for (const out of [documentPlainText(input), documentHtml(input)]) {
+      expect(out).toContain("No constituye epicrisis ni alta.");
+      expect(out).not.toContain("BORRADOR");
+      expect(out).not.toContain("Firmado por");
+    }
   });
 });

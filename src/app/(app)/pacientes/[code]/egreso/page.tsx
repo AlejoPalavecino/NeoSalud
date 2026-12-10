@@ -5,6 +5,7 @@ import { hasPermission, requirePagePermission } from "@/server/access";
 import { documentHistory } from "@/server/clinical/documents";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
 import { todayAR } from "@/server/clinical/today";
+import { listTemplates } from "@/server/config/settings";
 import { prisma } from "@/server/db/client";
 
 export const metadata = { title: "Egreso y epicrisis · NeoSalud" };
@@ -14,7 +15,11 @@ export default async function EgresoPage({ params }: { params: Promise<{ code: s
   const code = decodeURIComponent((await params).code);
   const [a] = await loadAdmissions(prisma, { code });
   if (!a) notFound();
-  const history = await documentHistory(prisma, a.id, "epicrisis");
+  const [history, templates] = await Promise.all([
+    documentHistory(prisma, a.id, "epicrisis"),
+    listTemplates(prisma, true),
+  ]);
+  const tpl = templates.find((t) => t.kind === "discharge");
   const toDoc = (d: (typeof history)[number]) => ({
     ...d,
     validatedAt: d.validatedAt?.toISOString() ?? null,
@@ -36,6 +41,7 @@ export default async function EgresoPage({ params }: { params: Promise<{ code: s
         canSign={await hasPermission(session, "signDocuments")}
         current={current ? toDoc(current) : null}
         history={history.filter((d) => d.status === "amended").map(toDoc)}
+        dischargeTemplate={tpl ? { id: tpl.id, name: tpl.name, text: tpl.text, example: tpl.example } : null}
       />
     </PatientFrame>
   );

@@ -213,7 +213,7 @@ export function useRecordState({
     [status],
   );
 
-  return { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill };
+  return { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill, status };
 }
 
 export function RecordNotices({
