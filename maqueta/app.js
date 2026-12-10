@@ -979,6 +979,7 @@
             ${canEdit && !admSigned ? `<button class="btn btn-secondary" type="button" id="btn-gen-adm-draft" ${ui.draftLoading === "admission" ? "disabled" : ""}>${ui.draftLoading === "admission" ? '<span class="spinner" aria-hidden="true"></span>Generando...' : "Generar borrador"}</button>` : ""}
             <button class="btn btn-secondary" type="button" id="btn-preview-adm-pdf" ${ui.draftLoading === "admission" ? "disabled" : ""}>Vista impresión</button>
             <button class="btn btn-secondary" type="button" id="btn-dl-adm" ${ui.draftLoading === "admission" || !p.admissionDraft.text ? "disabled" : ""}>Descargar ingreso</button>
+            <button class="btn btn-secondary" type="button" id="btn-dl-ind" ${ui.draftLoading === "admission" || !ENG.indicationsSheet(p) ? `disabled title="Necesita el ingreso con su sección «6. INDICACIONES»"` : ""}>Hoja de indicaciones</button>
             ${admSigned
               ? amendButtonHtml("admission", r)
               : `<button class="btn btn-primary" type="button" id="btn-sign-adm" ${!r.permissions.signDraft || ui.draftLoading === "admission" ? "disabled" : ""}>Validar ingreso</button>`}
@@ -3744,6 +3745,19 @@
       detail: `Fecha de corte ${ENG.fmtDate(cutDate)}`
     };
   }
+  // Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección 6 del ingreso, tal cual.
+  function indicationsDocument(p) {
+    const signed = !!(p.admissionDraft || {}).validated;
+    return {
+      title: "Hoja de indicaciones",
+      text: ENG.indicationsSheet(p) || "",
+      file: `Indicaciones_${slug(p.id)}${signed ? "" : "_borrador"}`,
+      audit: "Descarga de la hoja de indicaciones",
+      detail: signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar"
+    };
+  }
+  const docFor = (kind, p, cutDate) =>
+    kind === "summary" ? summaryDocument(p, cutDate) : kind === "indications" ? indicationsDocument(p) : admissionDocument(p);
   function openDocumentDownload(kind) {
     const p = activePatient();
     if (!p) return;
@@ -3754,7 +3768,7 @@
         <input class="input" type="date" id="doc-cut" value="${ENG.REF_DATE}" min="${esc(p.admitDate || p.birthDate || "")}" max="${ENG.REF_DATE}" />
         <p class="field-hint">Hoy por defecto. Solo cuentan los registros hasta esa fecha.</p>
       </div>` : "";
-    const doc = kind === "summary" ? summaryDocument(p, ENG.REF_DATE) : admissionDocument(p);
+    const doc = docFor(kind, p, ENG.REF_DATE);
     openModal(
       `Descargar · ${doc.title}`,
       `${cutHtml}<div id="doc-preview" class="doc-preview">${esc(doc.text)}</div>`,
@@ -3775,7 +3789,7 @@
   function downloadDocument(format) {
     const p = activePatient();
     if (!p || !ui.docDl) return;
-    const doc = ui.docDl.kind === "summary" ? summaryDocument(p, ui.docDl.cutDate) : admissionDocument(p);
+    const doc = docFor(ui.docDl.kind, p, ui.docDl.cutDate);
     logAudit(doc.audit, `${p.id} (${p.fullName})`, `${doc.detail} · ${format === "docx" ? "Word (.docx)" : "PDF"}`);
     saveState();
     if (format === "docx") {
@@ -4232,6 +4246,8 @@
 
     const bDlAdm = document.getElementById("btn-dl-adm");
     if (bDlAdm) bDlAdm.onclick = () => openDocumentDownload("admission");
+    const bDlInd = document.getElementById("btn-dl-ind");
+    if (bDlInd) bDlInd.onclick = () => openDocumentDownload("indications");
     const bDlSum = document.getElementById("btn-dl-summary");
     if (bDlSum) bDlSum.onclick = () => openDocumentDownload("summary");
 

@@ -117,3 +117,21 @@ Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió a
 - **CI del PR #14 (10/12/2026):** fallaba el contraste (`tests/contrast`) porque esta rama no tenía el producto del corte 3 (PR #13, sin fusionar) ni el punto 3 nuevo. Se fusionó `claude/producto-pedidos-diciembre-2-corte-3` y se portó PED-17 al producto: `admissionNarrative` en `src/clinical-engine/drafts.ts` (punto 3 y foto de desfasaje), `ClinicalRecord.signedAdmission` cargado por el servidor desde el ingreso validado vigente con nombre de quien firmó, y el contraste lo toma de la maqueta. Local: vitest 440/440 (contraste de borradores 30/30), tsc, eslint, depcruise, prettier y build en verde; caso nuevo en `tests/integration/documents.test.ts` (solo corre en CI con Postgres).
 - **Para el producto (resto):** PDF con Gotenberg y .docx en el servidor desde el mismo texto; auditoría de cada descarga; la plantilla «discharge» como tipo nuevo de plantilla; el resumen sin alta como generador puro en `src/clinical-engine/drafts.ts`.
 
+
+### TASK-012 — Corte 5 provisorio: hoja de indicaciones imprimible (PED-21, D23)
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** «Hoja de indicaciones» en el ingreso arma la sección «6. INDICACIONES» del documento de ingreso, copiada tal cual (mismas líneas y orden, sugerencias con su rótulo, hasta el separador o el final del texto). Lleva «Formato provisorio · A confirmar», los datos del paciente y el origen: ingreso firmado con fecha y quién firmó, o borrador sin validar con «BORRADOR · SIN VALIDAR» y «_borrador» en el archivo. Sin documento o sin el título de la sección 6 no se arma y el botón queda deshabilitado con el motivo. Se descarga en PDF o Word, queda en la auditoría y no modifica al paciente. M1 sigue abierto: la hoja definitiva se hace con el Excel del servicio.
+- **Evidence:** Local, 10/12/2026.
+  - `node maqueta/tests/verificar-documentos.js` en verde, con 12 chequeos nuevos de la hoja: firmado, borrador, sin documento, sin título, sugerencias, sin separador y sin mutar al paciente.
+  - Mutación: si se ignora el separador, falla «corta en el separador, sin el pie del ingreso».
+  - Las otras `verificar-*.js` siguen en verde. El contraste con el producto (`tests/contrast`, 318/318) no cambia: los generadores existentes no se tocaron.
+  - Navegador (localhost:5180, Dra. Elena Torres):
+    - Agustina Medina, con borrador: la vista previa trae la sección 6 tal cual, con «BORRADOR · SIN VALIDAR» y «Tomado del borrador del ingreso, sin validar.».
+    - Word → `Indicaciones_NEO_2026_000013_borrador.docx`, con auditoría «Descarga de la hoja de indicaciones · Del borrador del ingreso, sin validar · Word (.docx)».
+    - Lucas Pereyra, sin borrador: botón deshabilitado con el motivo.
+    - Consola sin errores.
+  - El PDF usa la misma impresión que las otras descargas y no se verificó con emulación de impresión.
+- **Blocker:** none
+- **Para confirmar con el usuario:** si la hoja se puede emitir desde un borrador sin firmar (hoy sí, como el ingreso de PED-20) o solo desde el ingreso firmado.

@@ -125,5 +125,43 @@ const paras = [...parts["word/document.xml"].matchAll(/<w:p\/>|<w:p>.*?<w:t xml:
 check(paras.join("\n") === docText, "el .docx tiene el mismo texto que el documento, línea por línea");
 check(X.crc32(new TextEncoder().encode("123456789")) === 0xcbf43926, "CRC-32 contra el valor de referencia");
 
-console.log(`Documentos: punto 3, resumen sin alta y Word · ${fails ? fails + " fallas" : "todo verde"}`);
+// 5) PED-21 provisoria (D23) · la hoja copia la sección 6 del ingreso tal cual, dice de dónde sale y
+// no se arma sin esa sección.
+{
+  const p = clone(signed);
+  const before = JSON.stringify(p);
+  const sheet = E.indicationsSheet(p);
+  const lines6 = admText.split("\n");
+  const i6 = lines6.findIndex((l) => /^6\.\s*INDICACIONES/.test(l));
+  const iEnd = lines6.findIndex((l, i) => i > i6 && /^-{10,}$/.test(l));
+  const expected = lines6.slice(i6, iEnd);
+  while (!expected[expected.length - 1].trim()) expected.pop();
+  check(sheet.includes(expected.join("\n")), "hoja: la sección 6 del ingreso, línea por línea y en el mismo orden");
+  check(sheet.includes("Tomado del ingreso firmado el 02/11/2026 10:00 por Dra. Ficticia."), "hoja: origen con fecha y quién firmó");
+  check(sheet.includes("Formato provisorio · A confirmar"), "hoja: marcada como provisoria");
+  check(!sheet.includes("BORRADOR"), "hoja de ingreso firmado: sin marca de borrador");
+  check(!sheet.includes("1. ANTECEDENTES MATERNOS"), "hoja: no trae las secciones 1 a 5");
+  check(!sheet.includes("Borrador generado por la aplicación"), "hoja: corta en el separador, sin el pie del ingreso");
+  check(JSON.stringify(p) === before, "hoja: no modifica al paciente");
+  const withSug = clone(signed);
+  withSug.admissionDraft.text = admText.replace(/\n\n-{10,}/, "\n\nSugerencias automáticas (revisar):\n- Algo a revisar\n\n" + "-".repeat(64));
+  check(E.indicationsSheet(withSug).includes("Sugerencias automáticas (revisar):\n- Algo a revisar"), "hoja: las sugerencias conservan su rótulo");
+  const noSep = clone(signed);
+  noSep.admissionDraft.text = admText.split(/\n-{10,}/)[0] + "\nNota final del médico";
+  check(E.indicationsSheet(noSep).includes("Nota final del médico"), "hoja: sin separador, copia hasta el final del texto");
+
+  const draft = clone(signed);
+  draft.admissionDraft = { text: admText, validated: false };
+  const ds = E.indicationsSheet(draft);
+  check(ds.includes("BORRADOR · SIN VALIDAR") && ds.includes("Tomado del borrador del ingreso, sin validar."), "hoja de borrador: marcada y con su origen");
+
+  const none = clone(signed);
+  none.admissionDraft = { text: "" };
+  check(E.indicationsSheet(none) === null, "hoja: sin documento de ingreso no se arma");
+  const gone = clone(signed);
+  gone.admissionDraft.text = admText.replace(/^6\.\s*INDICACIONES.*$/m, "Indicaciones a mano");
+  check(E.indicationsSheet(gone) === null, "hoja: sin el título de la sección 6 no se arma (no se rearma desde plantillas)");
+}
+
+console.log(`Documentos: punto 3, resumen sin alta, Word y hoja de indicaciones · ${fails ? fails + " fallas" : "todo verde"}`);
 process.exit(fails ? 1 : 0);
