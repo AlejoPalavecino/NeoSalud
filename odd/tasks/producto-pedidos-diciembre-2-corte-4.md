@@ -40,7 +40,7 @@ Pedido del 10/12/2026: «Dale, portá el resto del corte 4 al producto». El pun
 ## Tasks
 
 ### TASK-001 — Resumen sin alta, Word y plantilla al alta en el producto
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Para los pacientes ficticios y la pantalla de egreso:
@@ -56,4 +56,5 @@ Pedido del 10/12/2026: «Dale, portá el resto del corte 4 al producto». El pun
   - tsc, eslint, depcruise, prettier y `pnpm build` en verde.
   - La pantalla del producto no se abrió localmente (sin Postgres).
   - Sin Postgres local: `tests/integration/downloads.test.ts` y `tests/e2e/documentos.spec.ts` corren en la CI del PR.
+  - CI del PR #15, commit 96f711d (runs 48619010341 y 48618946575, 10/12/2026): en verde. Vitest con Postgres 565/565, incluido `tests/integration/downloads.test.ts` (3 casos). Playwright 36/36: eran 35 y suma `tests/e2e/documentos.spec.ts`.
 - **Blocker:** none
