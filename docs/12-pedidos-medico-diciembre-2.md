@@ -293,7 +293,7 @@ Sin los Excel (M1), el usuario pidió una hoja imprimible provisoria («Hoja pro
 
 - **Contenido:** la sección «6. INDICACIONES DE INGRESO» del documento de ingreso, copiada tal cual (dato único). No se interpreta en drogas o bloques, no se reordena y no se calcula nada. «Sugerencias automáticas (revisar)» conserva su rótulo.
 - **Encabezado:** «Formato provisorio · A confirmar», datos del paciente que ya imprimen los otros documentos y el origen con su fecha: «Tomado del ingreso firmado el … por …» o «Tomado del borrador del ingreso, sin validar». Así, días después, no se lee como la indicación del día.
-- **Borrador:** se puede descargar, como el ingreso (PED-20), con «BORRADOR · SIN VALIDAR» en el encabezado y «borrador» en el nombre del archivo. Los `_____` sin completar se imprimen tal cual. *Queda para que el usuario lo confirme: si enfermería no debe recibir indicaciones sin firmar, se limita al ingreso firmado.*
+- **Borrador:** se puede descargar, como el ingreso (PED-20), con «BORRADOR · SIN VALIDAR» en el encabezado y «borrador» en el nombre del archivo. Los `_____` sin completar se imprimen tal cual. El usuario lo confirmó el 10/12/2026 («También borrador»).
 - **Sin sección 6:** si no hay documento de ingreso o el título «6. INDICACIONES» ya no está, la hoja no se arma y lo dice. Nunca se rearma desde las plantillas.
 - **Formato y auditoría:** PDF o Word, auditado como las otras descargas (quién, cuándo, formato y origen). No guarda nada más.
 

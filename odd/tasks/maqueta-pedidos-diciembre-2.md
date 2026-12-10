@@ -134,4 +134,4 @@ Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió a
     - Consola sin errores.
   - El PDF usa la misma impresión que las otras descargas y no se verificó con emulación de impresión.
 - **Blocker:** none
-- **Para confirmar con el usuario:** si la hoja se puede emitir desde un borrador sin firmar (hoy sí, como el ingreso de PED-20) o solo desde el ingreso firmado.
+- **Decisión del usuario (10/12/2026):** la hoja también se emite desde el borrador («También borrador»), marcada «BORRADOR · SIN VALIDAR».
