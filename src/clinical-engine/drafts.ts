@@ -533,6 +533,57 @@ const ADMISSION_TITLES = [
   "DIAGNÓSTICOS DE INGRESO",
 ];
 
+/** Documento de ingreso del que sale la hoja de indicaciones (signedAt ya en «AAAA-MM-DD HH:MM»). */
+export type IndicationsSource = {
+  text: string;
+  signed: boolean;
+  signedBy?: string | null;
+  signedAt?: string | null;
+};
+
+/** La sección «6. INDICACIONES» del texto del ingreso, hasta el separador o el final; sin título, null. */
+export function indicationsSection(text: string): string[] | null {
+  const lines = String(text || "").split("\n");
+  const start = lines.findIndex((l) => /^6\.\s*INDICACIONES/.test(l));
+  if (start < 0) return null;
+  let end = lines.findIndex((l, i) => i > start && /^-{10,}\s*$/.test(l));
+  if (end < 0) end = lines.length;
+  const body = lines.slice(start, end);
+  while (body.length && !body[body.length - 1]!.trim()) body.pop();
+  return body;
+}
+
+/**
+ * Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección 6 del documento de ingreso, copiada
+ * tal cual (dato único). No interpreta, no reordena ni calcula. Se rehace con el modelo del servicio
+ * (M1). Sin documento o sin esa sección no se arma: null.
+ */
+export function indicationsSheet(rec: ClinicalRecord, doc: IndicationsSource | null): string | null {
+  if (!doc?.text) return null;
+  const section = indicationsSection(doc.text);
+  if (!section) return null;
+  const v = rec.values;
+  const origin = doc.signed
+    ? `Tomado del ingreso firmado${doc.signedAt ? ` el ${fmtDate(doc.signedAt)}` : ""}${doc.signedBy ? ` por ${doc.signedBy}` : ""}.`
+    : "Tomado del borrador del ingreso, sin validar.";
+  return [
+    "HOJA DE INDICACIONES DE INGRESO · UNIDAD DE NEONATOLOGÍA",
+    "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.",
+    ...(doc.signed ? [] : ["BORRADOR · SIN VALIDAR"]),
+    "================================================================",
+    `Paciente: ${rec.fullName} | ID: ${rec.code} | HC: ${valOrMissing(v.hc)} | Sexo: ${sexLabel(v.sex)}`,
+    `EG: ${fmtGa(v.gaWeeks, v.gaDays)}${num(v.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(v.birthWeight)} | Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))}`,
+    origin,
+    "",
+    ...section,
+    "",
+    "----------------------------------------------------------------",
+    "Indicó (firma y sello): ____________________",
+    "Recibió enfermería (firma y hora): ____________________",
+    "Farmacia (firma y hora): ____________________",
+  ].join("\n");
+}
+
 /**
  * Punto 3 de la epicrisis (docs/12 PED-17, portado de admissionNarrative). Con ingreso firmado, su
  * texto de las secciones 1 a 5 tal cual (sin «6. INDICACIONES»); sin ingreso firmado, o si el texto

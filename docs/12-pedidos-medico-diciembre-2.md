@@ -288,11 +288,20 @@ La auditoría es una cadena con hash que calcula la aplicación (`src/server/aud
 
 Se descartó la alternativa de un paso de migración en TypeScript que escribiera un asiento por pregunta convertida: era más código y había que correrlo aparte del `prisma migrate deploy`.
 
+**D23 · Hoja de indicaciones provisoria (PED-21, aprobada el 10/12/2026).**
+Sin los Excel (M1), el usuario pidió una hoja imprimible provisoria («Hoja provisoria»). Se rehace cuando llegue el modelo del servicio. M1 sigue abierto y PED-21 no se da por cerrado.
+
+- **Contenido:** la sección «6. INDICACIONES DE INGRESO» del documento de ingreso, copiada tal cual (dato único). No se interpreta en drogas o bloques, no se reordena y no se calcula nada. «Sugerencias automáticas (revisar)» conserva su rótulo.
+- **Encabezado:** «Formato provisorio · A confirmar», datos del paciente que ya imprimen los otros documentos y el origen con su fecha: «Tomado del ingreso firmado el … por …» o «Tomado del borrador del ingreso, sin validar». Así, días después, no se lee como la indicación del día.
+- **Borrador:** se puede descargar, como el ingreso (PED-20), con «BORRADOR · SIN VALIDAR» en el encabezado y «borrador» en el nombre del archivo. Los `_____` sin completar se imprimen tal cual. El usuario lo confirmó el 10/12/2026 («También borrador»).
+- **Sin sección 6:** si no hay documento de ingreso o el título «6. INDICACIONES» ya no está, la hoja no se arma y lo dice. Nunca se rearma desde las plantillas.
+- **Formato y auditoría:** PDF o Word, auditado como las otras descargas (quién, cuándo, formato y origen). No guarda nada más.
+
 ### Pendientes del médico
 
 | # | Qué falta | Qué cambia | Mientras tanto |
 | :--- | :--- | :--- | :--- |
-| M1 | Los **dos Excel** de indicaciones (actual y propuesto). | Define si PED-21 es una plantilla de impresión o un módulo de indicaciones diarias. | PED-21 bloqueado. |
+| M1 | Los **dos Excel** de indicaciones (actual y propuesto). | Define si PED-21 es una plantilla de impresión o un módulo de indicaciones diarias. | Hoja provisoria con las indicaciones del ingreso (D23). |
 | M8 | Texto de la **plantilla de indicaciones al alta** y de **Ictericia**. | Contenido de PED-18 y del complemento Ictericia. | Texto de ejemplo «A confirmar». |
 
 ---
@@ -307,6 +316,6 @@ En la maqueta primero; cada corte se puede validar por separado con el médico.
 | 2 | MEC-A + PED-12 + diagnósticos en Respiratorio, Cardio y Neuro + punto 11 de PED-17 | D10 |
 | 3 | MEC-B: PED-11 (cardio), PED-14 (neuroimagen), PED-16 (metabólico), con migraciones y exportación | D9 |
 | 4 | PED-17 punto 3, PED-18, PED-19, PED-20 | D12, D13; M8 para el texto de alta |
-| 5 | PED-21 | M1 (bloqueante) |
+| 5 | PED-21: hoja provisoria (D23); la definitiva, con el Excel | M1 (para la definitiva) |
 
 El producto se pone al día con cada corte validado, en tareas de `odd/tasks/` con migración probada sobre datos preexistentes y contraste contra la maqueta (`tests/contrast`).

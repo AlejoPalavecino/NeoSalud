@@ -1,7 +1,13 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import { createQuickAdmission } from "@/server/clinical/census";
-import { documentDownload, summaryDownload, SummaryRuleError } from "@/server/clinical/downloads";
+import {
+  documentDownload,
+  indicationsDownload,
+  NoIndicationsError,
+  summaryDownload,
+  SummaryRuleError,
+} from "@/server/clinical/downloads";
 import { generateAdmissionDocument } from "@/server/clinical/documents";
 import { hasDb, resetDb, testPrisma } from "./db";
 
@@ -76,5 +82,26 @@ describe.skipIf(!hasDb)("resumen de internación sin alta e ingreso en Word", ()
     expect(d!.input.status).toBe("draft");
     expect(d!.input.body).toBe(doc.body);
     expect(d!.audit).toEqual({ document: doc.id, kind: "admission", status: "draft" });
+  });
+
+  it("hoja de indicaciones: sección 6 del ingreso vigente, con su origen, y nada sin esa sección", async () => {
+    await expect(indicationsDownload(db, code)).rejects.toThrow(NoIndicationsError);
+    const doc = await generateAdmissionDocument(db, actor, admissionId, client);
+    const before = await db.clinicalDocument.findMany({ where: { admissionId } });
+    const d = await indicationsDownload(db, code);
+    const section = doc.body.slice(doc.body.indexOf("6. INDICACIONES"), doc.body.indexOf("\n\n---"));
+    expect(d!.input.body).toContain(section);
+    expect(d!.input.body).toContain("Tomado del borrador del ingreso, sin validar.");
+    expect(d!.input.status).toBe("indications");
+    expect(d!.file).toBe(`${code}-indicaciones-borrador`);
+    expect(d!.audit).toEqual({ document: doc.id, status: "draft" });
+    expect(await db.clinicalDocument.findMany({ where: { admissionId } })).toEqual(before);
+    expect(await indicationsDownload(db, "NEO-0000-000000")).toBeNull();
+
+    await db.clinicalDocument.update({
+      where: { id: doc.id },
+      data: { body: doc.body.replace("6. INDICACIONES", "Indicaciones a mano") },
+    });
+    await expect(indicationsDownload(db, code)).rejects.toThrow(NoIndicationsError);
   });
 });

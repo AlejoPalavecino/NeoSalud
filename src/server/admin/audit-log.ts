@@ -42,6 +42,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "document.pdf": "Descarga de PDF",
   "document.docx": "Descarga en Word",
   "document.summary": "Resumen de internación (sin alta)",
+  "document.indications": "Hoja de indicaciones (provisoria)",
   "record.discharge_template": "Plantilla de indicaciones al alta aplicada",
   "config.settings_saved": "Configuración institucional",
   "config.sector_saved": "Cunas de un nivel de cuidados",

@@ -1341,6 +1341,57 @@
     ]);
   }
 
+  // Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección «6. INDICACIONES» del documento
+  // de ingreso, copiada tal cual (dato único). No interpreta, no reordena ni calcula. Se rehace cuando
+  // llegue el modelo del servicio (M1). Sin documento o sin esa sección, no se arma: devuelve null.
+  // doc = { text, signed, signedBy, signedAt } (signedAt ya formateado para leer).
+  function indicationsSection(text) {
+    const lines = String(text || "").split("\n");
+    const start = lines.findIndex((l) => /^6\.\s*INDICACIONES/.test(l));
+    if (start < 0) return null;
+    let end = lines.findIndex((l, i) => i > start && /^-{10,}\s*$/.test(l));
+    if (end < 0) end = lines.length;
+    const body = lines.slice(start, end);
+    while (body.length && !body[body.length - 1].trim()) body.pop();
+    return body;
+  }
+  function indicationsSheetText(head, doc) {
+    if (!doc || !doc.text) return null;
+    const section = indicationsSection(doc.text);
+    if (!section) return null;
+    const origin = doc.signed
+      ? `Tomado del ingreso firmado${doc.signedAt ? ` el ${doc.signedAt}` : ""}${doc.signedBy ? ` por ${doc.signedBy}` : ""}.`
+      : "Tomado del borrador del ingreso, sin validar.";
+    return [
+      "HOJA DE INDICACIONES DE INGRESO · UNIDAD DE NEONATOLOGÍA",
+      "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.",
+      ...(doc.signed ? [] : ["BORRADOR · SIN VALIDAR"]),
+      "================================================================",
+      ...head,
+      origin,
+      "",
+      ...section,
+      "",
+      "----------------------------------------------------------------",
+      "Indicó (firma y sello): ____________________",
+      "Recibió enfermería (firma y hora): ____________________",
+      "Farmacia (firma y hora): ____________________",
+    ].join("\n");
+  }
+  function indicationsSheet(p) {
+    const draft = p.admissionDraft || {};
+    const head = [
+      `Paciente: ${p.fullName} | ID: ${p.id} | HC: ${valOrMissing(p.hc)} | Sexo: ${sexLabel(p.sex)}`,
+      `EG: ${fmtGa(p.gaWeeks, p.gaDays)}${num(p.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(p.birthWeight)} | Ingreso: ${valOrMissing(fmtDate(p.admitDate))}`,
+    ];
+    return indicationsSheetText(head, {
+      text: draft.text,
+      signed: !!draft.validated,
+      signedBy: draft.validatedBy,
+      signedAt: draft.validatedAt ? fmtDate(draft.validatedAt) : "",
+    });
+  }
+
   // Punto 3 de la epicrisis (PED-17): con ingreso firmado, su texto de las secciones 1 a 5 tal cual
   // (sin «6. INDICACIONES»; solo se renumeran los títulos como 3.1…3.5). Sin ingreso firmado, o si su
   // texto ya no tiene esos títulos, un párrafo con frases fijas armado con los datos (no IA, ADR-001):
@@ -1773,6 +1824,8 @@
     generateEpicrisisDraft,
     admissionNarrative,
     generateInternmentSummary,
+    indicationsSheet,
+    indicationsSection,
     patientAtCut,
     computeStatistics,
     filterCohort,

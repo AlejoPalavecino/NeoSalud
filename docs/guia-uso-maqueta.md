@@ -89,6 +89,7 @@ Seis secciones que se pliegan: identificación y nacimiento, edad gestacional y 
 9. **Borrador:** sin cobertura ni procedencia; antecedentes maternos (edad, fórmula, patologías, serologías, medicación), parto y recepción, antropometría con las dos referencias, **examen físico por sistema** (respiratorio, cardiovascular, abdomen, neurológico, genitales) y la sección «Indicaciones de ingreso · Modelo X + complementos».
 10. **Desfasaje y enmienda:** en un ingreso firmado, cambiar una serología muestra qué cambió. El documento firmado no se toca: **Crear enmienda** pide un motivo y conserva la versión anterior.
 11. **Descargar ingreso** (PED-20): el mismo texto en **PDF** (en la maqueta, la impresión del navegador) o **Word (.docx)**. Un borrador sale con «BORRADOR · SIN VALIDAR» en el encabezado y «_borrador» en el nombre del archivo (*Agustina Medina* después de «Generar borrador»); uno firmado sale tal cual (*Mateo Cabrera*). Cada descarga queda en la auditoría.
+12. **Hoja de indicaciones** (PED-21, provisoria): la sección «6. INDICACIONES» del ingreso, tal cual, en **PDF** o **Word**, con «Formato provisorio · A confirmar» hasta que llegue el modelo del servicio. Dice de dónde sale (ingreso firmado, con fecha y quién firmó, o borrador sin validar) y deja espacios para la firma de quien indica, enfermería y farmacia. Sin ingreso, o si se borró el título de la sección 6, el botón queda deshabilitado. Cada descarga queda en la auditoría.
 
 **Preguntar:**
 
