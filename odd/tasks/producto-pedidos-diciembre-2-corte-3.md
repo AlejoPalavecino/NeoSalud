@@ -20,7 +20,7 @@ Pedido del 10/12/2026: «Sí, arrancá» (PR de producto del corte 3, apilado so
   - 20 columnas de exportación;
   - snapshot por contenido. Una clave ausente en el borrador viejo no cuenta como desfasaje.
 - **Opciones heredadas:** «Otro» (droga del ductus) y «Desconocido», «No aplica» y «No consignado» (ductus) se leen y se conservan, pero no se ofrecen en eventos nuevos (filtro `legacy` en el select).
-- **Migración de datos** `20261210130000_cronologias_mec_b`: SQL, sin asiento de auditoría (la cadena con hash la calcula la app). Es la revisión propuesta de D22, pendiente de aprobación (docs/12).
+- **Migración de datos** `20261210130000_cronologias_mec_b`: SQL, sin asiento de auditoría (la cadena con hash la calcula la app). Es la revisión de D22, aprobada por el usuario el 10/12/2026 («Sí, aprobar D22»; docs/12).
 
 ## Tasks
 

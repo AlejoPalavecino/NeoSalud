@@ -277,16 +277,16 @@ Resuelven lo que la spec deja abierto al pasar de preguntas a eventos sin invent
 | D19 | **Días con DVA** (PED-11) | No se calculan: los eventos registran el momento, no el inicio y el fin. Se informa «requirió DVA» y cuáles. Queda pendiente si el médico quiere inicio y fin. |
 | D20 | **Hidrocefalia sin estudios** (PED-14) | Se pregunta solo con al menos un estudio de neuroimagen. Si se borra el último, la respuesta se descarta con auditoría (cero datos huérfanos). |
 | D21 | **Diagnósticos metabólicos** (PED-16, MEC-A) | Quinto sistema de «Agregar diagnóstico», en la pestaña Metabólico. |
-| D22 | **Auditoría de la migración** (§4) | En la maqueta la migración corre en memoria al abrir y queda guardada con el primer cambio; no deja asiento. En el producto es una migración de base que se corre una vez y registra en auditoría cada pregunta convertida en evento, con su valor anterior. |
+| D22 | **Auditoría de la migración** (§4) | En la maqueta la migración corre en memoria al abrir y queda guardada con el primer cambio; no deja asiento. En el producto es una migración de base que se corre una vez y deja la procedencia en los datos, sin asiento de auditoría (revisada y aprobada el 10/12/2026, ver abajo). |
 
-**D22 · revisión propuesta en el producto (pendiente de aprobación).**
+**D22 · revisión en el producto (aprobada el 10/12/2026).**
 La auditoría es una cadena con hash que calcula la aplicación (`src/server/audit/audit.ts`). Una migración SQL no puede escribir asientos válidos en esa cadena, y sin producción todavía no hay datos reales para convertir. Por eso la migración `20261210130000_cronologias_mec_b` deja la procedencia en los datos, sin asiento de auditoría, igual que la migración del corte 1:
 
 - cada evento convertido lleva `migrated: "Sí"`, que el servidor conserva al editarlo;
 - las respuestas que no pasan a evento («No», «Desconocido»…) quedan tal cual en la sección `_prior`, que ninguna pantalla edita;
 - la hidrocefalia que quede sin estudios se descarta y se audita en el próximo guardado (D20).
 
-La alternativa es un paso de migración en TypeScript que escriba un asiento por pregunta convertida. Es más código y hay que correrlo aparte del `prisma migrate deploy`.
+Se descartó la alternativa de un paso de migración en TypeScript que escribiera un asiento por pregunta convertida: era más código y había que correrlo aparte del `prisma migrate deploy`.
 
 ### Pendientes del médico
 
