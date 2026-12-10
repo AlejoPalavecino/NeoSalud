@@ -1123,6 +1123,12 @@
     return `${cfg.item} del día ${rec.day !== undefined ? rec.day : rec.insertDay}`;
   }
 
+  function dxHintText(v) {
+    if (!String(v || "").trim()) return "Del catálogo toma CIE-10 y SNOMED CT; si no está, se guarda como texto libre.";
+    const m = TL.catalogMatch(v);
+    return m ? `Del catálogo: CIE-10 ${m.code}${m.snomed ? ` · SNOMED CT ${m.snomed}` : ""}` : "No está en el catálogo: se guarda como texto libre, sin código.";
+  }
+
   function tlFieldHtml(f, rec) {
     const v = rec[f.key] === undefined || rec[f.key] === null ? "" : rec[f.key];
     const id = `tlf-${f.key}`;
@@ -1136,10 +1142,9 @@
         </button>`).join("")}</div>`;
     } else if (f.type === "dx") {
       // Catálogo como lista desplegable del campo; lo que no coincida queda como texto libre (D10).
-      const match = TL.catalogMatch(v);
       control = `<input class="input" id="${id}" type="text" list="${id}-list" autocomplete="off" data-tlf="${f.key}" value="${esc(v)}" placeholder="Escribí para buscar en el catálogo o cargá texto libre" aria-describedby="${id}-hint" />
         <datalist id="${id}-list">${DATA.CIE10_CATALOG.map((d) => `<option value="${esc(d.label)}" label="${esc(d.code)}"></option>`).join("")}</datalist>
-        <span class="field-hint" id="${id}-hint">${v === "" ? "Del catálogo toma CIE-10 y SNOMED CT; si no está, se guarda como texto libre." : match ? `Del catálogo: CIE-10 ${esc(match.code)}${match.snomed ? ` · SNOMED CT ${esc(match.snomed)}` : ""}` : "No está en el catálogo: se guarda como texto libre, sin código."}</span>`;
+        <span class="field-hint" id="${id}-hint" aria-live="polite">${esc(dxHintText(v))}</span>`;
     } else if (f.type === "select") {
       const opts = optionTriples(f.options);
       if (v !== "" && !opts.some(([val]) => String(val) === String(v))) opts.push([v, `${v} (valor cargado)`, ""]);
@@ -1168,7 +1173,7 @@
     const cfg = TL.TIMELINES[kind];
     const fields = cfg.fields.filter((f) => !f.showIf || f.showIf(rec));
     openModal(
-      `${id ? "Editar" : "Agregar"} ${cfg.item} · ${cfg.title.split(" · ")[0].toLowerCase()}`,
+      cfg.system ? `${id ? "Editar" : "Agregar"} diagnóstico · ${cfg.system}` : `${id ? "Editar" : "Agregar"} ${cfg.item} · ${cfg.title.split(" · ")[0].toLowerCase()}`,
       `${error ? `<div class="banner banner-danger" role="alert"><div>${esc(error)}</div></div>` : ""}
        <div class="form-grid tl-form">${fields.map((f) => tlFieldHtml(f, rec)).join("")}</div>`,
       `${id ? `<button class="btn ${confirmDelete ? "btn-danger" : "btn-ghost"} tl-delete" type="button" id="tl-delete">${confirmDelete ? "Confirmar eliminación" : "Eliminar"}</button>` : ""}
@@ -1184,6 +1189,7 @@
     const { kind, id, rec } = ui.tlEdit;
     const cfg = TL.TIMELINES[kind];
     const visible = cfg.fields.filter((f) => !f.showIf || f.showIf(rec));
+    visible.filter((f) => typeof rec[f.key] === "string").forEach((f) => { rec[f.key] = rec[f.key].trim(); });
     const missing = visible.filter((f) => f.required && (rec[f.key] === "" || rec[f.key] === undefined));
     if (missing.length) {
       ui.tlEdit.error = `Falta completar: ${missing.map((f) => f.label).join(", ")}.`;
@@ -4899,13 +4905,19 @@
     const field = TL.TIMELINES[ui.tlEdit.kind].fields.find((x) => x.key === f.getAttribute("data-tlf"));
     ui.tlEdit.rec[field.key] = field.type === "number" ? (f.value === "" ? "" : Number(f.value)) : f.value;
     ui.tlEdit.error = "";
-    if (field.type === "select" || field.type === "date" || field.type === "dx") renderTimelineEditor(f.id);
+    if (field.type === "select" || field.type === "date") renderTimelineEditor(f.id);
   });
   document.addEventListener("input", (e) => {
     const f = e.target.closest && e.target.closest("[data-tlf]");
     if (!f || !ui.tlEdit || f.tagName === "SELECT") return;
     const field = TL.TIMELINES[ui.tlEdit.kind].fields.find((x) => x.key === f.getAttribute("data-tlf"));
     ui.tlEdit.rec[field.key] = field.type === "number" ? (f.value === "" ? "" : Number(f.value)) : f.value;
+    // El aviso de catálogo / texto libre se actualiza en el lugar: redibujar el modal al salir del
+    // campo se comería el primer clic en «Guardar».
+    if (field.type === "dx") {
+      const hint = document.getElementById(`${f.id}-hint`);
+      if (hint) hint.textContent = dxHintText(f.value);
+    }
   });
 
   // Static shell buttons
