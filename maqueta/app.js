@@ -151,6 +151,14 @@
     // Fototerapia pasó a ser rama de «Hiperbilirrubinemia» (10/12/2026). Con fototerapia «Sí» la
     // hiperbilirrubinemia está implícita; con «No» no se deduce nada y queda sin responder.
     if (h.hyperbili === undefined && h.phototherapy === "Sí") h.hyperbili = "Sí";
+    // Metabólico (PED-16, 10/12/2026): «Hipoglucemia = Sí» pasa a ser un evento sin fecha y con las
+    // preguntas de tratamiento sin responder. «No» queda como dato anterior (D14): no crea eventos
+    // ni dice nada de las otras alteraciones.
+    if (h.hypoglycemia === "Sí") {
+      h.metabEvents = h.metabEvents || [];
+      if (!h.metabEvents.some((e) => e.id === `metab-mig-${p.id}`)) h.metabEvents.unshift({ id: `metab-mig-${p.id}`, date: "", day: "", alteration: "Hipoglucemia", migrated: true });
+      delete h.hypoglycemia;
+    }
     // DBP a las 36 semanas: se calcula con la EG y los días de internación (no se inventa: internado
     // y sin llegar a las 36 semanas queda vacío).
     const ga = Number(p.gaWeeks);
@@ -1084,6 +1092,7 @@
                 <ul>${issues.map(([id, text]) => `<li>${esc(text)} ${canEdit ? `<button class="link-btn" type="button" data-tl-edit="${kind}" data-tl-id="${esc(id)}">Ir al ${esc(cfg.item)}</button>` : ""}</li>`).join("")}</ul>
               </div>
             </div>` : ""}
+          ${cfg.legacyNote && cfg.legacyNote(p) ? `<div class="banner banner-info"><div>${esc(cfg.legacyNote(p))}</div></div>` : ""}
           ${timelineDerivedHtml(kind, p)}
           ${suggestions.length ? `
             <div class="dx-suggest" role="group" aria-label="Sugerencias de diagnóstico">
@@ -1120,7 +1129,8 @@
   // Qué registro es, en palabras, para la auditoría.
   function tlAuditDetail(cfg, rec) {
     if (cfg.system) return `${cfg.system} · ${rec.dx || "sin diagnóstico"}${rec.cie ? ` (CIE-10 ${rec.cie})` : " (texto libre)"} · día ${rec.day}`;
-    return `${cfg.item} del día ${rec.day !== undefined ? rec.day : rec.insertDay}`;
+    const day = rec.day !== undefined ? rec.day : rec.insertDay;
+    return `${cfg.item} ${day === "" || day === undefined ? "sin fecha" : `del día ${day}`}${rec.alteration ? ` · ${rec.alteration}` : ""}`;
   }
 
   function dxHintText(v) {
@@ -1128,6 +1138,10 @@
     const m = TL.catalogMatch(v);
     return m ? `Del catálogo: CIE-10 ${m.code}${m.snomed ? ` · SNOMED CT ${m.snomed}` : ""}` : "No está en el catálogo: se guarda como texto libre, sin código.";
   }
+
+  // La fecha es obligatoria en registros nuevos; un evento migrado de una pregunta vieja puede
+  // seguir sin fecha (D15): no se obliga a inventarla al editarlo.
+  const tlRequired = (f, rec) => !!f.required && !(f.legacyOptional && rec.migrated);
 
   function tlFieldHtml(f, rec) {
     const v = rec[f.key] === undefined || rec[f.key] === null ? "" : rec[f.key];
@@ -1154,7 +1168,7 @@
       const attrs = [f.min !== undefined ? `min="${f.min}"` : "", f.max !== undefined ? `max="${f.max}"` : "", f.step ? `step="${f.step}"` : ""].join(" ");
       control = `<input class="input${f.type === "number" ? " num" : ""}" id="${id}" type="${type}" data-tlf="${f.key}" value="${esc(v)}" ${attrs} />`;
     }
-    return `<div class="field${f.wide || f.type === "tiles" ? " field-wide" : ""}"><label for="${id}" id="${id}-lab">${esc(f.label)}${f.required ? ' <span class="req" aria-label="obligatorio">*</span>' : ""}</label>${control}</div>`;
+    return `<div class="field${f.wide || f.type === "tiles" ? " field-wide" : ""}"><label for="${id}" id="${id}-lab">${esc(f.label)}${tlRequired(f, rec) ? ' <span class="req" aria-label="obligatorio">*</span>' : ""}</label>${control}</div>`;
   }
 
   function openTimelineEditor(kind, id, preset) {
@@ -1190,24 +1204,37 @@
     const cfg = TL.TIMELINES[kind];
     const visible = cfg.fields.filter((f) => !f.showIf || f.showIf(rec));
     visible.filter((f) => typeof rec[f.key] === "string").forEach((f) => { rec[f.key] = rec[f.key].trim(); });
-    const missing = visible.filter((f) => f.required && (rec[f.key] === "" || rec[f.key] === undefined));
+    const missing = visible.filter((f) => tlRequired(f, rec) && (rec[f.key] === "" || rec[f.key] === undefined));
     if (missing.length) {
       ui.tlEdit.error = `Falta completar: ${missing.map((f) => f.label).join(", ")}.`;
       renderTimelineEditor(`tlf-${missing[0].key}`);
       return;
     }
-    // Lo que quedó oculto por una respuesta no se guarda (cero datos huérfanos).
+    // Lo que quedó oculto por una respuesta no se guarda (cero datos huérfanos) y queda en la auditoría.
+    const pruned = cfg.fields.filter((f) => f.showIf && !f.showIf(rec) && rec[f.key] !== "" && rec[f.key] !== undefined && rec[f.key] !== null)
+      .map((f) => `${f.label} (${rec[f.key]})`);
     cfg.fields.filter((f) => f.showIf && !f.showIf(rec)).forEach((f) => { rec[f.key] = ""; });
     cfg.normalize(rec, p);
     const arr = p.hosp[cfg.list] || (p.hosp[cfg.list] = []);
     if (id) arr[arr.findIndex((r) => r.id === id)] = rec;
     else { rec.id = `${kind}-${Date.now()}`; arr.push(rec); }
     saveState();
-    logAudit(`${id ? "Edición" : "Alta"} en ${cfg.title}`, `${p.id} (${p.fullName})`, tlAuditDetail(cfg, rec));
+    logAudit(`${id ? "Edición" : "Alta"} en ${cfg.title}`, `${p.id} (${p.fullName})`, tlAuditDetail(cfg, rec) + (pruned.length ? ` · Descartado: ${pruned.join("; ")}` : ""));
+    pruneAfterTimelineChange(p, cfg);
     ui.tlEdit = null;
     closeModal();
     toast(`${cfg.item.charAt(0).toUpperCase() + cfg.item.slice(1)} guardado; totales recalculados.`);
     render();
+  }
+
+  // Preguntas que dependen de una cronología (p. ej. hidrocefalia, con al menos un estudio): si la
+  // cronología cambia y la rama se cierra, la respuesta se descarta con auditoría (D20).
+  function pruneAfterTimelineChange(p, cfg) {
+    const discarded = SCHEMA.discardClosedBranches(p);
+    if (discarded.length) {
+      saveState();
+      logAudit("Descarte de rama por cambio de cronología", `${p.id} (${p.fullName})`, `${cfg.title} · Subcampos descartados: ${discarded.map((d) => `${d.label} (${d.value})`).join("; ")}`);
+    }
   }
 
   function deleteTimelineRecord() {
@@ -1219,6 +1246,7 @@
     p.hosp[cfg.list] = (p.hosp[cfg.list] || []).filter((r) => r.id !== id);
     saveState();
     logAudit(`Baja en ${cfg.title}`, `${p.id} (${p.fullName})`, rec ? `${tlAuditDetail(cfg, rec)} · eliminado` : `${cfg.item} eliminado`);
+    pruneAfterTimelineChange(p, cfg);
     ui.tlEdit = null;
     closeModal();
     toast(`${cfg.item.charAt(0).toUpperCase() + cfg.item.slice(1)} eliminado.`);
@@ -1291,6 +1319,7 @@
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
     { id: "neuro", label: "Neurológico", panels: [{ id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
+    { id: "metabolico", label: "Metabólico", panels: [{ id: "metab" }, { id: "dxMetab" }] },
     { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
     { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
     { id: "epicrisis", label: "Epicrisis y egreso" }
@@ -1443,6 +1472,7 @@
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
       neuro: [`Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`],
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
+      metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
       procedimientos: [`Cirugías: ${(h.surgeries || []).length}`],
       epicrisis: [p.epicrisisDraft.validated ? "Epicrisis firmada" : isActive(p) ? "Se completa al dar el alta" : "Epicrisis sin firmar", p.discharge.condition ? `Condición: ${p.discharge.condition}` : null].filter(Boolean)

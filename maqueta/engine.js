@@ -509,6 +509,31 @@
     };
   }
 
+  // Alteraciones metabólicas (PED-16). «Hipoglucemia alguna vez» sale de los eventos; sin eventos,
+  // de la respuesta anterior «No» si la había (D14); si no, queda sin dato.
+  function deriveMetabolic(p) {
+    const h = p.hosp || {};
+    const ev = h.metabEvents || [];
+    const hypo = ev.filter((e) => e.alteration === "Hipoglucemia");
+    const hyper = ev.filter((e) => e.alteration === "Hiperglucemia");
+    const byAlteration = {};
+    ev.forEach((e) => { if (e.alteration) byAlteration[e.alteration] = (byAlteration[e.alteration] || 0) + 1; });
+    // Tratamiento: «Sí» si algún evento lo registra; «No» solo si todos los eventos lo responden «No».
+    const treated = (list, keys) => {
+      if (!list.length) return "";
+      if (list.some((e) => keys.some((k) => e[k] === "Sí"))) return "Sí";
+      return list.every((e) => keys.every((k) => e[k] === "No")) ? "No" : "";
+    };
+    return {
+      count: ev.length,
+      byAlteration,
+      hypoEver: hypo.length ? "Sí" : h.hypoglycemia === "No" ? "No" : "",
+      hypoIvTreated: treated(hypo, ["bolus", "flowUp"]),
+      hyperInsulin: treated(hyper, ["insulin"]),
+      summary: ev.length ? Object.entries(byAlteration).map(([k, n]) => `${k}${n > 1 ? ` (${n})` : ""}`).join(", ") : ""
+    };
+  }
+
   function deriveNutrition(p) {
     const events = [...(p.hosp.nutrEvents || [])].sort((a, b) => a.day - b.day);
     const enteralStart = events.find((e) => e.route === "Enteral" && Number(e.ccKg || 0) > 0);
@@ -683,6 +708,7 @@
       iaasEpisodes: String((p.hosp.iaasEpisodes || []).length),
       catheters: String((p.hosp.catheters || []).length),
       ropExams: String((p.hosp.ropExams || []).length),
+      metabEvents: String((p.hosp.metabEvents || []).length),
       sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | ")
     };
     if (S) {
@@ -695,6 +721,7 @@
 
   const FIELD_LABELS = {
     sysDiagnoses: "Diagnósticos por sistema",
+    metabEvents: "Alteraciones metabólicas",
     tempC: "Temperatura ingreso (°C)",
     birthWeight: "Peso al nacer (g)",
     gaWeeks: "Edad gestacional (sem)",
@@ -1048,6 +1075,10 @@
     ["dia_inicio_enteral", "Día de inicio enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.enteralStartDay === null ? "" : n.enteralStartDay; }],
     ["dia_100cc_kg", "Día de 100 cc/kg/día enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.day100cc === null ? "" : n.day100cc; }],
     ["dia_inicio_probioticos", "Día de inicio de probióticos", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.probioticsDay === null ? "" : n.probioticsDay; }],
+    ["hipoglucemia", "Hipoglucemia (alguna vez)", "Eventos metabólicos; sin eventos, la respuesta anterior «No» (D14)", (p) => deriveMetabolic(p).hypoEver],
+    ["hipoglucemia_tratamiento_ev", "Hipoglucemia con tratamiento EV", "Algún evento de hipoglucemia con bolo EV de dextrosa o aumento del flujo de glucosa", (p) => deriveMetabolic(p).hypoIvTreated],
+    ["hiperglucemia_insulina", "Hiperglucemia con insulina", "Algún evento de hiperglucemia que requirió insulina", (p) => deriveMetabolic(p).hyperInsulin],
+    ["alteraciones_metabolicas", "Alteraciones metabólicas (recuento)", "Eventos por alteración, «Alteración: n»", (p) => Object.entries(deriveMetabolic(p).byAlteration).map(([k, n]) => `${k}: ${n}`).join("; ")],
     // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
     ["diagnosticos_por_sistema", "Diagnósticos por sistema (internación)", "Diagnósticos agregados en las pestañas de hospitalización",
       (p) => systemDiagnoses(p).map((g) => g.items.map((r) => `${g.system}: ${sysDxText(r)}`).join("; ")).join("; ")],
@@ -1226,6 +1257,7 @@
     const r = deriveRespiratory(p);
     const n = deriveNutrition(p);
     const c = deriveCatheters(p);
+    const metab = deriveMetabolic(p);
     const rop = deriveRopWorst(p);
     const stay = getPatientStayDays(p);
     const d = p.discharge;
@@ -1325,6 +1357,7 @@
       "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
       `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${(h.transfusions || []).length || "sin registros"}.`,
       `Procedimientos quirúrgicos: ${surgTxt}`,
+      `Alteraciones metabólicas: ${metab.count ? `${metab.summary}${metab.hypoEver === "Sí" ? `; hipoglucemia con tratamiento EV: ${metab.hypoIvTreated || "sin responder"}` : ""}${metab.byAlteration.Hiperglucemia ? `; hiperglucemia con insulina: ${metab.hyperInsulin || "sin responder"}` : ""}` : metab.hypoEver === "No" ? "sin hipoglucemia (registro anterior)" : "sin registros"}.`,
       "",
       ...outcome,
       "",
@@ -1535,6 +1568,7 @@
     getPatientStayDays,
     deriveRespiratory,
     deriveNutrition,
+    deriveMetabolic,
     deriveCatheters,
     deriveRopWorst,
     admissionSnapshot,

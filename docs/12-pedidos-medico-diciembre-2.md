@@ -263,6 +263,21 @@ Las propuestas para los puntos ambiguos (D8–D13) fueron **aprobadas por el usu
 | D12 | **Formato de descarga** (PED-19, PED-20) | PDF y Word (.docx). |
 | D13 | **Resumen sin alta** (PED-19) | Descargable directo, con auditoría (quién, cuándo, fecha de corte), sin circuito de validación. |
 
+### Propuestas del corte 3 (MEC-B)
+
+Resuelven lo que la spec deja abierto al pasar de preguntas a eventos sin inventar ni perder datos. Se implementan así en la maqueta y el médico las valida al recorrerla.
+
+| # | Punto | Propuesta |
+| :--- | :--- | :--- |
+| D14 | **«No» de las preguntas viejas** | Se conserva como dato anterior, leído en la pestaña, y alimenta solo su derivada (p. ej. «Hipoglucemia = No» → «hipoglucemia alguna vez: No» mientras no haya eventos). No marca la cronología como completa ni crea eventos. |
+| D15 | **Eventos migrados sin fecha** | Quedan sin fecha («sin responder») con un aviso «Ir al registro». Al editarlos la fecha no es obligatoria; en eventos nuevos sí. Van al final del orden por día. |
+| D16 | **Cardiopatía congénita** (PED-11) | Se registra una vez por paciente, en la pestaña, arriba de la cronología, en vez de dentro del primer evento: mismo dato visible, sin moverlo entre eventos ni perderlo al borrar uno. |
+| D17 | **Ciclos de ductus** (PED-11, D9) | Se cuentan los ciclos distintos con número (droga + n.º). Un tratamiento migrado sin número no se cuenta como ciclo: se informa «tratamiento farmacológico sin n.º de ciclo». Las opciones viejas «No» y «Otro» se conservan («No» = «Ninguno»; «Otro» solo si ya estaba cargado). |
+| D18 | **Peor hallazgo** (PED-14) | Ecografía: el mayor grado de HIV registrado; LPV e hidrocefalia, aparte («alguna vez»). RMN: Hemorragia parenquimatosa > LMPV quística > LMPV focal > Otra lesión > Sin hallazgos. «Pendiente» no cuenta como hallazgo. HIV y HIV grave se calculan sobre todos los estudios. |
+| D19 | **Días con DVA** (PED-11) | No se calculan: los eventos registran el momento, no el inicio y el fin. Se informa «requirió DVA» y cuáles. Queda pendiente si el médico quiere inicio y fin. |
+| D20 | **Hidrocefalia sin estudios** (PED-14) | Se pregunta solo con al menos un estudio de neuroimagen. Si se borra el último, la respuesta se descarta con auditoría (cero datos huérfanos). |
+| D21 | **Diagnósticos metabólicos** (PED-16, MEC-A) | Quinto sistema de «Agregar diagnóstico», en la pestaña Metabólico. |
+
 ### Pendientes del médico
 
 | # | Qué falta | Qué cambia | Mientras tanto |

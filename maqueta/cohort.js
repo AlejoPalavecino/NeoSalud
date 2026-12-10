@@ -531,7 +531,19 @@
     set(h, "transfusionNeeded", yn((h.transfusions || []).length));
     set(h, "surgeryDuring", yn((h.surgeries || []).length));
     set(h, "phototherapy", ga ? yn(ga < 35) : "");
-    set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
+    // Metabólico (PED-16): eventos con fecha, no la pregunta vieja. Menos de 1.800 g: hipoglucemia del
+    // día 1 con aumento del flujo; menos de 1.000 g, además hiperglucemia con insulina y una hiponatremia.
+    if (h.metabEvents === undefined && bw) {
+      const TLS = global.NEOSALUD_TIMELINES;
+      const ev = (k, day, extra) => Object.assign({ id: `metab-demo-${p.id}-${k}`, date: TLS.isoOf(p, day), day }, extra);
+      h.metabEvents = [];
+      if (bw < 1800) h.metabEvents.push(ev(0, 1, { alteration: "Hipoglucemia", bolus: "No", flowUp: "Sí", glucagon: "No", labValue: 38 }));
+      if (bw < 1000) {
+        h.metabEvents.push(ev(1, 4, { alteration: "Hiperglucemia", insulin: "Sí", labValue: 245 }));
+        h.metabEvents.push(ev(2, 6, { alteration: "Hiponatremia", labValue: 128, notes: "Corrección con aporte de sodio" }));
+      }
+      h.metabEvents = h.metabEvents.filter((e) => e.date);
+    }
     set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
     set(h, "coombs", "Negativo");
     // Hiperbilirrubinemia y grupo sanguíneo de la demo (ficticios y deterministas por paciente).

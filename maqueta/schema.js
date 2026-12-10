@@ -442,10 +442,9 @@
     },
     {
       id: "h-hemato", tab: "hemato", title: "Otras alteraciones",
-      sub: "Trombocitopenia e hipoglucemia",
+      sub: "La hipoglucemia pasó a la pestaña Metabólico",
       fields: [
-        { key: "thrombocytopenia", scope: "h", label: "Trombocitopenia significativa", type: "yesno", core: true },
-        { key: "hypoglycemia", scope: "h", label: "Hipoglucemia", type: "yesno", core: true }
+        { key: "thrombocytopenia", scope: "h", label: "Trombocitopenia significativa", type: "yesno", core: true }
       ]
     },
 
