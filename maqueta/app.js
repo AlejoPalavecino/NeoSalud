@@ -148,6 +148,9 @@
       n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
     }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
+    // Fototerapia pasó a ser rama de «Hiperbilirrubinemia» (10/12/2026). Con fototerapia «Sí» la
+    // hiperbilirrubinemia está implícita; con «No» no se deduce nada y queda sin responder.
+    if (h.hyperbili === undefined && h.phototherapy === "Sí") h.hyperbili = "Sí";
     // DBP a las 36 semanas: se calcula con la EG y los días de internación (no se inventa: internado
     // y sin llegar a las 36 semanas queda vacío).
     const ga = Number(p.gaWeeks);
@@ -1255,7 +1258,7 @@
     { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries" }] },
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
     { id: "neuro", label: "Neurológico" },
-    { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded" }] },
+    { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
     { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
     { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
     { id: "epicrisis", label: "Epicrisis y egreso" }
@@ -1382,10 +1385,14 @@
     if (!appliesTo(p, tab.applies)) {
       return `<div class="empty-state"><strong>No aplica a este paciente</strong>Se registra en menores de 32 semanas o de 1.500 g; nació con ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} semanas y ${esc(ENG.fmtWeight(p.birthWeight, "peso sin dato"))}.</div>`;
     }
-    const questions = tabSections(p, tab.id).map((sec) => schemaSectionHtml(sec, p, canEdit, {})).join("");
     // Cada registro aparece cuando la pregunta que lo habilita vale «Sí» (como en la referencia).
+    // Va antes de las preguntas (before), después de una sección dada (after) o al final.
     const shown = (tab.panels || []).filter((x) => !x.when || p.hosp[x.when] === "Sí");
-    const panels = (before) => shown.filter((x) => !!x.before === before).map((x) => hospPanelHtml(x.id, p)).join("");
+    const sections = tabSections(p, tab.id);
+    const placed = (x) => x.after && sections.some((sec) => sec.id === x.after);
+    const panelsAfter = (secId) => shown.filter((x) => x.after === secId).map((x) => hospPanelHtml(x.id, p)).join("");
+    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, {}) + panelsAfter(sec.id)).join("");
+    const panels = (before) => shown.filter((x) => !!x.before === before && !placed(x)).map((x) => hospPanelHtml(x.id, p)).join("");
     return panels(true) + questions + panels(false);
   }
 
@@ -1403,7 +1410,7 @@
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
       neuro: [`Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`],
-      hemato: [`Transfusiones: ${(h.transfusions || []).length}`, `Fototerapia: ${val(h.phototherapy)}`],
+      hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
       procedimientos: [`Cirugías: ${(h.surgeries || []).length}`],
       epicrisis: [p.epicrisisDraft.validated ? "Epicrisis firmada" : isActive(p) ? "Se completa al dar el alta" : "Epicrisis sin firmar", p.discharge.condition ? `Condición: ${p.discharge.condition}` : null].filter(Boolean)

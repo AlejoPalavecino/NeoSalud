@@ -44,9 +44,9 @@ Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió a
 - **Blocker:** none
 
 ### TASK-004 — Hematología: grupo sanguíneo, Coombs e hiperbilirrubinemia (PED-15, D11)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Orden grupo y factor (RN y madre) + Coombs, transfusiones, hiperbilirrubinemia con fototerapia (simple / intensiva), exanguinotransfusión y gammaglobulina; ramas podadas; migración de «Fototerapia» sin inventar hiperbilirrubinemia. La hipoglucemia sigue acá hasta el corte 3 (pestaña Metabólico).
-- **Evidence:** —
+- **Evidence:** Navegador (localhost:5180). Guadalupe Herrera → pestaña Hematología en orden: «Grupo sanguíneo y Coombs» (RN, madre, Coombs), «Transfusiones» con la tabla de episodios justo debajo (paneles con `after`), «Hiperbilirrubinemia» (fototerapia → tipo; exanguinotransfusión; gammaglobulina EV), «Otras alteraciones» (trombocitopenia, hipoglucemia). Pasar «Hiperbilirrubinemia» a «No» → auditoría «Descarte de rama «Hiperbilirrubinemia»» con los 4 subcampos. Migración con estado escrito desde otra página del mismo origen (la app pisa `localStorage` al recargar): Alma Ríos con fototerapia «Sí» → hiperbilirrubinemia «Sí», 5 pendientes en la pestaña (grupos, tipo, exanguino, gammaglobulina); Mateo Cabrera con fototerapia «No» → hiperbilirrubinemia sin responder y la fototerapia oculta. No hay grupo sanguíneo en otra sección: el materno se carga acá (dato único, D11). Demo con grupos ficticios deterministas por paciente. Guía de la maqueta actualizada (§3.2 y §3.4). Consola sin errores; `verificar-calculadoras.js` verde. Contraste en rojo a propósito: 93/272 (`drafts` 30, `hospitalization` 30, `hospitalization-tabs` 30 por las secciones nuevas, `export-table` 2, `timeline-view` 1).
 - **Blocker:** none

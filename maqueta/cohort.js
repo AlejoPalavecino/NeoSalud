@@ -520,6 +520,17 @@
     set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
     set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
     set(h, "coombs", "Negativo");
+    // Hiperbilirrubinemia y grupo sanguíneo de la demo (ficticios y deterministas por paciente).
+    set(h, "hyperbili", h.phototherapy === "Sí" ? "Sí" : h.phototherapy === "No" ? "No" : "");
+    if (h.hyperbili === "Sí") {
+      if (h.phototherapy === "Sí") set(h, "phototherapyType", ga >= 35 ? "Intensiva" : "Simple");
+      set(h, "exchangeTransfusion", "No");
+      set(h, "ivig", "No");
+    }
+    const groups = ["0 Rh (+)", "A Rh (+)", "0 Rh (+)", "B Rh (+)", "A Rh (+)", "0 Rh (−)", "AB Rh (+)", "0 Rh (+)"];
+    const seed = Number(String(p.id).replace(/\D/g, "").slice(-3)) || 0;
+    set(h, "motherBloodGroup", groups[seed % groups.length]);
+    set(h, "rnBloodGroup", groups[(seed * 3 + 1) % groups.length]);
     if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
     h.access = h.access || {};
     [["cvu", "CVU"], ["cau", "CAU"], ["picc", "PICC"], ["cvc", "CVC"]].forEach(([k, t]) => set(h.access, k, yn(caths.includes(t))));
