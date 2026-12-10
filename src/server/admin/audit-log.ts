@@ -29,6 +29,7 @@ export const ACTION_LABELS: Record<string, string> = {
   "admission.isolation_ended": "Suspensión de aislamiento",
   "admission.seed_demo": "Carga de datos de demostración",
   "record.section_saved": "Cambio en la ficha",
+  "record.branch_discarded": "Descarte de rama por cambio de cronología",
   "event.created": "Registro agregado en una cronología",
   "event.updated": "Registro editado en una cronología",
   "event.deleted": "Registro eliminado de una cronología",

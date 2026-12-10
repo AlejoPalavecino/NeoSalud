@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
-import { createQuickAdmission, VersionConflictError } from "@/server/clinical/census";
+import { createQuickAdmission, saveSection, VersionConflictError } from "@/server/clinical/census";
 import { deleteEvent, EventRuleError, saveEvent, saveSeriesRow } from "@/server/clinical/events";
 import { loadAdmission } from "@/server/clinical/record";
 import { hashPassword } from "@/server/security/password";
@@ -213,5 +213,87 @@ describe.skipIf(!hasDb)("cronologías y tablas seriadas", () => {
     await expect(
       saveEvent(db, actor, admissionId, "dxNeuro", { date: "2026-11-04", dx: "   " }, null, client),
     ).rejects.toThrow(/Falta completar: Diagnóstico/);
+  });
+
+  // MEC-B (docs/12 corte 3): evento migrado de una pregunta vieja, sin fecha (D15, D22).
+  it("un evento migrado sin fecha se edita sin inventar la fecha y conserva su procedencia", async () => {
+    const migrated = await db.clinicalEvent.create({
+      data: { admissionId, kind: "metab", data: { alteration: "Hipoglucemia", migrated: "Sí" } },
+    });
+    let rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.timelines.metab[0]).toMatchObject({ alteration: "Hipoglucemia", migrated: "Sí" });
+
+    // El formulario no manda la marca: el servidor la toma del registro guardado.
+    await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "metab",
+      { alteration: "Hipoglucemia", bolus: "Sí" },
+      { id: migrated.id, version: 1 },
+      client,
+    );
+    await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "metab",
+      { alteration: "Hipoglucemia", bolus: "Sí", flowUp: "No" },
+      { id: migrated.id, version: 2 },
+      client,
+    );
+    rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.timelines.metab[0]).toMatchObject({ bolus: "Sí", flowUp: "No", migrated: "Sí" });
+    expect(rec.timelines.metab[0]!.date).toBeUndefined();
+
+    // Un evento nuevo sigue pidiendo la fecha y no puede declararse migrado.
+    await expect(
+      saveEvent(
+        db,
+        actor,
+        admissionId,
+        "metab",
+        { alteration: "Hiponatremia", migrated: "Sí" },
+        null,
+        client,
+      ),
+    ).rejects.toThrow(/Falta completar: Fecha/);
+  });
+
+  it("la hidrocefalia se pregunta con estudios y se descarta, auditada, al borrar el último (D20)", async () => {
+    const study = await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "neuroimg",
+      { date: "2026-11-03", type: "Ecografía cerebral", usFinding: "HIV grado III" },
+      null,
+      client,
+    );
+    // Sin estudios la pregunta no existe; con uno, se guarda.
+    await saveSection(db, actor, admissionId, "h-neuroimg", { "neuro.hydrocephalus": "No" }, 0, client);
+    let rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.values["neuro.hydrocephalus"]).toBe("No");
+
+    await deleteEvent(db, actor, admissionId, study.id, client);
+    rec = (await loadAdmission(db, admissionId))!.record;
+    expect(rec.values["neuro.hydrocephalus"]).toBeUndefined();
+    const audit = await db.auditLog.findFirst({
+      where: { action: "record.branch_discarded" },
+      orderBy: { id: "desc" },
+    });
+    expect(JSON.stringify(audit?.diff)).toContain("neuro.hydrocephalus");
+
+    // Sin estudios, guardarla de nuevo no la deja huérfana.
+    const r = await saveSection(
+      db,
+      actor,
+      admissionId,
+      "h-neuroimg",
+      { "neuro.hydrocephalus": "Sí" },
+      (await db.recordSection.findFirst({ where: { admissionId, section: "h-neuroimg" } }))!.version,
+      client,
+    );
+    expect(r.discarded.map((d) => d.key)).toContain("neuro.hydrocephalus");
   });
 });

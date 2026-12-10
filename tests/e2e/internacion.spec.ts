@@ -40,8 +40,13 @@ test("pestañas por sistema: avance, no aplica, ramas y registros habilitados", 
   const url = await quickAdmission(page, "27", "900");
   await expect(tab(page, "prematurez")).not.toContainText("no aplica");
   // Resumen: una tarjeta por sistema y la alerta de cronología respiratoria abierta.
-  await expect(page.locator(".he-card")).toHaveCount(10);
+  await expect(page.locator(".he-card")).toHaveCount(11);
   await expect(page.locator(".he-alert", { hasText: "Cronología respiratoria abierta" })).toBeVisible();
+
+  // Metabólico (corte 3): su cronología y sus diagnósticos, sin pregunta que los habilite.
+  await tab(page, "metabolico").click();
+  await expect(page.locator("[data-panel=metab]")).toBeVisible();
+  await expect(page.locator("[data-panel=dxMetab]")).toBeVisible();
 
   // Hematología: responder baja el contador de la pestaña y guarda solo.
   await tab(page, "hemato").click();

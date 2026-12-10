@@ -7,6 +7,11 @@ import type { Db, Tx } from "@/server/db/client";
 // Arma el registro clínico que consume el motor desde las tablas (ADR-004).
 
 export const META_SECTION = "_meta";
+/**
+ * Respuestas de preguntas que pasaron a cronología (MEC-B) y no se convirtieron en evento («No»,
+ * «Desconocido»…). Las escribe solo la migración; ninguna pantalla las edita (docs/12 D14, D22).
+ */
+export const PRIOR_SECTION = "_prior";
 
 export type FromReception = { code: string; date: string; keys: string[] };
 
@@ -51,9 +56,11 @@ async function fetchAdmissions(db: Db | Tx, where: object) {
 export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
   const values: Record<string, FieldValue> = {};
   let meta: MetaData = {};
+  let prior: Record<string, string> = {};
   for (const s of a.sections) {
     if (s.section.startsWith("_")) {
       if (s.section === META_SECTION) meta = s.data as MetaData;
+      if (s.section === PRIOR_SECTION) prior = s.data as Record<string, string>;
       continue;
     }
     Object.assign(values, s.data as Record<string, FieldValue>);
@@ -100,6 +107,7 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     neocosurMort: meta.neocosurMort ?? null,
     neocosurHic: meta.neocosurHic ?? null,
     timelines: timelines as unknown as ClinicalRecord["timelines"],
+    prior,
     coverage: {
       resp: meta.coverage?.resp ?? null,
       nutr: meta.coverage?.nutr ?? null,

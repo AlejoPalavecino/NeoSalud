@@ -52,10 +52,13 @@ function mSummary(p: any) {
       `Oxígeno ${resp.totals.o2} d · VMC ${resp.totals.vmc} d`,
       `DBP (Jensen): ${resp.jensen}`,
     ],
-    cardio: [
-      `Ecocardiograma: ${val(h.cardio && h.cardio.echo)}`,
-      `Ductus: ${val(h.cardio && h.cardio.dap)}${h.cardio && h.cardio.dapMed && h.cardio.dapMed !== "No" ? ` · ${h.cardio.dapMed}` : ""}`,
-    ],
+    cardio: (() => {
+      const cv = ENG.deriveCardio(p);
+      return [
+        `Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo ? `0 (antes: realizado ${h.cardio.echo})` : "0")}`,
+        `Ductus: ${val(cv.dap)}${cv.dap === "Sí" && cv.cyclesKnown ? ` · ${cv.cycles} ciclo(s)` : ""}`,
+      ];
+    })(),
     infeccioso: [
       `Sepsis precoz: ${val(h.earlySepsis)}`,
       `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`,
@@ -66,10 +69,17 @@ function mSummary(p: any) {
       `NEC: ${val(h.nec)}`,
     ],
     prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
-    neuro: [
-      `Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`,
-      `Apneas: ${val(h.neuro && h.neuro.apnea)}`,
-    ],
+    neuro: (() => {
+      const ni = ENG.deriveNeuroImaging(p);
+      return [
+        `Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`,
+        `Apneas: ${val(h.neuro && h.neuro.apnea)}`,
+      ];
+    })(),
+    metabolico: (() => {
+      const m = ENG.deriveMetabolic(p);
+      return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`];
+    })(),
     hemato: [
       `Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`,
       `Transfusiones: ${(h.transfusions || []).length}`,

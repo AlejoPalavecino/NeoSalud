@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ANTIBIOTICS, MICROORGANISMS } from "@/reference-data/catalogs";
+import { YESNO_OTHER } from "./options";
 import type { Option } from "./types";
 
 // Cronologías de la internación (portadas de maqueta/timelines.js, docs/07 §2).
@@ -17,6 +18,10 @@ export const TIMELINE_IDS = [
   "dxCardio",
   "dxInfec",
   "dxNeuro",
+  "cardio",
+  "neuroimg",
+  "metab",
+  "dxMetab",
 ] as const;
 export type TimelineId = (typeof TIMELINE_IDS)[number];
 
@@ -48,6 +53,11 @@ export type TimelineField = {
   wide?: boolean;
   /** Opciones discontinuadas: se leen, pero solo se ofrecen si el registro ya las tiene. */
   legacy?: readonly string[];
+  /**
+   * Obligatorio en registros nuevos, pero no en los migrados de una pregunta vieja (MEC-B, docs/12
+   * D15): un evento que vino sin fecha no obliga a inventarla al editarlo.
+   */
+  legacyOptional?: boolean;
 };
 
 export type Timeline = {
@@ -208,7 +218,7 @@ const ROP_WITH_STAGE: RecordCondition = { key: "stage", in: ["1", "2", "3", "4",
 // Diagnósticos por sistema (MEC-A, docs/12 PED-12, D10): una cronología por pestaña. Las sugerencias
 // del catálogo usan su descripción exacta (toman el código); el resto va como texto libre, sin códigos
 // inventados. Igual que maqueta/timelines.js DX_SYSTEMS.
-export type DxTimelineId = "dxResp" | "dxCardio" | "dxInfec" | "dxNeuro";
+export type DxTimelineId = "dxResp" | "dxCardio" | "dxInfec" | "dxNeuro" | "dxMetab";
 export const DX_SYSTEMS: readonly (readonly [
   id: DxTimelineId,
   system: string,
@@ -265,8 +275,63 @@ export const DX_SYSTEMS: readonly (readonly [
       "Malformación del SNC",
     ],
   ],
+  // D21: quinto sistema, en la pestaña Metabólico.
+  [
+    "dxMetab",
+    "Metabólico",
+    "metabolico",
+    [
+      "Otras hipoglucemias neonatales",
+      "Síndrome del hijo de madre diabética",
+      "Síndrome del hijo de madre con diabetes gestacional",
+      "Hiperglucemia neonatal",
+    ],
+  ],
 ];
 export const DX_TIMELINE_IDS = DX_SYSTEMS.map((d) => d[0]);
+
+// ---------------------------------------------------------------------------------------------
+// Cronologías de MEC-B (docs/12 corte 3): preguntas únicas convertidas en eventos.
+
+const YN = ["No", "Sí"];
+
+/** Drogas del ductus (D9): con número de ciclo; el cierre invasivo va aparte. «Otro» solo se lee. */
+export const DAP_DRUGS = ["Ninguno", "Ibuprofeno", "Paracetamol", "Indometacina", "Otro"];
+export const DAP_INVASIVE = ["No", "Ligadura quirúrgica", "Cierre percutáneo (cateterismo)"];
+const DAP_DRUG_CYCLE = ["Ibuprofeno", "Paracetamol", "Indometacina", "Otro"];
+
+export const NEUROIMG_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
+export const US_FINDINGS = [
+  "Sin hallazgos",
+  "HIV grado I",
+  "HIV grado II",
+  "HIV grado III",
+  "HIV grado IV",
+  "Leucomalacia periventricular",
+  "Otro hallazgo",
+  "Pendiente",
+];
+export const MRI_FINDINGS = [
+  "Sin hallazgos",
+  "LMPV focal",
+  "LMPV quística",
+  "Hemorragia parenquimatosa",
+  "Otra lesión",
+  "Pendiente",
+];
+
+export const METAB_ALTERATIONS = [
+  "Hiponatremia",
+  "Hipernatremia",
+  "Hipocalcemia",
+  "Hipercalcemia",
+  "Hipofosfatemia",
+  "Hiperfosfatemia",
+  "Hipomagnesemia",
+  "Hipermagnesemia",
+  "Hipoglucemia",
+  "Hiperglucemia",
+];
 
 function dxTimeline([id, system, , suggestions]: (typeof DX_SYSTEMS)[number]): Timeline {
   return {
@@ -526,6 +591,142 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
       { key: "outcome", label: "Observaciones", type: "text", wide: true },
     ],
   },
+  cardio: {
+    id: "cardio",
+    title: "Evaluación cardiovascular",
+    sub: "Una fila por evaluación; ecocardiogramas, ciclos de tratamiento del ductus y DVA se calculan solos",
+    item: "evento",
+    addLabel: "Agregar evento",
+    hasCoverage: false,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+      { key: "echo", label: "Ecocardiograma", type: "select", options: YN },
+      // «Desconocido», «No aplica»… solo llegan de la pregunta vieja (migración): se leen y se
+      // conservan al editar, pero no se ofrecen en eventos nuevos.
+      {
+        key: "dap",
+        label: "Ductus arterioso persistente",
+        type: "select",
+        options: [...YN, ...YESNO_OTHER],
+        legacy: YESNO_OTHER,
+      },
+      {
+        key: "dapTx",
+        label: "Tratamiento farmacológico del ductus",
+        type: "select",
+        options: DAP_DRUGS,
+        legacy: ["Otro"],
+        showIf: { key: "dap", eq: "Sí" },
+      },
+      {
+        key: "dapCycle",
+        label: "N.º de ciclo",
+        type: "number",
+        min: 1,
+        max: 5,
+        showIf: {
+          allOf: [
+            { key: "dap", eq: "Sí" },
+            { key: "dapTx", in: DAP_DRUG_CYCLE },
+          ],
+        },
+      },
+      {
+        key: "dapInvasive",
+        label: "Cierre invasivo",
+        type: "select",
+        options: DAP_INVASIVE,
+        showIf: { key: "dap", eq: "Sí" },
+      },
+      { key: "ventDysf", label: "Alteración de la función ventricular", type: "select", options: YN },
+      { key: "htp", label: "Hipertensión pulmonar (HTP)", type: "select", options: YN },
+      { key: "dva", label: "Requiere drogas vasoactivas (DVA)", type: "select", options: YN },
+      { key: "dvaDrugs", label: "¿Cuáles?", type: "text", showIf: { key: "dva", eq: "Sí" } },
+      { key: "notes", label: "Observaciones", type: "text", wide: true },
+    ],
+  },
+  neuroimg: {
+    id: "neuroimg",
+    title: "Neuroimagen",
+    sub: "Una fila por estudio; el peor hallazgo y los totales por tipo se calculan solos",
+    item: "estudio",
+    addLabel: "Agregar estudio",
+    hasCoverage: false,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+      { key: "type", label: "Tipo de estudio", type: "select", options: NEUROIMG_TYPES, required: true },
+      {
+        key: "usFinding",
+        label: "Hallazgo",
+        type: "select",
+        options: US_FINDINGS,
+        showIf: { key: "type", eq: "Ecografía cerebral" },
+      },
+      {
+        key: "mriFinding",
+        label: "Hallazgo",
+        type: "select",
+        options: MRI_FINDINGS,
+        showIf: { key: "type", eq: "Resonancia magnética" },
+      },
+      {
+        key: "ctFinding",
+        label: "Hallazgo",
+        type: "text",
+        showIf: { key: "type", eq: "Tomografía de cráneo" },
+      },
+      { key: "notes", label: "Observaciones", type: "text", wide: true },
+    ],
+  },
+  metab: {
+    id: "metab",
+    title: "Alteraciones metabólicas",
+    sub: "Una fila por alteración; hipoglucemia e hiperglucemia preguntan el tratamiento",
+    item: "evento",
+    addLabel: "Agregar evento",
+    hasCoverage: false,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+      { key: "alteration", label: "Alteración", type: "select", options: METAB_ALTERATIONS, required: true },
+      {
+        key: "bolus",
+        label: "Requirió bolo EV de dextrosa",
+        type: "select",
+        options: YN,
+        showIf: { key: "alteration", eq: "Hipoglucemia" },
+      },
+      {
+        key: "flowUp",
+        label: "Aumento del flujo de glucosa",
+        type: "select",
+        options: YN,
+        showIf: { key: "alteration", eq: "Hipoglucemia" },
+      },
+      {
+        key: "glucagon",
+        label: "Glucagón",
+        type: "select",
+        options: YN,
+        showIf: { key: "alteration", eq: "Hipoglucemia" },
+      },
+      {
+        key: "insulin",
+        label: "Requirió insulina",
+        type: "select",
+        options: YN,
+        showIf: { key: "alteration", eq: "Hiperglucemia" },
+      },
+      {
+        key: "labValue",
+        label: "Valor de laboratorio (opcional)",
+        type: "number",
+        min: 0,
+        step: 0.01,
+        showIf: { key: "alteration", filled: true },
+      },
+      { key: "notes", label: "Observaciones", type: "text", wide: true },
+    ],
+  },
   ...(Object.fromEntries(DX_SYSTEMS.map((d) => [d[0], dxTimeline(d)])) as Record<DxTimelineId, Timeline>),
 };
 
@@ -564,7 +765,7 @@ export function pruneRecord(t: Timeline, r: TimelineRecord) {
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Zod del registro: obligatorios, rangos y opciones. Solo acepta los campos de la cronología. */
-export function recordSchema(t: Timeline) {
+export function recordSchema(t: Timeline, opts: { migrated?: boolean } = {}) {
   const shape: Record<string, z.ZodType> = {};
   for (const f of t.fields) {
     let s: z.ZodType;
@@ -580,7 +781,9 @@ export function recordSchema(t: Timeline) {
       const values = f.options.map((o) => (typeof o === "string" ? o : o[0]));
       s = z.enum(values as [string, ...string[]], { error: `${f.label}: opción inválida` });
     } else s = z.string().max(500);
-    shape[f.key] = f.required ? s : s.nullable().optional();
+    // Un evento migrado sin fecha no la vuelve obligatoria al editarlo (docs/12 D15).
+    const required = f.required && !(f.legacyOptional && opts.migrated);
+    shape[f.key] = required ? s : s.nullable().optional();
   }
   return z.strictObject(shape);
 }

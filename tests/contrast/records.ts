@@ -56,6 +56,17 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
     neocosurHic: a.neocosurHic || null,
     timelines: tl,
     coverage: { resp: h.respCoverage || null, nutr: h.nutrCoverage || null, iaas: h.iaasCoverage || null },
+    // Respuestas anteriores que la migración no convirtió en evento (docs/12 D14).
+    prior: Object.fromEntries(
+      (
+        [
+          ["hypoglycemia", h.hypoglycemia],
+          ["cardio.echo", h.cardio?.echo],
+          ["neuro.usDone", h.neuro?.usDone],
+          ["neuro.mriDone", h.neuro?.mriDone],
+        ] as [string, unknown][]
+      ).filter(([, v]) => v !== undefined && v !== null && v !== ""),
+    ) as Record<string, string>,
   };
 }
 
