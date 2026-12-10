@@ -33,7 +33,7 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 ### MEC-A · Diagnósticos por sistema («Agregar diagnóstico»)
 
 - Cada pestaña de Hospitalización que lo pide (Respiratorio, Cardiovascular, Infeccioso, Neurológico; se habilita en todas las que tengan sentido clínico) muestra una lista **«Diagnósticos»** con el botón **«Agregar diagnóstico»**.
-- Cada diagnóstico: **sistema** (la pestaña), **fecha**, **diagnóstico** y **observaciones**. El diagnóstico se elige con el mismo buscador del ingreso (SNOMED CT · CIE-10) o como texto libre, según **M4**.
+- Cada diagnóstico: **sistema** (la pestaña), **fecha**, **diagnóstico** y **observaciones**. El diagnóstico se elige con el mismo buscador del ingreso (SNOMED CT · CIE-10), con texto libre si no está en el catálogo (**D10**).
 - Se guarda como una cronología más (`clinical_events`, ADR-004), con auditoría al agregar, editar y quitar.
 - Cada pestaña puede ofrecer **sugerencias** (atajos que precargan el diagnóstico); nunca se agregan solas.
 - La epicrisis (**PED-17**) y la exportación los leen de este único registro (dato único).
@@ -78,9 +78,7 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 
 **Cambio:**
 - **BiPAP** sale de las opciones para cargar. Los eventos viejos con BiPAP se siguen mostrando como «BiPAP (modalidad discontinuada)» y siguen sumando a días de VNI.
-- **iNO (óxido nítrico inhalado)** se agrega antes de ECMO. Forma según **M2**:
-  - *Opción recomendada:* iNO como **terapia asociada** a VMC/VAFO (casilla «Con iNO» y dosis en ppm, visibles solo en esas modalidades), porque se administra junto con la ventilación y así no corta los días de VM.
-  - *Opción literal:* iNO como un recuadro más de modalidad; en ese caso los días de iNO cuentan también como días de VM.
+- **iNO (óxido nítrico inhalado)** se agrega como **terapia asociada** a VMC/VAFO (**D8**): casilla «Con iNO» y dosis en ppm, visibles solo en esas modalidades, porque se administra junto con la ventilación y así no corta los días de VM. Se descartó el recuadro de modalidad propio, que el médico había pedido «antes de ECMO»; si al validar la maqueta insiste en esa forma, los días de iNO contarían también como días de VM.
 - Derivada nueva: **días de iNO**, en el resumen, la epicrisis y la exportación.
 - «Agregar diagnóstico» respiratorio (**MEC-A**), con sugerencias: DBP por otros criterios, hipertensión pulmonar persistente, síndrome de aspiración de meconio, taquipnea transitoria, neumonía congénita, hipoplasia pulmonar, hernia diafragmática.
 
@@ -98,7 +96,7 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 | Ecocardiograma | sí/no | siempre |
 | Cardiopatía congénita | sí/no + detalle | **solo en el primer evento** del paciente |
 | Ductus arterioso persistente | sí/no | siempre |
-| Tratamiento del ductus | según **M3** (droga, número de ciclo; cierre invasivo) | si ductus = Sí |
+| Tratamiento del ductus | según **D9** (droga, número de ciclo; cierre invasivo) | si ductus = Sí |
 | Alteración de la función ventricular | sí/no | siempre |
 | HTP (hipertensión pulmonar) | sí/no | siempre |
 | Requiere DVA (drogas vasoactivas) | sí/no + cuáles | siempre |
@@ -148,7 +146,7 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 
 **Cambio:** la pestaña queda en este orden:
 
-1. **Grupo y factor** (según **M5**: del RN, de la madre o ambos; si el materno ya se carga en otro lado se muestra leído, «tomado de …») y **Coombs directo**.
+1. **Grupo y factor** (según **D11**: del RN y de la madre; si el materno ya se carga en otro lado se muestra leído, «tomado de …») y **Coombs directo**.
 2. **Transfusiones** (cronología actual, sin cambios).
 3. **Hiperbilirrubinemia** sí/no → si Sí:
    - Fototerapia sí/no → si Sí, **tipo**: simple o intensiva.
@@ -210,7 +208,7 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 **Cambio:**
 - En la pestaña «Epicrisis y egreso», el botón **«Descargar resumen de internación»**, disponible para pacientes internados.
 - Documento **«Resumen de internación»** con fecha de corte (hoy por defecto, editable): datos del paciente, antecedentes, punto 3 narrativo (**PED-17**), evolución por sistema al corte y diagnósticos (**MEC-A**). **No** incluye condición al egreso ni indicaciones al alta. Leyenda: «Paciente internado al dd/mm/aaaa. Este resumen no constituye epicrisis ni alta».
-- Descarga en PDF (y Word, según **M6**). Si requiere firma (**M7**), sigue el circuito de borrador → validación de los otros documentos; cada emisión queda registrada (auditoría: quién, cuándo, fecha de corte).
+- Descarga en PDF (y Word, según **D12**). Sin circuito de validación (**D13**); cada emisión queda registrada (auditoría: quién, cuándo, fecha de corte).
 - No cambia el estado del paciente ni el borrador de epicrisis.
 
 **Aceptación:** un paciente internado descarga el resumen sin que cambie su estado; el documento no tiene secciones de egreso; la descarga queda en la auditoría.
@@ -250,17 +248,26 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 
 ---
 
-## 5. Preguntas para el médico
+## 5. Decisiones y pendientes
 
-| # | Pregunta | Qué cambia con la respuesta | Mientras tanto |
+Las propuestas para los puntos ambiguos (D8–D13) fueron **aprobadas por el usuario el 10/12/2026**. Se implementan así en la maqueta, sin la etiqueta «A confirmar», y el médico las valida al recorrerla. Quedan dos pendientes que dependen de material del médico.
+
+### Decisiones aprobadas
+
+| # | Punto | Decisión |
+| :--- | :--- | :--- |
+| D8 | **iNO** (PED-10) | Terapia asociada a VMC/VAFO: «Con iNO» + dosis en ppm. No es una modalidad propia. |
+| D9 | **Ciclos de ductus** (PED-11) | Cada evento registra droga (ibuprofeno / paracetamol / indometacina) y número de ciclo; cierre invasivo aparte. |
+| D10 | **Diagnósticos manuales** (MEC-A) | Catálogo SNOMED CT / CIE-10, con opción de texto libre cuando no esté en el catálogo. |
+| D11 | **Grupo sanguíneo** (PED-15) | Del RN y de la madre; el materno se muestra leído si ya se registra en otra sección (dato único). |
+| D12 | **Formato de descarga** (PED-19, PED-20) | PDF y Word (.docx). |
+| D13 | **Resumen sin alta** (PED-19) | Descargable directo, con auditoría (quién, cuándo, fecha de corte), sin circuito de validación. |
+
+### Pendientes del médico
+
+| # | Qué falta | Qué cambia | Mientras tanto |
 | :--- | :--- | :--- | :--- |
-| M1 | Mandar los **dos Excel** de indicaciones (actual y propuesto). | Define si PED-21 es una plantilla de impresión o un módulo de indicaciones diarias. | PED-21 bloqueado. |
-| M2 | **iNO:** ¿recuadro de modalidad o «con iNO + ppm» dentro de la ventilación? | Cómo se cuentan días de VM y de iNO. | Maqueta con la opción recomendada (terapia asociada), marcada «A confirmar». |
-| M3 | **Ciclos de ductus:** ¿droga (ibuprofeno / paracetamol / indometacina) y número de ciclo, o solo tratamiento sí/no? | Campos del evento cardiovascular y derivada de ciclos. | Droga + número de ciclo, «A confirmar». |
-| M4 | **Diagnósticos manuales:** ¿catálogo SNOMED CT / CIE-10 o texto libre? | Si sirven para estadística y exportación codificada. | Catálogo con opción de texto libre. |
-| M5 | **Grupo sanguíneo:** ¿del RN, de la madre o ambos? | Campos de Hematología y si se toma de otra sección. | Ambos, el materno leído si ya existe. |
-| M6 | **Word:** ¿lo necesita o alcanza con PDF? | Si se suma la generación .docx (PED-19, PED-20). | Se diseña con ambos. |
-| M7 | **Resumen sin alta:** ¿tiene que ir firmado/validado para la obra social? | Si PED-19 sigue el circuito de validación o es un descargable directo. | Descargable con auditoría, sin validación. |
+| M1 | Los **dos Excel** de indicaciones (actual y propuesto). | Define si PED-21 es una plantilla de impresión o un módulo de indicaciones diarias. | PED-21 bloqueado. |
 | M8 | Texto de la **plantilla de indicaciones al alta** y de **Ictericia**. | Contenido de PED-18 y del complemento Ictericia. | Texto de ejemplo «A confirmar». |
 
 ---
@@ -271,10 +278,10 @@ En la maqueta primero; cada corte se puede validar por separado con el médico.
 
 | Corte | Contenido | Depende de |
 | :--- | :--- | :--- |
-| 1 | PED-08 (plantillas), PED-09 (protocolo), PED-13 (nutrición), PED-10 sin iNO definitivo, PED-15 (hematología) | M2 y M5 con valores provisorios |
-| 2 | MEC-A + PED-12 + diagnósticos en Respiratorio, Cardio y Neuro + punto 11 de PED-17 | M4 provisorio |
-| 3 | MEC-B: PED-11 (cardio), PED-14 (neuroimagen), PED-16 (metabólico), con migraciones y exportación | M3 provisorio |
-| 4 | PED-17 punto 3, PED-18, PED-19, PED-20 | M6, M7, M8 |
+| 1 | PED-08 (plantillas), PED-09 (protocolo), PED-13 (nutrición), PED-10 (respiratorio), PED-15 (hematología) | D8, D11 |
+| 2 | MEC-A + PED-12 + diagnósticos en Respiratorio, Cardio y Neuro + punto 11 de PED-17 | D10 |
+| 3 | MEC-B: PED-11 (cardio), PED-14 (neuroimagen), PED-16 (metabólico), con migraciones y exportación | D9 |
+| 4 | PED-17 punto 3, PED-18, PED-19, PED-20 | D12, D13; M8 para el texto de alta |
 | 5 | PED-21 | M1 (bloqueante) |
 
 El producto se pone al día con cada corte validado, en tareas de `odd/tasks/` con migración probada sobre datos preexistentes y contraste contra la maqueta (`tests/contrast`).
