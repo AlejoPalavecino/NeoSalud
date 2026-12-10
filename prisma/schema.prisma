@@ -240,10 +240,10 @@ model ReceptionCounter {
 /// se interne o no. Los datos se validan con el esquema de la ficha y se podan como ella. «Internar»
 /// crea la internación con estos datos, que en la ficha quedan leídos («tomados de Recepciones»).
 model Reception {
-  id          String    @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
   /// REC-AAAA-NNNN
-  code        String    @unique
-  birthDate   DateTime  @db.Date
+  code        String   @unique
+  birthDate   DateTime @db.Date
   /// HH:MM
   birthTime   String?
   /// Campos de la recepción (claves del esquema: madre, sexo, EG, peso, parto, Apgar, reanimación).
@@ -254,13 +254,13 @@ model Reception {
   levelId     String?
   receivedBy  String?
   /// formulario | foto (transcripta de la foto de la planilla).
-  source      String    @default("formulario")
+  source      String   @default("formulario")
   /// Internación creada con «Internar» (una sola por recepción).
-  admissionId String?   @unique @db.Uuid
-  version     Int       @default(1)
-  createdById String?   @db.Uuid
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  admissionId String?  @unique @db.Uuid
+  version     Int      @default(1)
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   level     Sector?    @relation(fields: [levelId], references: [id])
   admission Admission? @relation(fields: [admissionId], references: [id], onDelete: SetNull)
@@ -361,14 +361,14 @@ model ClinicalDocument {
 
 /// Parámetros del servicio (una sola fila): institución, incidencia local para Kaiser, etc.
 model InstitutionSettings {
-  id             Int    @id @default(1)
-  name           String @default("Servicio de Neonatología")
-  kaiserVersion  String @default("2024")
+  id             Int     @id @default(1)
+  name           String  @default("Servicio de Neonatología")
+  kaiserVersion  String  @default("2024")
   /// Incidencia local de sepsis precoz por 1.000 nacidos vivos. Null = sin configurar (Kaiser no calcula).
   eosIncidence   Float?
-  sessionIdleMin Int    @default(30)
+  sessionIdleMin Int     @default(30)
   /// Cunas del servicio, intercambiables entre niveles (médico, 03/12/2026). Sobreocupación avisa, no bloquea.
-  serviceBeds    Int    @default(12)
+  serviceBeds    Int     @default(12)
   /// Enlace opcional al protocolo de categorización por niveles («Ver protocolo» junto al selector).
   levelProtocol  String?
 
@@ -404,20 +404,23 @@ model Financier {
 /// Plantillas de indicaciones del ingreso (docs/11 PED-04): un modelo base por nivel de cuidados más
 /// complementos que se suman.
 model IndicationTemplate {
-  id        String   @id
-  name      String
+  id         String   @id
+  name       String
   /// Una indicación por línea.
-  text      String
-  /// «base» (modelo UCI / UTI / Básico, uno por ingreso) o «addon» (complemento que se suma).
-  kind      String   @default("addon")
+  text       String
+  /// «base» (modelo UCI / UTI / Básico, uno por ingreso), «addon» (complemento que se suma) o
+  /// «resp-block» (bloque que «Respiratorio» suma según la modalidad actual).
+  kind       String   @default("addon")
   /// Niveles de cuidado que proponen este modelo base por defecto (UCI; UTI1 y UTI2; CE).
-  levels    String[] @default([])
+  levels     String[] @default([])
   /// Condición para sumar el complemento: «respSupport» = solo con soporte respiratorio registrado.
-  requires  String?
-  active    Boolean  @default(true)
-  example   Boolean  @default(false)
-  sortOrder Int      @default(0)
-  updatedAt DateTime @updatedAt
+  requires   String?
+  /// Bloques de «Respiratorio» (kind «resp-block»): modalidades que cubren (VMC, CPAP, CNAF…).
+  modalities String[] @default([])
+  active     Boolean  @default(true)
+  example    Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  updatedAt  DateTime @updatedAt
 
   @@map("indication_templates")
 }

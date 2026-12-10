@@ -220,34 +220,107 @@
     "Prepaga": ["OSDE", "Swiss Medical", "Galeno", "Medifé", "Omint", "Sancor Salud", "Hospital Italiano (Plan de Salud)", "Accord Salud"]
   };
 
-  // Indicaciones del ingreso (médico, 03/12/2026): un MODELO BASE por nivel (UCI, UTI, Básico) más
-  // COMPLEMENTOS que se suman (Respiratorio, solo con soporte respiratorio; Ictericia). Los textos son
-  // de EJEMPLO hasta que el servicio mande los suyos: se reemplazan en Configuración. Una por línea.
+  // Indicaciones del ingreso: un MODELO BASE por nivel (UCI, UTI, Básico) más COMPLEMENTOS que se
+  // suman (Respiratorio, solo con soporte respiratorio; Ictericia). Textos del servicio (documento
+  // «Plantillas de indicaciones médicas de ingreso», 10/12/2026); se editan en Configuración.
+  // Una indicación por línea; «_____» es un dato a completar; las líneas que terminan en «:» son
+  // encabezados de bloque (sin número). Las barras «/» separan alternativas: el médico deja la que va.
   const INDICATION_TEMPLATES = [
-    { id: "tpl-uci", kind: "base", levels: ["UCI"], name: "Modelo UCI", example: true, active: true, text: [
-      "Incubadora de doble pared con humedad según protocolo; normotermia 36,5–37,5 °C.",
-      "Monitorización multiparamétrica continua (FC, FR, SatO2, TA).",
-      "Plan hídrico y aporte de glucosa según peso y días de vida; NPT precoz.",
-      "Accesos vasculares centrales según necesidad; control radiológico de posición.",
-      "Balance de ingresos y egresos cada 6 h."
+    { id: "tpl-uci", kind: "base", levels: ["UCI"], name: "Modelo UCI", active: true, text: [
+      "FEN (fluidos, electrolitos y nutrición):",
+      "Régimen cero / VE trófico / VE _____ ml/kg/día, con LH / LB / fórmula _____.",
+      "PHP _____ ml/kg/día, con flujo de Dx _____ mg/kg/min; con / sin electrolitos; por AVP hasta disponer de vía central / CVU / PICC.",
+      "CUA: SF al medio / al tercio, _____ ml/kg/día.",
+      "VT _____ ml/kg/día.",
+      "Cuidados de enfermería UCI y cuidados especiales:",
+      "Incubadora en ATN y humedad según protocolo / cuna radiante.",
+      "Monitoreo cardiorrespiratorio continuo con monitor multiparamétrico.",
+      "Saturometría continua / pre y posductal.",
+      "SpO2 objetivo: 90–94 % / 92–95 % / >95 %.",
+      "Balance hídrico cada 12 h; ritmo diurético cada 6 / 12 h; peso diario.",
+      "Alarmas de PA (límite inferior, p3): TAS <_____ / TAD <_____ / PAM <_____ mmHg.",
+      "Cuidados de SOG / TET / interfaz de CPAP / naricera / sonda vesical.",
+      "Indicaciones farmacológicas:",
+      "Cafeína: carga _____ mg/kg; mantenimiento _____ mg/kg/día, cada 24 h.",
+      "Antibióticos de primera línea luego de obtener cultivos, según protocolos del servicio.",
+      "Surfactante endotraqueal por LISA / INSURE / TET, según protocolo del servicio.",
+      "Otros: bolo de Dx / BIC de DVA / BIC de sedoanalgesia: _____.",
+      "Exámenes:",
+      "Rx de tórax AP y lateral.",
+      "Dx al ingreso.",
+      "Hto, Dx y gases arteriales a las 2 h de vida.",
+      "Hemocultivos × 2.",
+      "Hemograma y PCR a las 12 h de vida.",
+      "Ecografía cerebral según protocolo del servicio.",
+      "Ecocardiografía."
     ].join("\n") },
-    { id: "tpl-uti", kind: "base", levels: ["UTI1", "UTI2"], name: "Modelo UTI", example: true, active: true, text: [
-      "Incubadora o servocuna con control térmico.",
-      "Monitorización de FC y SatO2.",
-      "Alimentación enteral progresiva con leche materna según tolerancia.",
-      "Control de peso diario."
+    { id: "tpl-uti", kind: "base", levels: ["UTI1", "UTI2"], name: "Modelo UTI", active: true, text: [
+      "FEN (fluidos, electrolitos y nutrición):",
+      "Régimen cero / VE trófico / VE _____ ml/kg/día, con LH / LB / fórmula _____.",
+      "Alimentación por succión / SOG / SNG; intermitente / continua.",
+      "PHP _____ ml/kg/día, con flujo de Dx _____ mg/kg/min; con / sin electrolitos; por AVP / CVU / PICC.",
+      "NPT solicitada.",
+      "VT _____ ml/kg/día.",
+      "Cuidados de enfermería y cuidados especiales:",
+      "Incubadora en ATN / cuna.",
+      "UTI 1: monitoreo cardiorrespiratorio continuo con monitor multiparamétrico.",
+      "UTI 2: monitoreo y frecuencia de controles: _____.",
+      "Saturometría continua.",
+      "SpO2 objetivo: 90–94 % / 92–95 % / >95 %.",
+      "Balance hídrico cada 12 h; ritmo diurético cada 12 h; peso diario.",
+      "Cuidados de SOG / SNG / naricera / interfaz de CNAF / AVP / vía central.",
+      "Otros cuidados / kinesiología / fonoaudiología: _____.",
+      "Indicaciones farmacológicas:",
+      "Medicación según patología de ingreso: _____.",
+      "Cafeína: _____ mg/kg/día, cada 24 h.",
+      "Antibióticos de primera línea según protocolo.",
+      "Exámenes, interconsultas y pendientes:",
+      "Laboratorio: _____; realizar a las _____ h.",
+      "Imágenes: _____.",
+      "Interconsultas: _____.",
+      "Pendientes: _____."
     ].join("\n") },
-    { id: "tpl-basico", kind: "base", levels: ["CE"], name: "Modelo Básico", example: true, active: true, text: [
-      "Cuna con control de temperatura por turno.",
-      "Control de signos vitales por turno.",
-      "Alimentación a demanda con lactancia materna; apoyo a la madre.",
-      "Control de peso diario."
+    { id: "tpl-basico", kind: "base", levels: ["CE"], name: "Modelo Básico", active: true, text: [
+      "FEN (fluidos, electrolitos y nutrición):",
+      "Pecho a libre demanda / VE _____ ml/kg/día, con LH / LB / fórmula _____.",
+      "Alimentación por succión / SOG / SNG; gavage intermitente.",
+      "Fortificación: _____.",
+      "VT _____ ml/kg/día.",
+      "Cuidados de enfermería y cuidados especiales:",
+      "Cuna; control de termorregulación.",
+      "Control de signos vitales cada _____ h.",
+      "Registro de alimentación, diuresis y deposiciones.",
+      "Peso diario.",
+      "Cuidados de SOG / SNG.",
+      "Fototerapia convencional según protocolo.",
+      "Otros cuidados / fonoaudiología: _____.",
+      "Indicaciones farmacológicas:",
+      "Medicación según patología de ingreso: _____.",
+      "Suplementos: _____.",
+      "Exámenes, interconsultas y pendientes:",
+      "Laboratorio: _____; realizar a las _____ h.",
+      "Imágenes: _____.",
+      "Interconsultas: _____.",
+      "Pendientes: _____."
     ].join("\n") },
-    { id: "tpl-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", example: true, active: true, text: [
-      "Soporte respiratorio según modalidad indicada; SatO2 objetivo 90–95 %.",
-      "Gases en sangre según evolución.",
-      "Radiografía de tórax según indicación clínica.",
-      "Aspiración de secreciones según necesidad."
+    // «Respiratorio» no tiene texto propio: suma el bloque de la modalidad actual del paciente.
+    { id: "tpl-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", active: true, text: "" },
+    { id: "tpl-resp-vmi", kind: "resp-block", modalities: ["VMC", "VAFO", "ECMO"], name: "Respiratorio · VMI", active: true, text: [
+      "Soporte respiratorio · VMI:",
+      "A/C con VG _____ ml/kg; PEEP _____ cmH2O; PIM máxima _____ cmH2O; FR _____/min; Ti _____ s; flujo 6 l/min; FiO2 para saturación objetivo.",
+      "Alarmas: VMR máximo _____ l/min; VMR mínimo _____ l/min; FR >_____/min."
+    ].join("\n") },
+    { id: "tpl-resp-vni", kind: "resp-block", modalities: ["CPAP", "NIPPV", "BiPAP"], name: "Respiratorio · VNI", active: true, text: [
+      "Soporte respiratorio · VNI:",
+      "CPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo."
+    ].join("\n") },
+    { id: "tpl-resp-cnaf", kind: "resp-block", modalities: ["CNAF"], name: "Respiratorio · CNAF", active: true, text: [
+      "Soporte respiratorio · CNAF:",
+      "Flujo _____ l/min; FiO2 para saturación objetivo."
+    ].join("\n") },
+    { id: "tpl-resp-cn", kind: "resp-block", modalities: ["CN"], name: "Respiratorio · Naricera de bajo flujo", active: true, text: [
+      "Soporte respiratorio · Naricera de bajo flujo:",
+      "Flujo _____ l/min; FiO2 para saturación objetivo."
     ].join("\n") },
     { id: "tpl-icter", kind: "addon", name: "Ictericia", example: true, confirm: true, active: true, text: [
       "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
@@ -255,6 +328,14 @@
       "Hidratación y lactancia frecuente; control de peso y diuresis."
     ].join("\n") }
   ];
+  // Textos de ejemplo que la maqueta trajo hasta el 10/12/2026: si siguen sin editar, se reemplazan
+  // por los del servicio al abrir; si alguien los editó, se respetan.
+  const EXAMPLE_TEMPLATE_FIRST_LINES = {
+    "tpl-uci": "Incubadora de doble pared con humedad según protocolo; normotermia 36,5–37,5 °C.",
+    "tpl-uti": "Incubadora o servocuna con control térmico.",
+    "tpl-basico": "Cuna con control de temperatura por turno.",
+    "tpl-resp": "Soporte respiratorio según modalidad indicada; SatO2 objetivo 90–95 %."
+  };
   // Plantillas por patología de versiones anteriores de la maqueta (se reemplazan al migrar).
   const LEGACY_TEMPLATE_IDS = ["tpl-prem32", "tpl-sepsis", "tpl-hmd", "tpl-dr"];
   const MICROORGANISMS = [
@@ -282,6 +363,15 @@
     "Cefotaxima", "Ceftriaxona", "Ceftazidima", "Cefepime", "Vancomicina", "Meropenem", "Imipenem",
     "Piperacilina-Tazobactam", "Clindamicina", "Metronidazol", "Linezolid", "Ciprofloxacino",
     "Cotrimoxazol", "Azitromicina", "Fluconazol", "Anfotericina B", "Aciclovir", "Otro (detallar)"
+  ];
+
+  // Síntesis operativa de niveles (protocolo de categorización del servicio, borrador v0.2, anexo 1).
+  // Es orientativa: el nivel lo elige el médico (ADR-001, sin cálculo automático).
+  const LEVEL_PROTOCOL_SUMMARY = [
+    ["UCI (nivel IV)", "Crítico, inestable o con riesgo de deterioro rápido", "Soporte vital, monitorización avanzada, procedimientos invasivos", "UCI, derivación o descenso a UTI 1"],
+    ["UTI 1 (nivel III)", "Estable con alta dependencia", "Monitorización continua, CNAF dentro de límites, vía central, múltiples infusiones o NP", "Descenso a UTI 2 o escalada a UCI"],
+    ["UTI 2 (nivel II)", "Estable con vigilancia neonatal", "Incubadora, bajo O2, gastroclisis, tratamiento IV o controles frecuentes", "Cuidados básicos, alta o escalada"],
+    ["Cuidados especiales / básico (nivel I)", "Estable, crecimiento y prealta", "Alimentación, termorregulación, fototerapia, educación", "Domicilio o seguimiento"]
   ];
 
   const RESP_MODALITIES = [
@@ -1200,6 +1290,8 @@
     FINANCIERS,
     INDICATION_TEMPLATES,
     LEGACY_TEMPLATE_IDS,
+    EXAMPLE_TEMPLATE_FIRST_LINES,
+    LEVEL_PROTOCOL_SUMMARY,
     MICROORGANISMS,
     ANTIBIOTICS,
     RESP_MODALITIES,

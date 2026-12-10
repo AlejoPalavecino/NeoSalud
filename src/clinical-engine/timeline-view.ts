@@ -41,14 +41,33 @@ export const TIMELINE_COLUMNS: Readonly<Record<TimelineId, readonly Column[]>> =
     ["Evento", (r) => dash(r.event)],
     ["Modalidad", (r) => (r.modality ? labelOf(MODALITY_OPTIONS, r.modality) : "Falta elegir")],
     ["FiO₂", (r) => (r.fio2 ? `${r.fio2}%` : "—")],
-    ["Parámetros", (r) => joined([r.flow ? `${r.flow} L/min` : "", r.peep ? `PEEP ${r.peep}` : ""])],
+    [
+      "Parámetros",
+      (r) =>
+        joined([
+          r.flow ? `${r.flow} L/min` : "",
+          r.peep ? `PEEP ${r.peep}` : "",
+          r.ino === "Sí" ? `iNO${r.inoPpm ? ` ${r.inoPpm} ppm` : ""}` : "",
+        ]),
+    ],
   ],
   nutr: [
     ["Día", (r) => `D${dash(r.day)}`],
     ["Fecha", (r) => fmt(r.date)],
     ["Vía", (r) => dash(r.route)],
     ["Evento", (r) => dash(r.event) + (r.supplement ? ` · ${r.supplement}` : "")],
-    ["Leche / aporte", (r) => joined([r.milk ? String(r.milk) : "", r.ccKg ? `${r.ccKg} cc/kg/d` : ""])],
+    [
+      "Leche / aporte",
+      (r) =>
+        joined([
+          r.milk && r.specialFormula
+            ? `${r.milk} (${String(r.specialFormula).toLowerCase()})`
+            : r.milk
+              ? String(r.milk)
+              : "",
+          r.ccKg ? `${r.ccKg} cc/kg/d` : "",
+        ]),
+    ],
     ["Observaciones", (r) => dash(r.detail)],
   ],
   iaas: [
@@ -135,6 +154,7 @@ export function timelineDerived(id: TimelineId, rec: ClinicalRecord, asOf: strin
         ["VNI", `${r.totals.vni} d`],
         ["VMC", `${r.totals.vmc} d`],
         ["VAFO", `${r.totals.vafo} d`],
+        ["iNO", `${r.totals.ino} d`],
         ["Cánula bajo / alto flujo", `${r.totals.cn} / ${r.totals.cnaf} d`],
         ["FiO₂ máx. 24 h", r.maxFio224 ? `${r.maxFio224}%` : "Sin dato"],
         ["O₂ al día 28", r.o2Day28],
@@ -158,6 +178,7 @@ export function timelineDerived(id: TimelineId, rec: ClinicalRecord, asOf: strin
           "Fortificación",
           n.fortificationDay !== null ? `día ${n.fortificationDay}` : n.complete ? "No" : "Sin registro",
         ],
+        ["Probióticos", n.probioticsDay !== null ? `día ${n.probioticsDay}` : "Sin registro"],
       ];
     }
     case "cath": {

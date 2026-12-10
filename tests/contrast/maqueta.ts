@@ -73,6 +73,8 @@ export function prepareLikeApp(m: ReturnType<typeof loadMaqueta>, p: MaquetaPati
   m.timelines.seedSeries(p);
   m.data.ensureCareFields(p, m.engine.REF_DATE);
   const h = p.hosp;
+  // maqueta/app.js migrateLegacyAnswers: fototerapia «Sí» implica hiperbilirrubinemia; «No» no deduce nada.
+  if (h.hyperbili === undefined && h.phototherapy === "Sí") h.hyperbili = "Sí";
   const d = (p.discharge ??= {});
   const set = (obj: any, key: string, val: any) => {
     if (obj[key] === undefined) obj[key] = val;

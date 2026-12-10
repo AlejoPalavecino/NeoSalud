@@ -388,7 +388,7 @@
     const stay = Math.max(getPatientStayDays(p), events.length ? events[events.length - 1].day + 1 : 0);
     const complete = p.hosp.respCoverage === "completa";
 
-    const totals = { o2: 0, cpap: 0, cn: 0, cnaf: 0, vni: 0, vmc: 0, vafo: 0 };
+    const totals = { o2: 0, cpap: 0, cn: 0, cnaf: 0, vni: 0, vmc: 0, vafo: 0, ino: 0 };
     let maxFio224 = null;
 
     for (let i = 0; i < events.length; i++) {
@@ -405,6 +405,8 @@
       if (ev.modality === "NIPPV" || ev.modality === "BiPAP") totals.vni += dur;
       if (ev.modality === "VMC") totals.vmc += dur;
       if (ev.modality === "VAFO") totals.vafo += dur;
+      // iNO: terapia asociada a VMC o VAFO; cuenta los días del tramo en que se indicó.
+      if ((ev.modality === "VMC" || ev.modality === "VAFO") && ev.ino === "Sí") totals.ino += dur;
     }
 
     function modalityAtDay(targetDay) {
@@ -514,6 +516,7 @@
     const fort = events.find((e) => /fortif/i.test(e.event || "") || /fortif/i.test(e.milk || ""));
     const nptStart = events.find((e) => e.route === "Parenteral" && /inicio/i.test(e.event || ""));
     const nptStop = events.find((e) => e.route === "Parenteral" && /suspensi/i.test(e.event || ""));
+    const probiotics = events.find((e) => e.event === "Inicio de probióticos");
     const stay = getPatientStayDays(p);
     let nptDays = 0;
     if (nptStart) {
@@ -525,7 +528,8 @@
       enteralStartDay: enteralStart ? enteralStart.day : null,
       startedHumanMilk: enteralStart ? /materna|calostro/i.test(enteralStart.milk || enteralStart.detail || "") : null,
       day100cc: reach100 ? reach100.day : null,
-      fortificationDay: fort ? fort.day : null
+      fortificationDay: fort ? fort.day : null,
+      probioticsDay: probiotics ? probiotics.day : null
     };
   }
 
@@ -872,6 +876,16 @@
     return g.ready ? `${label} Z ${String(g.zScore).replace(".", ",")} (P${String(g.percentile).replace(".", ",")})` : `${label} ${g.reason}`;
   }
 
+  // Indicaciones numeradas seguidas en toda la sección; los encabezados de bloque (línea que
+  // termina en «:» y no tiene datos a completar) van sin número.
+  function isIndicationHeading(line) {
+    return /:$/.test(line) && !line.includes("_____");
+  }
+  function numberIndications(lines) {
+    let n = 0;
+    return lines.map((t) => (isIndicationHeading(t) ? t : `${++n}. ${t.replace(/^\d+[.)]\s*/, "")}`));
+  }
+
   // Texto de ingreso. Sin cobertura ni procedencia (dato estadístico, no clínico).
   // ¿Tiene soporte respiratorio? Lo dice la línea respiratoria (modalidad actual distinta de aire
   // ambiente) o, si todavía no hay línea, la recepción (CPAP, intubación u oxígeno).
@@ -891,9 +905,41 @@
     const byLevel = bases.find((t) => (t.levels || []).includes(p.sector));
     const base = chosen || byLevel || null;
     const resp = hasRespiratorySupport(p);
-    const addons = tpls.filter((t) => t.kind !== "base" && (a.indicationAddons || []).includes(t.id))
-      .filter((t) => t.requires !== "respSupport" || resp);
-    return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp };
+    const modality = currentRespModality(p);
+    const addons = tpls.filter((t) => t.kind === "addon" && (a.indicationAddons || []).includes(t.id))
+      .filter((t) => t.requires !== "respSupport" || resp)
+      .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
+    return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp, modality };
+  }
+
+  // Modalidad respiratoria actual: la del último evento de la línea respiratoria o, si todavía no
+  // hay línea, la de la recepción (intubación → VMC; CPAP en sala de partos → CPAP). Sin dato: null.
+  function currentRespModality(p) {
+    const events = [...((p.hosp && p.hosp.respEvents) || [])].sort((x, y) => x.day - y.day);
+    if (events.length) return events[events.length - 1].modality || null;
+    const a = p.admission || {};
+    if (a.intubation === "Sí") return "VMC";
+    if (a.drCpap === "Sí") return "CPAP";
+    return null;
+  }
+
+  const MODALITY_NAMES = {
+    AA: "aire ambiente", O2: "oxígeno libre / halo", CN: "cánula nasal de bajo flujo", CNAF: "cánula nasal de alto flujo",
+    CPAP: "CPAP", NIPPV: "NIPPV", BiPAP: "BiPAP", VMC: "ventilación mecánica convencional", VAFO: "alta frecuencia", ECMO: "ECMO"
+  };
+  function modalityLabel(m) {
+    return MODALITY_NAMES[m] || String(m);
+  }
+
+  // «Respiratorio» suma el bloque de la modalidad actual. Si no hay bloque para esa modalidad
+  // (oxígeno libre, modalidad sin registrar), deja una línea a completar en vez de suponer una.
+  function respAddon(t, tpls, modality) {
+    const block = tpls.find((b) => b.kind === "resp-block" && (b.modalities || []).includes(modality));
+    const own = String(t.text || "").trim();
+    const text = block
+      ? [own, block.text].filter(Boolean).join("\n")
+      : [own, `Soporte respiratorio (${modality ? modalityLabel(modality) : "modalidad sin registrar"}): _____`].filter(Boolean).join("\n");
+    return Object.assign({}, t, { text, block: block ? block.id : null });
   }
 
   // ---------------------------------------------------------------------------
@@ -959,7 +1005,7 @@
     ["aislamiento_actual", "En aislamiento", "Indicación vigente", (p) => (p.isolation && p.isolation.active ? "Sí" : "No")],
     ["aislamiento_tipos", "Precauciones de aislamiento", "Contacto, gotas, respiratorio, protector", (p) => (p.isolation && p.isolation.active ? (p.isolation.types || []).join(" + ") : "NA")],
     ["aislamiento_desde", "Aislamiento desde", "Fecha de indicación", (p) => (p.isolation && p.isolation.active ? fmtDate(p.isolation.since) : "NA")],
-    ...[["vm", "ventilación mecánica (VMC + VAFO)", (r) => r.totals.vmc + r.totals.vafo], ["vmc", "VMC", (r) => r.totals.vmc], ["vafo", "VAFO", (r) => r.totals.vafo], ["vni", "VNI (NIPPV / BiPAP)", (r) => r.totals.vni], ["cpap", "CPAP", (r) => r.totals.cpap], ["cnaf", "cánula de alto flujo", (r) => r.totals.cnaf], ["cn", "cánula nasal", (r) => r.totals.cn], ["o2", "oxígeno (cualquier soporte)", (r) => r.totals.o2]]
+    ...[["vm", "ventilación mecánica (VMC + VAFO)", (r) => r.totals.vmc + r.totals.vafo], ["vmc", "VMC", (r) => r.totals.vmc], ["vafo", "VAFO", (r) => r.totals.vafo], ["vni", "VNI (NIPPV / BiPAP)", (r) => r.totals.vni], ["ino", "óxido nítrico inhalado (iNO)", (r) => r.totals.ino], ["cpap", "CPAP", (r) => r.totals.cpap], ["cnaf", "cánula de alto flujo", (r) => r.totals.cnaf], ["cn", "cánula nasal", (r) => r.totals.cn], ["o2", "oxígeno (cualquier soporte)", (r) => r.totals.o2]]
       .map(([k, lab, fn]) => [`dias_${k}`, `Días de ${lab}`, "Línea de tiempo respiratoria (cronología cerrada)", (p) => { const r = deriveRespiratory(p); return r.complete ? fn(r) : r.eventCount ? "SD" : ""; }]),
     ["o2_dia_28", "O2 al día 28", "Línea de tiempo respiratoria", (p) => deriveRespiratory(p).o2Day28],
     ["o2_36_semanas", "O2 a las 36 sem de EG corregida", "Línea de tiempo respiratoria", (p) => deriveRespiratory(p).o2At36w],
@@ -977,6 +1023,7 @@
     ["dias_npt", "Días de nutrición parenteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.complete || n.nptDays ? n.nptDays : ""; }],
     ["dia_inicio_enteral", "Día de inicio enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.enteralStartDay === null ? "" : n.enteralStartDay; }],
     ["dia_100cc_kg", "Día de 100 cc/kg/día enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.day100cc === null ? "" : n.day100cc; }],
+    ["dia_inicio_probioticos", "Día de inicio de probióticos", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.probioticsDay === null ? "" : n.probioticsDay; }],
     ["estadia_dias", "Días de internación", "Ingreso a egreso (o a la fecha de corte)", (p) => getPatientStayDays(p)],
     ["estado", "Estado", "Internado, egresado o fallecido", (p) => p.status || ""]
   ];
@@ -1075,7 +1122,7 @@
     // Indicaciones: modelo base + complementos elegidos + sugerencias automáticas.
     const plan = resolveIndications(p, templates);
     const ind = plan.base
-      ? [plan.base, ...plan.addons].flatMap((t) => t.text.split("\n").map((x) => x.trim()).filter(Boolean))
+      ? [plan.base, ...plan.addons].flatMap((t) => String(t.text || "").split("\n").map((x) => x.trim()).filter(Boolean))
       : [
         `Ingreso a nivel de cuidados ${levelName(p.sector) || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
         "Monitorización multiparamétrica continua (FC, FR, SatO2).",
@@ -1140,7 +1187,7 @@
       dxLines,
       "",
       `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base.name, ...plan.addons.map((t) => t.name)].join(" + ")}` : ""}`,
-      ...ind.map((t, i) => `${i + 1}. ${t.replace(/^\d+[.)]\s*/, "")}`),
+      ...numberIndications(ind),
       ...(sug.length ? ["", "Sugerencias automáticas (revisar):", ...sug.map((t) => `- ${t}`)] : []),
       "",
       "----------------------------------------------------------------",
@@ -1169,16 +1216,16 @@
 
     const respLines = r.eventCount
       ? [
-          `Días acumulados: O2 ${r.totals.o2} d · Cánula bajo flujo ${r.totals.cn} d · Cánula alto flujo ${r.totals.cnaf} d · CPAP ${r.totals.cpap} d · VNI ${r.totals.vni} d · VMC ${r.totals.vmc} d · VAFO ${r.totals.vafo} d.`,
+          `Días acumulados: O2 ${r.totals.o2} d · Cánula bajo flujo ${r.totals.cn} d · Cánula alto flujo ${r.totals.cnaf} d · CPAP ${r.totals.cpap} d · VNI ${r.totals.vni} d · VMC ${r.totals.vmc} d · VAFO ${r.totals.vafo} d · iNO ${r.totals.ino} d.`,
           `FiO2 máx primeras 24 h: ${r.maxFio224 ? r.maxFio224 + "%" : "Sin dato"} | O2 día 28: ${r.o2Day28} | O2 a las 36 sem: ${r.o2At36w}.`,
           // Secuencia de soporte cambio por cambio, como la redacta la referencia.
           `Secuencia de soporte: ${[...(h.respEvents || [])].sort((a, b) => a.day - b.day).map((e) =>
-            `día ${e.day}${e.precision === "Fecha y hora" && e.time ? ` (${e.time} h)` : ""}: ${e.event ? e.event.toLowerCase() + " → " : ""}${e.modality || "modalidad sin consignar"}${e.fio2 ? `, FiO2 ${e.fio2}%` : ""}${e.flow ? `, ${e.flow} L/min` : ""}`).join("; ")}.`
+            `día ${e.day}${e.precision === "Fecha y hora" && e.time ? ` (${e.time} h)` : ""}: ${e.event ? e.event.toLowerCase() + " → " : ""}${e.modality || "modalidad sin consignar"}${e.fio2 ? `, FiO2 ${e.fio2}%` : ""}${e.flow ? `, ${e.flow} L/min` : ""}${e.ino === "Sí" ? `, con iNO${e.inoPpm ? ` ${e.inoPpm} ppm` : ""}` : ""}`).join("; ")}.`
         ]
       : [r.complete ? "Sin soporte respiratorio (cronología completa al corte)." : "Sin eventos respiratorios registrados (cronología incompleta)."];
 
     const nutrLine = (h.nutrEvents || []).length
-      ? `Días de NPT: ${n.nptDays} d | Inicio enteral: ${n.enteralStartDay !== null ? "DDV " + n.enteralStartDay : "Sin dato"} | 100 cc/kg/d: ${n.day100cc !== null ? "DDV " + n.day100cc : "Sin dato"} | Fortificación: ${n.fortificationDay !== null ? "DDV " + n.fortificationDay : "Sin dato"}.`
+      ? `Días de NPT: ${n.nptDays} d | Inicio enteral: ${n.enteralStartDay !== null ? "DDV " + n.enteralStartDay : "Sin dato"} | 100 cc/kg/d: ${n.day100cc !== null ? "DDV " + n.day100cc : "Sin dato"} | Fortificación: ${n.fortificationDay !== null ? "DDV " + n.fortificationDay : "Sin dato"}${n.probioticsDay !== null ? ` | Probióticos: DDV ${n.probioticsDay}` : ""}.`
       : "Sin eventos nutricionales registrados.";
 
     const vertical = [];
@@ -1425,6 +1472,8 @@
     toCsv,
     hasRespiratorySupport,
     resolveIndications,
+    currentRespModality,
+    isIndicationHeading,
     REF_DATE,
     setInstitution,
     num,

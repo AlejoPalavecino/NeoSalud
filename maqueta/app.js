@@ -102,6 +102,7 @@
         if (!st.indicationTemplates.some((t) => t.kind === "base" && t.id === a.indicationProfile)) a.indicationProfile = "";
       });
     }
+    upgradeServiceTemplates(st);
     if (!st.kaiserVersion) st.kaiserVersion = "2024";
     if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
     if (!Array.isArray(st.receptions)) st.receptions = null; // se genera al final, con los pacientes ya preparados
@@ -116,6 +117,20 @@
     });
     if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
+  }
+
+  // Textos del servicio (10/12/2026): los modelos que siguen con el texto de ejemplo sin editar pasan
+  // al texto del servicio; los editados se respetan. Se suman los bloques respiratorios que falten.
+  function upgradeServiceTemplates(st) {
+    const first = (t) => String(t.text || "").split("\n")[0].trim();
+    st.indicationTemplates = st.indicationTemplates.map((t) => {
+      const fresh = DATA.INDICATION_TEMPLATES.find((x) => x.id === t.id);
+      const stale = t.example && DATA.EXAMPLE_TEMPLATE_FIRST_LINES[t.id] === first(t);
+      return fresh && stale ? Object.assign({}, fresh, { name: t.name, active: t.active }) : t;
+    });
+    const respAt = st.indicationTemplates.findIndex((t) => t.id === "tpl-resp");
+    const missing = DATA.INDICATION_TEMPLATES.filter((t) => t.kind === "resp-block" && !st.indicationTemplates.some((x) => x.id === t.id)).map((t) => Object.assign({}, t));
+    if (missing.length) st.indicationTemplates.splice(respAt >= 0 ? respAt + 1 : st.indicationTemplates.length, 0, ...missing);
   }
 
   // Migraciones de formato de estado guardado: solo reescriben lo que ya estaba cargado en el
@@ -133,6 +148,9 @@
       n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
     }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
+    // Fototerapia pasó a ser rama de «Hiperbilirrubinemia» (10/12/2026). Con fototerapia «Sí» la
+    // hiperbilirrubinemia está implícita; con «No» no se deduce nada y queda sin responder.
+    if (h.hyperbili === undefined && h.phototherapy === "Sí") h.hyperbili = "Sí";
     // DBP a las 36 semanas: se calcula con la EG y los días de internación (no se inventa: internado
     // y sin llegar a las 36 semanas queda vacío).
     const ga = Number(p.gaWeeks);
@@ -401,11 +419,29 @@
   // Nombre corto más descripción, para listas desplegables («UTI 1 · Terapia intermedia…»).
   // El nivel lo elige el médico según el protocolo del servicio; la maqueta no sugiere ninguno.
   function levelProtocolHint(inline) {
-    const url = (state.levelProtocol || "").trim();
-    const link = /^https?:\/\//i.test(url) ? ` <a href="${esc(url)}" target="_blank" rel="noopener">Ver protocolo</a>` : "";
     return inline
-      ? `según el protocolo de categorización del servicio.${link}`
-      : `<span class="field-hint">Según el protocolo de categorización del servicio.${link}</span>`;
+      ? "según el protocolo de categorización del servicio."
+      : `<span class="field-hint">Según el protocolo de categorización del servicio.</span>${levelProtocolDetails()}`;
+  }
+
+  // «Ver protocolo»: síntesis operativa de niveles del protocolo del servicio (borrador v0.2,
+  // anexo 1), desplegable en el lugar para no perder lo cargado en el formulario. Si se configuró
+  // el enlace al documento completo, se ofrece también.
+  function levelProtocolDetails() {
+    const url = (state.levelProtocol || "").trim();
+    const link = /^https?:\/\//i.test(url) ? `<p class="field-hint"><a href="${esc(url)}" target="_blank" rel="noopener">Abrir el protocolo completo</a></p>` : "";
+    return `
+      <details class="protocol-summary">
+        <summary>Ver protocolo</summary>
+        <p class="field-hint">Síntesis operativa de niveles del protocolo del servicio (borrador v0.2). Orienta; el nivel lo decide el médico y, si cumple un criterio de un nivel mayor, prevalece ese.</p>
+        <table class="protocol-table">
+          <thead><tr><th scope="col">Nivel</th><th scope="col">Condición predominante</th><th scope="col">Recursos característicos</th><th scope="col">Destino habitual</th></tr></thead>
+          <tbody>
+            ${DATA.LEVEL_PROTOCOL_SUMMARY.map((r) => `<tr><th scope="row">${esc(r[0])}</th><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}
+          </tbody>
+        </table>
+        ${link}
+      </details>`;
   }
 
   function levelOptionLabel(s) {
@@ -764,7 +800,15 @@
       const sel = addonsChosen.includes(t.id) && !needsResp;
       return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-addon="${esc(t.id)}" aria-pressed="${sel}" ${on && !needsResp ? "" : "disabled"} ${needsResp ? `aria-describedby="ind-resp-why"` : ""}>+ ${esc(t.name)}</button>${t.confirm ? ` <span class="badge-confirm">A confirmar</span>` : ""}`;
     };
-    const anyExample = [plan.base, ...tpls.filter((t) => t.kind !== "base")].some((t) => t && t.example);
+    const addonTpls = tpls.filter((t) => t.kind === "addon");
+    const examples = [plan.base, ...addonTpls].filter((t) => t && t.example).map((t) => t.name);
+    const respNote = !plan.respSupport
+      ? "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."
+      : (() => {
+        const add = plan.addons.find((t) => t.requires === "respSupport");
+        const blk = add && add.block ? tpls.find((t) => t.id === add.block) : null;
+        return blk ? `«Respiratorio» suma el bloque «${blk.name.replace(/^Respiratorio · /, "")}» por la modalidad actual.` : "Tiene soporte respiratorio: se puede sumar «Respiratorio» (agrega el bloque de la modalidad actual).";
+      })();
     return `
       <section class="ind-section" aria-labelledby="ind-title">
         <h3 class="modal-subtitle" id="ind-title">Indicaciones</h3>
@@ -774,10 +818,10 @@
         </div>
         <div class="ind-row" role="group" aria-label="Complementos de indicaciones">
           <span class="ind-label">Sumar</span>
-          ${tpls.filter((t) => t.kind !== "base").map(addonBtn).join("")}
+          ${addonTpls.map(addonBtn).join("")}
         </div>
-        <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${plan.respSupport ? "Tiene soporte respiratorio: se puede sumar «Respiratorio»." : "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."}</p>
-        ${anyExample ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Los textos son de ejemplo y se editan en Configuración.</p>` : ""}
+        <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${esc(respNote)}</p>
+        ${examples.length ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo en: ${esc(examples.join(", "))}. Se edita en Configuración.</p>` : ""}
         <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
       </section>`;
   }
@@ -924,7 +968,7 @@
           ${draftVersionsHtml("admission", p.admissionDraft)}
 
           ${hasPlaceholders && !admSigned ? `
-            <div class="banner banner-warn"><div>Quedan campos pendientes (<span class="mono">_____</span>) en el examen físico. Completalos antes de validar el ingreso.</div></div>
+            <div class="banner banner-warn"><div>Quedan campos pendientes (<span class="mono">_____</span>) en el examen físico o en las indicaciones. Completalos o borrá las líneas que no correspondan antes de validar el ingreso.</div></div>
           ` : ""}
 
           <div class="draft-sheet">
@@ -970,7 +1014,7 @@
       return stripHtml([
         [isActive(p) ? "Soporte actual" : "Soporte al egreso", respCurrent(p) || "Sin registro"],
         ["Oxígeno", `${r.totals.o2} d`], ["CPAP", `${r.totals.cpap} d`], ["VNI", `${r.totals.vni} d`],
-        ["VMC", `${r.totals.vmc} d`], ["VAFO", `${r.totals.vafo} d`], ["Cánula bajo / alto flujo", `${r.totals.cn} / ${r.totals.cnaf} d`],
+        ["VMC", `${r.totals.vmc} d`], ["VAFO", `${r.totals.vafo} d`], ["iNO", `${r.totals.ino} d`], ["Cánula bajo / alto flujo", `${r.totals.cn} / ${r.totals.cnaf} d`],
         ["FiO₂ máx. 24 h", r.maxFio224 ? `${r.maxFio224}%` : "Sin dato"], ["O₂ al día 28", r.o2Day28], ["O₂ a las 36 sem", r.o2At36w],
         ["DBP Jensen (calculada)", r.jensen], ["DBP Bancalari (calculada)", r.bancalari]
       ]);
@@ -980,7 +1024,8 @@
       return stripHtml([
         ["Días de parenteral", `${n.nptDays} d`], ["Inicio enteral", n.enteralStartDay !== null ? `día ${n.enteralStartDay}` : "Sin dato"],
         ["Inició con leche materna", n.startedHumanMilk === null ? "Sin dato" : n.startedHumanMilk ? "Sí" : "No"],
-        ["100 cc/kg/día", n.day100cc !== null ? `día ${n.day100cc}` : "Aún no"], ["Fortificación", n.fortificationDay !== null ? `día ${n.fortificationDay}` : "No"]
+        ["100 cc/kg/día", n.day100cc !== null ? `día ${n.day100cc}` : "Aún no"], ["Fortificación", n.fortificationDay !== null ? `día ${n.fortificationDay}` : "No"],
+        ["Probióticos", n.probioticsDay !== null ? `día ${n.probioticsDay}` : "Sin registro"]
       ]);
     }
     if (kind === "cath") {
@@ -1063,7 +1108,9 @@
     const id = `tlf-${f.key}`;
     let control;
     if (f.type === "tiles") {
-      control = `<div class="tiles" role="radiogroup" aria-labelledby="${id}-lab">${optionTriples(f.options).map(([val, code, label]) => `
+      // Opciones discontinuadas: solo aparecen si el registro ya las tiene cargadas.
+      const tileOpts = (f.options || []).filter((o) => !(Array.isArray(o) && o[3] === "legacy") || String(v) === String(o[0]));
+      control = `<div class="tiles" role="radiogroup" aria-labelledby="${id}-lab">${optionTriples(tileOpts).map(([val, code, label]) => `
         <button class="tile${String(v) === String(val) ? " is-on" : ""}" type="button" role="radio" aria-checked="${String(v) === String(val)}" data-tlf-tile="${f.key}" data-val="${esc(val)}">
           <strong>${esc(code)}</strong><span>${esc(label)}</span>
         </button>`).join("")}</div>`;
@@ -1211,7 +1258,7 @@
     { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries" }] },
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
     { id: "neuro", label: "Neurológico" },
-    { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded" }] },
+    { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
     { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
     { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
     { id: "epicrisis", label: "Epicrisis y egreso" }
@@ -1338,10 +1385,14 @@
     if (!appliesTo(p, tab.applies)) {
       return `<div class="empty-state"><strong>No aplica a este paciente</strong>Se registra en menores de 32 semanas o de 1.500 g; nació con ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))} semanas y ${esc(ENG.fmtWeight(p.birthWeight, "peso sin dato"))}.</div>`;
     }
-    const questions = tabSections(p, tab.id).map((sec) => schemaSectionHtml(sec, p, canEdit, {})).join("");
     // Cada registro aparece cuando la pregunta que lo habilita vale «Sí» (como en la referencia).
+    // Va antes de las preguntas (before), después de una sección dada (after) o al final.
     const shown = (tab.panels || []).filter((x) => !x.when || p.hosp[x.when] === "Sí");
-    const panels = (before) => shown.filter((x) => !!x.before === before).map((x) => hospPanelHtml(x.id, p)).join("");
+    const sections = tabSections(p, tab.id);
+    const placed = (x) => x.after && sections.some((sec) => sec.id === x.after);
+    const panelsAfter = (secId) => shown.filter((x) => x.after === secId).map((x) => hospPanelHtml(x.id, p)).join("");
+    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, {}) + panelsAfter(sec.id)).join("");
+    const panels = (before) => shown.filter((x) => !!x.before === before && !placed(x)).map((x) => hospPanelHtml(x.id, p)).join("");
     return panels(true) + questions + panels(false);
   }
 
@@ -1359,7 +1410,7 @@
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
       neuro: [`Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`],
-      hemato: [`Transfusiones: ${(h.transfusions || []).length}`, `Fototerapia: ${val(h.phototherapy)}`],
+      hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
       procedimientos: [`Cirugías: ${(h.surgeries || []).length}`],
       epicrisis: [p.epicrisisDraft.validated ? "Epicrisis firmada" : isActive(p) ? "Se completa al dar el alta" : "Epicrisis sin firmar", p.discharge.condition ? `Condición: ${p.discharge.condition}` : null].filter(Boolean)
@@ -1576,7 +1627,7 @@
     const noSnomed = ENG.dxMissingSnomed(p);
     return [
       ["Borrador de ingreso generado", !!text.trim(), "Generá el borrador de ingreso antes de validar."],
-      ["Sin espacios _____ en el examen físico", !!text.trim() && !text.includes("_____"), "Completá los espacios _____ del examen físico antes de validar."],
+      ["Sin espacios _____ por completar", !!text.trim() && !text.includes("_____"), "Completá los espacios _____ del examen físico y de las indicaciones (o borrá las líneas que no correspondan) antes de validar."],
       ["Borrador al día con los datos", !!text.trim() && !ENG.computeDraftDiff(p, "admission").length, "El borrador quedó desfasado respecto a los datos. Regeneralo antes de firmar."],
       ["Diagnósticos con código SNOMED CT", !noSnomed.length, `Falta el código SNOMED CT de: ${noSnomed.join(", ")}. Es obligatorio para validar.`]
     ];
@@ -3213,7 +3264,7 @@
               <div class="field field-wide">
                 <label for="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
                 <input class="input" id="inst-protocol" type="url" data-inst="levelProtocol" value="${esc(state.levelProtocol || "")}" placeholder="https://…" ${canAdmin ? "" : "disabled"} />
-                <span class="field-hint">Si se carga, «Ver protocolo» aparece junto a cada selector de nivel</span>
+                <span class="field-hint">Si se carga, «Ver protocolo» ofrece además abrir el documento completo</span>
               </div>
             </div>
             <div class="table-wrap" style="margin-top:14px">
@@ -3267,13 +3318,13 @@
           ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar complemento</button>` : ""}
         </div>
         <div class="panel-body">
-          <div class="banner banner-info"><div>Los textos marcados «ejemplo» son provisorios: el médico del servicio ya escribió los modelos UCI y Respiratorio y va a mandar UTI y Básico.</div></div>
+          <div class="banner banner-info"><div>Modelos UCI, UTI y Básico y bloques respiratorios con el texto del servicio (10/12/2026). «_____» es un dato a completar en el borrador; una línea que termina en «:» es un encabezado de bloque. Los marcados «ejemplo» siguen pendientes del servicio.</div></div>
           <div class="tpl-list">
             ${(state.indicationTemplates || []).map((t) => `
               <div class="tpl-card${t.active === false ? " is-off" : ""}">
                 <div class="tpl-head">
                   <input class="input" aria-label="Nombre de la plantilla" data-tpl="${esc(t.id)}:name" value="${esc(t.name)}" ${canAdmin ? "" : "disabled"} />
-                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.requires === "respSupport" ? "Complemento · solo con soporte respiratorio" : "Complemento"}</span>
+                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.kind === "resp-block" ? `Bloque de «Respiratorio» · ${esc((t.modalities || []).join(", "))}` : t.requires === "respSupport" ? "Complemento · suma el bloque de la modalidad actual" : "Complemento"}</span>
                   ${t.example ? `<span class="badge-confirm">ejemplo</span>` : ""}
                   <label class="tpl-active"><input type="checkbox" data-tpl="${esc(t.id)}:active" ${t.active === false ? "" : "checked"} ${canAdmin ? "" : "disabled"} /> Activa</label>
                 </div>
@@ -4526,7 +4577,7 @@
       if (!p) return;
       openModal(
         `Cambio de nivel de cuidados · ${p.fullName}`,
-        `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. Lo decide el médico ${levelProtocolHint(true)}</p>
+        `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. Lo decide el médico ${levelProtocolHint(true)}</p>${levelProtocolDetails()}
         <div class="form-grid">
           <div class="field"><label for="tr-sec">Nuevo nivel de cuidados</label><select class="select" id="tr-sec">${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === p.sector ? "selected" : ""}>${esc(levelOptionLabel(s))}${s.id === p.sector ? " (actual)" : ""}</option>`).join("")}</select></div>
           <div class="field"><label for="tr-date">Fecha del cambio</label><input class="input" id="tr-date" type="date" value="${ENG.REF_DATE}" min="${esc(((p.levelHistory || []).slice(-1)[0] || {}).date || p.admitDate || "")}" max="${ENG.REF_DATE}" /></div>

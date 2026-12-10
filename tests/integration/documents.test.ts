@@ -57,7 +57,7 @@ describe.skipIf(!hasDb)("borrador, firma y enmienda del ingreso", () => {
   it("controles de la firma con nombre, como la maqueta, y coherentes con signBlockers", async () => {
     const labels = [
       "Borrador de ingreso generado",
-      "Sin espacios _____ en el examen físico",
+      "Sin espacios _____ por completar",
       "Borrador al día con los datos",
       "Diagnósticos con código SNOMED CT",
     ];

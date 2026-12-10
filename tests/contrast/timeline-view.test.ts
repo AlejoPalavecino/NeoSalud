@@ -31,6 +31,7 @@ function mDerived(kind: string, p: any): [string, string][] {
       ["VNI", `${r.totals.vni} d`],
       ["VMC", `${r.totals.vmc} d`],
       ["VAFO", `${r.totals.vafo} d`],
+      ["iNO", `${r.totals.ino} d`],
       ["Cánula bajo / alto flujo", `${r.totals.cn} / ${r.totals.cnaf} d`],
       ["FiO₂ máx. 24 h", r.maxFio224 ? `${r.maxFio224}%` : "Sin dato"],
       ["O₂ al día 28", r.o2Day28],
@@ -50,6 +51,7 @@ function mDerived(kind: string, p: any): [string, string][] {
       ],
       ["100 cc/kg/día", n.day100cc !== null ? `día ${n.day100cc}` : "Aún no"],
       ["Fortificación", n.fortificationDay !== null ? `día ${n.fortificationDay}` : "No"],
+      ["Probióticos", n.probioticsDay !== null ? `día ${n.probioticsDay}` : "Sin registro"],
     ];
   }
   if (kind === "cath") {

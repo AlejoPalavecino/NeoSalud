@@ -1,0 +1,52 @@
+# Feature: Maqueta · Pedidos del médico, segunda tanda
+
+- **Spec:** docs/12-pedidos-medico-diciembre-2.md
+- **Design:** #diseno-tecnico
+- **Approval:** approved
+
+Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió arrancar por el corte 1 en la maqueta.
+
+## Diseno tecnico
+
+- Solo `maqueta/` y su guía; el producto (`src/`) es una tarea posterior.
+- Rama `claude/maqueta-pedidos-diciembre-2`, sale de `claude/spec-pedidos-diciembre-2` (PR #7). Un commit por tarea; sin merge a `main` (publica Pages).
+- **Contraste en rojo a propósito**, como en la tanda anterior: `tests/contrast/*` compara la maqueta con el producto y falla en lo que cambie hasta que el producto se ponga al día en otra rama.
+- Estado guardado: las migraciones van en `prepareState` / `migrateLegacyAnswers` y nunca crean respuestas.
+- **Pages es público:** el protocolo del servicio (borrador con nombres) no se publica entero en la maqueta; «Ver protocolo» muestra la síntesis operativa de niveles sin datos institucionales, y el enlace configurable sigue igual.
+- Plantillas: los `___` del documento del médico pasan a `_____` (el marcador de pendiente del borrador). Las líneas que terminan en «:» y empiezan con mayúscula de bloque son **encabezados** sin número; las indicaciones se numeran seguidas en toda la sección 6.
+- Respiratorio: el complemento «Respiratorio» suma el **bloque de la modalidad actual** (plantillas `kind: "resp-block"` con sus modalidades, editables en Configuración). Sin bloque para la modalidad (p. ej. oxígeno libre), una línea pendiente «Soporte respiratorio (…): _____».
+
+## Tasks
+
+### TASK-001 — Plantillas del servicio y protocolo (PED-08, PED-09)
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Modelos UCI, UTI y Básico con el texto del médico y sin «ejemplo»; Respiratorio suma solo el bloque de la modalidad actual (UCI + VMC → VMI; UTI 2 + CNAF → CNAF); los `_____` aparecen como pendientes; estado guardado con textos de ejemplo sin editar pasa a los nuevos y los editados se conservan; «Ver protocolo» abre la síntesis de niveles.
+- **Evidence:** Navegador (localhost:5180). Motor sobre la demo: UCI + VMC → «Modelo UCI + Respiratorio» con el bloque «Soporte respiratorio · VMI» y sin VNI/CNAF; UTI 2 + CNAF → bloque CNAF; UTI 2 + oxígeno libre → «Soporte respiratorio (oxígeno libre / halo): _____». Thiago Fernández (UTI 1) regenerado: «6. INDICACIONES DE INGRESO · Modelo UTI», encabezados sin número e indicaciones 1–20 seguidas. Migración con estado guardado armado a mano: UCI y Básico con texto de ejemplo sin editar → texto del servicio (Básico sigue inactivo), UTI editado y plantilla propia conservados, cuatro bloques respiratorios agregados después de «Respiratorio». «Cambiar nivel de cuidados» → «Ver protocolo» despliega la síntesis de 4 niveles sin perder el formulario. El control de firma pasa a «Sin espacios _____ por completar» (examen físico e indicaciones). Consola sin errores; `verificar-calculadoras.js` verde. Contraste: `tests/contrast/drafts.test.ts` 30 rojos a propósito (texto de plantillas); resto verde (242/272).
+- **Blocker:** none
+- **Para el producto:** `src/server/clinical/documents.ts` y `tests/integration/documents.test.ts` siguen con «Sin espacios _____ en el examen físico».
+
+### TASK-002 — Respiratorio sin BiPAP y con iNO (PED-10, D8)
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** BiPAP no se elige en eventos nuevos pero los viejos se leen y suman VNI; «Con iNO» y ppm solo en VMC/VAFO, podados al cambiar de modalidad; días de iNO en resumen, epicrisis y exportación.
+- **Evidence:** Navegador (localhost:5180). «Agregar cambio» ofrece 9 modalidades sin BiPAP; un cambio guardado con BiPAP abre con la tarjeta «BiPAP (discontinuada)» marcada. VMC → aparece «Óxido nítrico inhalado (iNO)»; «Sí» → «Dosis de iNO (ppm)»; CPAP → ambos se ocultan (al guardar se descartan, regla existente de la línea de tiempo). Motor con BiPAP 0–5, VMC + iNO 20 ppm 5–8, VAFO + iNO 8–10: VNI 5 d, VMC 3 d, VAFO 2 d, iNO 5 d; la epicrisis dice «· iNO 5 d» y «día 5: VMC, FiO2 40%, con iNO 20 ppm». Exportación: columna `dias_ino` (con cronología incompleta, «SD» como las demás columnas de días). Demo: Agustina Medina (asfixia, VMC) con iNO 20 ppm; los demás eventos de VMC/VAFO de la demo dicen iNO «No». Consola sin errores. Commit junto con TASK-003 (mismos archivos).
+- **Blocker:** none
+
+### TASK-003 — Nutrición: fórmula especial y probióticos (PED-13)
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** «Fórmula especial» pide el subtipo (hidrolizado parcial / extenso / aminoacídica) y se poda al cambiar de leche; eventos de inicio y suspensión de probióticos; día de inicio en la exportación.
+- **Evidence:** Navegador: «Inicio de alimentación enteral» + «Fórmula especial» muestra «Tipo de fórmula especial» con las tres opciones; al pasar a «Calostro / leche materna» el campo desaparece. La lista de eventos suma «Inicio de probióticos» y «Suspensión de probióticos» (vía Suplementos). Guardar «Inicio de probióticos» en Agustina Medina → resumen «Probióticos: día 1» y auditoría «Alta en Línea de tiempo nutricional». Exportación: columna `dia_inicio_probioticos`; la epicrisis nombra los probióticos solo si hay registro. `verificar-calculadoras.js` verde. Contraste en rojo a propósito: 63/272 (`drafts` 30, `hospitalization` 30 por los totales con iNO, `export-table` 2 por las columnas nuevas, `timeline-view` 1 por las modalidades).
+- **Blocker:** none
+
+### TASK-004 — Hematología: grupo sanguíneo, Coombs e hiperbilirrubinemia (PED-15, D11)
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Orden grupo y factor (RN y madre) + Coombs, transfusiones, hiperbilirrubinemia con fototerapia (simple / intensiva), exanguinotransfusión y gammaglobulina; ramas podadas; migración de «Fototerapia» sin inventar hiperbilirrubinemia. La hipoglucemia sigue acá hasta el corte 3 (pestaña Metabólico).
+- **Evidence:** Navegador (localhost:5180). Guadalupe Herrera → pestaña Hematología en orden: «Grupo sanguíneo y Coombs» (RN, madre, Coombs), «Transfusiones» con la tabla de episodios justo debajo (paneles con `after`), «Hiperbilirrubinemia» (fototerapia → tipo; exanguinotransfusión; gammaglobulina EV), «Otras alteraciones» (trombocitopenia, hipoglucemia). Pasar «Hiperbilirrubinemia» a «No» → auditoría «Descarte de rama «Hiperbilirrubinemia»» con los 4 subcampos. Migración con estado escrito desde otra página del mismo origen (la app pisa `localStorage` al recargar): Alma Ríos con fototerapia «Sí» → hiperbilirrubinemia «Sí», 5 pendientes en la pestaña (grupos, tipo, exanguino, gammaglobulina); Mateo Cabrera con fototerapia «No» → hiperbilirrubinemia sin responder y la fototerapia oculta. No hay grupo sanguíneo en otra sección: el materno se carga acá (dato único, D11). Demo con grupos ficticios deterministas por paciente. Guía de la maqueta actualizada (§3.2 y §3.4). Consola sin errores; `verificar-calculadoras.js` verde. Contraste en rojo a propósito: 93/272 (`drafts` 30, `hospitalization` 30, `hospitalization-tabs` 30 por las secciones nuevas, `export-table` 2, `timeline-view` 1).
+- **Blocker:** none

@@ -355,19 +355,22 @@ function EditorField({
   if (f.type === "tiles") {
     control = (
       <div className="tiles" role="radiogroup" aria-labelledby={`${id}-lab`}>
-        {optionPairs(f).map(([val, label]) => (
-          <button
-            key={val}
-            className={`tile${value === val ? " is-on" : ""}`}
-            type="button"
-            role="radio"
-            aria-checked={value === val}
-            onClick={() => onChange(value === val ? "" : val)}
-          >
-            <strong>{tileCode(val)}</strong>
-            <span>{label}</span>
-          </button>
-        ))}
+        {/* Opciones discontinuadas (BiPAP): solo aparecen si el registro ya las tiene cargadas. */}
+        {optionPairs(f)
+          .filter(([val]) => !(f.legacy ?? []).includes(val) || value === val)
+          .map(([val, label]) => (
+            <button
+              key={val}
+              className={`tile${value === val ? " is-on" : ""}`}
+              type="button"
+              role="radio"
+              aria-checked={value === val}
+              onClick={() => onChange(value === val ? "" : val)}
+            >
+              <strong>{tileCode(val)}</strong>
+              <span>{label}</span>
+            </button>
+          ))}
       </div>
     );
   } else if (f.type === "select") {

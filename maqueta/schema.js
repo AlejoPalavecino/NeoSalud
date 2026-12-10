@@ -14,6 +14,7 @@
 // La maqueta usa este esquema para validar con el hospital qué variables se cargan.
 (function (global) {
   const YES_NO = ["Sí", "No"];
+  const BLOOD_GROUPS = ["0 Rh (+)", "0 Rh (−)", "A Rh (+)", "A Rh (−)", "B Rh (+)", "B Rh (−)", "AB Rh (+)", "AB Rh (−)"];
   const SEROLOGY = ["No reactiva", "Reactiva", "No realizada"];
 
   // Patologías obstétricas: lista literal del sistema de referencia (Clínica Santa María),
@@ -410,15 +411,41 @@
     },
 
     // ---------- Hematología ----------
+    // Orden pedido por el servicio (10/12/2026): grupo y Coombs, transfusiones, hiperbilirrubinemia.
+    // El grupo materno no se registra en otra sección: se carga acá una sola vez (D11).
     {
-      id: "h-hemato", tab: "hemato", title: "Hematología y otras terapias",
+      id: "h-blood", tab: "hemato", title: "Grupo sanguíneo y Coombs",
+      sub: "Grupo y factor del recién nacido y de la madre",
+      fields: [
+        { key: "rnBloodGroup", scope: "h", label: "Grupo y factor del RN", type: "select", core: true, options: BLOOD_GROUPS },
+        { key: "motherBloodGroup", scope: "h", label: "Grupo y factor de la madre", type: "select", core: true, options: BLOOD_GROUPS },
+        { key: "coombs", scope: "h", label: "Coombs directo", type: "select", core: true, options: ["Negativo", "Positivo", "No realizado"] }
+      ]
+    },
+    {
+      id: "h-transfusion", tab: "hemato", title: "Transfusiones",
       sub: "Con «Requirió transfusión» se registran los episodios abajo",
       fields: [
-        { key: "phototherapy", scope: "h", label: "Fototerapia", type: "yesno", core: true },
-        { key: "transfusionNeeded", scope: "h", label: "Requirió transfusión", type: "yesno", core: true },
-        { key: "hypoglycemia", scope: "h", label: "Hipoglucemia", type: "yesno", core: true },
+        { key: "transfusionNeeded", scope: "h", label: "Requirió transfusión", type: "yesno", core: true }
+      ]
+    },
+    {
+      id: "h-bili", tab: "hemato", title: "Hiperbilirrubinemia",
+      sub: "Tratamientos de la hiperbilirrubinemia",
+      fields: [
+        { key: "hyperbili", scope: "h", label: "Hiperbilirrubinemia", type: "yesno", core: true },
+        { key: "phototherapy", scope: "h", label: "Fototerapia", type: "yesno", core: true, showIf: { key: "hyperbili", eq: "Sí" } },
+        { key: "phototherapyType", scope: "h", label: "Tipo de fototerapia", type: "select", core: true, options: ["Simple", "Intensiva"], showIf: { key: "phototherapy", eq: "Sí" } },
+        { key: "exchangeTransfusion", scope: "h", label: "Exanguinotransfusión", type: "yesno", core: true, showIf: { key: "hyperbili", eq: "Sí" } },
+        { key: "ivig", scope: "h", label: "Gammaglobulina EV", type: "yesno", core: true, showIf: { key: "hyperbili", eq: "Sí" } }
+      ]
+    },
+    {
+      id: "h-hemato", tab: "hemato", title: "Otras alteraciones",
+      sub: "Trombocitopenia e hipoglucemia",
+      fields: [
         { key: "thrombocytopenia", scope: "h", label: "Trombocitopenia significativa", type: "yesno", core: true },
-        { key: "coombs", scope: "h", label: "Coombs directo", type: "select", core: false, options: ["Negativo", "Positivo", "No realizado"] }
+        { key: "hypoglycemia", scope: "h", label: "Hipoglucemia", type: "yesno", core: true }
       ]
     },
 

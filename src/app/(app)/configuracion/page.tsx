@@ -149,7 +149,7 @@ export default async function ConfigPage() {
                     placeholder="https://…"
                   />
                   <span className="field-hint">
-                    Si se carga, «Ver protocolo» aparece junto a cada selector de nivel
+                    Si se carga, «Ver protocolo» ofrece además abrir el documento completo
                   </span>
                 </div>
               </div>
@@ -228,14 +228,13 @@ export default async function ConfigPage() {
           </div>
         </div>
         <div className="panel-body">
-          {templates.some((t) => t.example) && (
-            <div className="banner banner-info">
-              <div>
-                Los textos marcados «ejemplo» son provisorios: el médico del servicio ya escribió los modelos
-                UCI y Respiratorio y va a mandar UTI y Básico.
-              </div>
+          <div className="banner banner-info">
+            <div>
+              Modelos UCI, UTI y Básico y bloques respiratorios con el texto del servicio (10/12/2026).
+              «_____» es un dato a completar en el borrador; una línea que termina en «:» es un encabezado de
+              bloque. Los marcados «ejemplo» siguen pendientes del servicio.
             </div>
-          )}
+          </div>
           {/* Misma tarjeta que la maqueta (viewConfiguracion): nombre arriba, tipo y «Activa» debajo, el
               texto y el botón al pie. El <form> es display: contents para que la tarjeta alinee sus filas. */}
           <div className="tpl-list">
@@ -264,9 +263,11 @@ export default async function ConfigPage() {
                           ? "Complemento nuevo"
                           : t.kind === "base"
                             ? `Modelo · ${t.levels.map((l) => sectors.find((s) => s.id === l)?.name ?? l).join(", ")}`
-                            : t.requires === "respSupport"
-                              ? "Complemento · solo con soporte respiratorio"
-                              : "Complemento"}
+                            : t.kind === "resp-block"
+                              ? `Bloque de «Respiratorio» · ${t.modalities.join(", ")}`
+                              : t.requires === "respSupport"
+                                ? "Complemento · suma el bloque de la modalidad actual"
+                                : "Complemento"}
                       </span>
                       {t?.example && <span className="badge-confirm">ejemplo</span>}
                       <label className="tpl-active">

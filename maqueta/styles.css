@@ -2928,3 +2928,47 @@ body.is-login .main-canvas { padding-top: 0; }
 /* Sin recortes a 390 px: el selector de archivo y los textos sin espacios (listas de columnas) se ajustan al ancho. */
 input[type="file"] { max-width: 100%; }
 .wrap-any { overflow-wrap: anywhere; }
+
+/* «Ver protocolo»: síntesis de niveles desplegable junto al selector de nivel. */
+.protocol-summary {
+  margin-top: 6px;
+  font-size: 13px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.protocol-summary > summary {
+  cursor: pointer;
+  color: var(--accent-dark);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  width: fit-content;
+}
+.protocol-summary[open] > summary {
+  margin-bottom: 6px;
+}
+.protocol-summary .field-hint {
+  margin: 0 0 6px;
+}
+.protocol-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  min-width: 480px;
+}
+.protocol-table th,
+.protocol-table td {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.protocol-table thead th {
+  border-top: 0;
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-weight: 600;
+}

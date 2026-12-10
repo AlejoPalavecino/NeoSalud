@@ -55,6 +55,8 @@ export type TabPanel = {
   before?: boolean;
   /** Pregunta que lo habilita: aparece cuando vale «Sí» (como en la referencia). */
   when?: string;
+  /** Va justo después de esta sección (si la pestaña la muestra). */
+  after?: string;
 };
 
 export type HospitalizationTab = {
@@ -87,7 +89,11 @@ export const HOSPITALIZATION_TABS: readonly HospitalizationTab[] = [
     ],
   },
   { id: "neuro", label: "Neurológico" },
-  { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded" }] },
+  {
+    id: "hemato",
+    label: "Hematología",
+    panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }],
+  },
   { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
   { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
   { id: "epicrisis", label: "Epicrisis y egreso" },
