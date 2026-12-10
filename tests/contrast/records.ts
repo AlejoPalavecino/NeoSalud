@@ -67,6 +67,15 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
         ] as [string, unknown][]
       ).filter(([, v]) => v !== undefined && v !== null && v !== ""),
     ) as Record<string, string>,
+    // Ingreso firmado (PED-17): el punto 3 de la epicrisis copia su texto.
+    signedAdmission:
+      p.admissionDraft?.validated && p.admissionDraft.text
+        ? {
+            text: p.admissionDraft.text,
+            signedBy: p.admissionDraft.validatedBy || null,
+            signedAt: p.admissionDraft.validatedAt || null,
+          }
+        : undefined,
   };
 }
 

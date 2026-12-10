@@ -5,6 +5,7 @@ import {
   fieldVisible,
   HOSPITALIZATION_SECTIONS,
   isEmpty,
+  type FieldValue,
   type Section,
 } from "@/clinical-schema";
 import { DIAGNOSES } from "@/reference-data/diagnoses";
@@ -518,6 +519,96 @@ export function generateAdmissionDraft(
 // ---------------------------------------------------------------------------------------------
 // Epicrisis
 
+// Títulos de las secciones 1 a 5 del ingreso: solo esas líneas se renumeran como 3.1…3.5.
+const ADMISSION_TITLES = [
+  "ANTECEDENTES MATERNOS",
+  "PARTO Y RECEPCIÓN",
+  "ANAMNESIS",
+  "EXAMEN FÍSICO DE INGRESO",
+  "DIAGNÓSTICOS DE INGRESO",
+];
+
+/**
+ * Punto 3 de la epicrisis (docs/12 PED-17, portado de admissionNarrative). Con ingreso firmado, su
+ * texto de las secciones 1 a 5 tal cual (sin «6. INDICACIONES»); sin ingreso firmado, o si el texto
+ * perdió los títulos, un párrafo de frases fijas (ADR-001): lo no registrado dice «sin responder».
+ */
+export function admissionNarrative(rec: ClinicalRecord): { source: "ingreso" | "datos"; lines: string[] } {
+  const signed = rec.signedAdmission;
+  if (signed?.text) {
+    const lines = signed.text.split("\n");
+    const titleAt = (l: string) =>
+      ADMISSION_TITLES.findIndex((t, i) => l === `${i + 1}. ${t}` || l.startsWith(`${i + 1}. ${t} `));
+    const start = lines.findIndex((l) => titleAt(l) === 0);
+    const end = lines.findIndex((l) => /^6\.\s*INDICACIONES/.test(l));
+    if (start >= 0 && end > start) {
+      const body = lines
+        .slice(start, end)
+        .map((l) => (titleAt(l) >= 0 ? l.replace(/^([1-5])\.\s+/, "3.$1 ") : l));
+      while (body.length && !body[body.length - 1]!.trim()) body.pop();
+      const at = signed.signedAt ? ` el ${fmtDate(signed.signedAt)}` : "";
+      const by = signed.signedBy ? ` por ${signed.signedBy}` : "";
+      return { source: "ingreso", lines: [`Tomado del ingreso firmado${at}${by}.`, "", ...body] };
+    }
+  }
+  const v = rec.values;
+  const has = (x: FieldValue | undefined) => !isEmpty(x);
+  const lower = (x: unknown) => String(x).charAt(0).toLowerCase() + String(x).slice(1);
+  const sex = has(v.sex) ? `de sexo ${sexLabel(v.sex).toLowerCase()}` : "de sexo sin responder";
+  const birth = has(v.deliveryType)
+    ? `nace por ${lower(v.deliveryType)}`
+    : "nace por parto de tipo sin responder";
+  const gaTxt =
+    num(v.gaWeeks) === null
+      ? "con edad gestacional sin responder"
+      : `a las ${fmtGa(v.gaWeeks, v.gaDays)} semanas`;
+  const bw =
+    num(v.birthWeight) === null ? "peso al nacer sin responder" : `peso de ${fmtWeight(v.birthWeight)}`;
+  const out = [`Paciente ${sex} que ${birth} ${gaTxt}, con ${bw}.`];
+  if (v.resuscitation === "Sí") {
+    const done = (
+      [
+        ["vppi", "VPP"],
+        ["drCpap", "CPAP"],
+        ["intubation", "intubación endotraqueal"],
+        ["chestCompressions", "masaje cardíaco"],
+        [
+          "adrenaline",
+          `adrenalina${num(v.adrenalineDoses) !== null ? ` (${String(v.adrenalineDoses)} dosis)` : ""}`,
+        ],
+        ["drSurfactant", "surfactante"],
+      ] as const
+    )
+      .filter(([k]) => v[k] === "Sí")
+      .map(([, t]) => t);
+    out.push(
+      `Requiere reanimación en sala de partos${done.length ? ` con ${done.join(", ")}` : " (maniobras sin responder)"}.`,
+    );
+  } else if (v.resuscitation === "No") out.push("No requiere reanimación en sala de partos.");
+  else out.push("Reanimación en sala de partos: sin responder.");
+  const ap1 = num(v.apgar1);
+  const ap5 = num(v.apgar5);
+  out.push(
+    ap1 === null && ap5 === null
+      ? "Apgar: sin responder."
+      : `Apgar ${ap1 === null ? "sin responder" : ap1}/${ap5 === null ? "sin responder" : ap5}.`,
+  );
+  const admDx = rec.diagnoses;
+  out.push(
+    admDx.length
+      ? `Ingresa a la unidad por ${lookupDx(rec, admDx[0]!)}${
+          admDx.length > 1
+            ? `; otros diagnósticos de ingreso: ${admDx
+                .slice(1)
+                .map((c) => lookupDx(rec, c))
+                .join("; ")}`
+            : ""
+        }.`
+      : "Motivo de ingreso: sin responder.",
+  );
+  return { source: "datos", lines: [out.join(" ")] };
+}
+
 export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): string {
   const v = rec.values;
   const t = rec.timelines;
@@ -677,14 +768,8 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     "2. ANTECEDENTES PERINATALES",
     perinatal || " Sin antecedentes registrados.",
     "",
-    "3. MOTIVO Y DIAGNÓSTICOS DE INGRESO",
-    admDx.length ? `Motivo de ingreso: ${lookupDx(rec, admDx[0]!)}.` : "Motivo de ingreso: Sin responder.",
-    admDx.length > 1
-      ? `Otros diagnósticos de ingreso: ${admDx
-          .slice(1)
-          .map((x) => lookupDx(rec, x))
-          .join("; ")}.`
-      : "",
+    "3. MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL",
+    ...admissionNarrative(rec).lines,
     "",
     "4. EVOLUCIÓN RESPIRATORIA",
     `Cobertura de cronología: ${r.complete ? "Completa hasta el corte" : "Incompleta"}.`,
@@ -749,6 +834,7 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   cardioEvents: "Evaluación cardiovascular",
   jensen: "Clasificación DBP Jensen",
   nptDays: "Días de NPT",
+  admissionNarrative: "Punto 3 (motivo de ingreso)",
 };
 
 const asText = (x: unknown) =>
@@ -811,6 +897,14 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
     sysDiagnoses: systemDiagnoses(rec)
       .map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`)
       .join(" | "),
+    // Punto 3: avisa si se firmó o enmendó el ingreso, o si cambiaron los datos del párrafo.
+    admissionNarrative: (() => {
+      const nar = admissionNarrative(rec);
+      const sa = rec.signedAdmission;
+      return nar.source === "ingreso"
+        ? `copiado del ingreso firmado el ${fmtDate(sa?.signedAt)} (versión ${sa?.version ?? 1})`
+        : nar.lines.join(" ");
+    })(),
   };
   for (const sec of [...HOSPITALIZATION_SECTIONS, ...DISCHARGE_SECTIONS])
     for (const f of sec.fields) snap[f.key] = asText(rec.values[f.key]);

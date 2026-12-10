@@ -53,7 +53,25 @@ async function fetchAdmissions(db: Db | Tx, where: object) {
   return db.admission.findMany({ where, include });
 }
 
-export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
+/** Fecha y hora en Argentina («AAAA-MM-DD HH:MM»), como se muestra la firma en los documentos. */
+export const arDateTime = (d: Date) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")} ${get("hour")}:${get("minute")}`;
+};
+
+export function toClinicalRecord(
+  a: AdmissionWithAll,
+  signerNames: ReadonlyMap<string, string> = new Map(),
+): ClinicalRecord {
   const values: Record<string, FieldValue> = {};
   let meta: MetaData = {};
   let prior: Record<string, string> = {};
@@ -108,6 +126,17 @@ export function toClinicalRecord(a: AdmissionWithAll): ClinicalRecord {
     neocosurHic: meta.neocosurHic ?? null,
     timelines: timelines as unknown as ClinicalRecord["timelines"],
     prior,
+    // Ingreso firmado vigente: el punto 3 de la epicrisis copia su texto (docs/12 PED-17).
+    signedAdmission: (() => {
+      const doc = a.documents.find((d) => d.kind === "admission" && d.status === "validated");
+      if (!doc) return undefined;
+      return {
+        text: doc.body,
+        signedBy: doc.validatedById ? (signerNames.get(doc.validatedById) ?? null) : null,
+        signedAt: doc.validatedAt ? arDateTime(doc.validatedAt) : null,
+        version: doc.version,
+      };
+    })(),
     coverage: {
       resp: meta.coverage?.resp ?? null,
       nutr: meta.coverage?.nutr ?? null,
@@ -120,7 +149,21 @@ export type LoadedAdmission = { id: string; record: ClinicalRecord; raw: Admissi
 
 export async function loadAdmissions(db: Db | Tx, where: object = {}): Promise<LoadedAdmission[]> {
   const rows = await fetchAdmissions(db, where);
-  return rows.map((raw) => ({ id: raw.id, record: toClinicalRecord(raw), raw }));
+  // Nombres de quienes firmaron los ingresos vigentes, en una sola consulta.
+  const signerIds = [
+    ...new Set(
+      rows.flatMap((r) =>
+        r.documents
+          .filter((d) => d.kind === "admission" && d.status === "validated" && d.validatedById)
+          .map((d) => d.validatedById!),
+      ),
+    ),
+  ];
+  const signers = signerIds.length
+    ? await db.user.findMany({ where: { id: { in: signerIds } }, select: { id: true, fullName: true } })
+    : [];
+  const names = new Map(signers.map((u) => [u.id, u.fullName]));
+  return rows.map((raw) => ({ id: raw.id, record: toClinicalRecord(raw, names), raw }));
 }
 
 export async function loadAdmission(db: Db | Tx, admissionId: string): Promise<LoadedAdmission | null> {
