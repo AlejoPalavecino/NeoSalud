@@ -774,7 +774,7 @@
       admissionNarrative: (() => {
         const nar = admissionNarrative(p);
         const dr = p.admissionDraft || {};
-        return nar.source === "ingreso" ? `copiado del ingreso firmado el ${fmtDate(dr.validatedAt)} (versión ${(dr.versions || []).length + 1})` : nar.lines.join(" ");
+        return nar.source === "ingreso" ? `copiado del ingreso firmado el ${fmtDate(dr.validatedAt)}` : nar.lines.join(" ");
       })()
     };
     if (S) {

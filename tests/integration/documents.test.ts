@@ -210,7 +210,7 @@ describe.skipIf(!hasDb)("borrador, firma y enmienda del ingreso", () => {
       client,
     );
     const rec = (await loadAdmission(db, admissionId))!.record;
-    expect(rec.signedAdmission).toMatchObject({ signedBy: "Dra. Planta", version: 1 });
+    expect(rec.signedAdmission).toMatchObject({ signedBy: "Dra. Planta" });
     expect(rec.signedAdmission!.signedAt).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/);
 
     // La epicrisis generada antes queda desfasada en el punto 3.

@@ -134,7 +134,6 @@ export function toClinicalRecord(
         text: doc.body,
         signedBy: doc.validatedById ? (signerNames.get(doc.validatedById) ?? null) : null,
         signedAt: doc.validatedAt ? arDateTime(doc.validatedAt) : null,
-        version: doc.version,
       };
     })(),
     coverage: {

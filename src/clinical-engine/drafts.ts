@@ -902,7 +902,7 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
       const nar = admissionNarrative(rec);
       const sa = rec.signedAdmission;
       return nar.source === "ingreso"
-        ? `copiado del ingreso firmado el ${fmtDate(sa?.signedAt)} (versión ${sa?.version ?? 1})`
+        ? `copiado del ingreso firmado el ${fmtDate(sa?.signedAt)}`
         : nar.lines.join(" ");
     })(),
   };

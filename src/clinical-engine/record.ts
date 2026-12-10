@@ -51,7 +51,7 @@ export type ClinicalRecord = {
    * Ingreso firmado vigente (docs/12 PED-17): su texto se copia al punto 3 de la epicrisis. Ausente o
    * sin texto = no hay ingreso firmado y el punto 3 se arma con frases fijas.
    */
-  signedAdmission?: { text: string; signedBy?: string | null; signedAt?: string | null; version?: number };
+  signedAdmission?: { text: string; signedBy?: string | null; signedAt?: string | null };
 };
 
 export function val(rec: ClinicalRecord, key: string): FieldValue {
