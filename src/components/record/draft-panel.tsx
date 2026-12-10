@@ -320,8 +320,8 @@ export function DraftPanel({
         {kind === "admission" && hasPlaceholders && !signed && (
           <div className="banner banner-warn">
             <div>
-              Quedan campos pendientes (<span className="mono">_____</span>) en el examen físico. Completalos
-              antes de validar el ingreso.
+              Quedan campos pendientes (<span className="mono">_____</span>) en el examen físico o en las
+              indicaciones. Completalos o borrá las líneas que no correspondan antes de validar el ingreso.
             </div>
           </div>
         )}

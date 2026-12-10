@@ -27,45 +27,109 @@
     {
       "id": "tpl-uci",
       "name": "Modelo UCI",
-      "text": "Incubadora de doble pared con humedad según protocolo; normotermia 36,5–37,5 °C.\nMonitorización multiparamétrica continua (FC, FR, SatO2, TA).\nPlan hídrico y aporte de glucosa según peso y días de vida; NPT precoz.\nAccesos vasculares centrales según necesidad; control radiológico de posición.\nBalance de ingresos y egresos cada 6 h.",
+      "text": "FEN (fluidos, electrolitos y nutrición):\nRégimen cero / VE trófico / VE _____ ml/kg/día, con LH / LB / fórmula _____.\nPHP _____ ml/kg/día, con flujo de Dx _____ mg/kg/min; con / sin electrolitos; por AVP hasta disponer de vía central / CVU / PICC.\nCUA: SF al medio / al tercio, _____ ml/kg/día.\nVT _____ ml/kg/día.\nCuidados de enfermería UCI y cuidados especiales:\nIncubadora en ATN y humedad según protocolo / cuna radiante.\nMonitoreo cardiorrespiratorio continuo con monitor multiparamétrico.\nSaturometría continua / pre y posductal.\nSpO2 objetivo: 90–94 % / 92–95 % / >95 %.\nBalance hídrico cada 12 h; ritmo diurético cada 6 / 12 h; peso diario.\nAlarmas de PA (límite inferior, p3): TAS <_____ / TAD <_____ / PAM <_____ mmHg.\nCuidados de SOG / TET / interfaz de CPAP / naricera / sonda vesical.\nIndicaciones farmacológicas:\nCafeína: carga _____ mg/kg; mantenimiento _____ mg/kg/día, cada 24 h.\nAntibióticos de primera línea luego de obtener cultivos, según protocolos del servicio.\nSurfactante endotraqueal por LISA / INSURE / TET, según protocolo del servicio.\nOtros: bolo de Dx / BIC de DVA / BIC de sedoanalgesia: _____.\nExámenes:\nRx de tórax AP y lateral.\nDx al ingreso.\nHto, Dx y gases arteriales a las 2 h de vida.\nHemocultivos × 2.\nHemograma y PCR a las 12 h de vida.\nEcografía cerebral según protocolo del servicio.\nEcocardiografía.",
       "kind": "base",
       "levels": [
         "UCI"
       ],
       "requires": null,
-      "active": true
+      "modalities": [],
+      "active": true,
+      "example": false
     },
     {
       "id": "tpl-uti",
       "name": "Modelo UTI",
-      "text": "Incubadora o servocuna con control térmico.\nMonitorización de FC y SatO2.\nAlimentación enteral progresiva con leche materna según tolerancia.\nControl de peso diario.",
+      "text": "FEN (fluidos, electrolitos y nutrición):\nRégimen cero / VE trófico / VE _____ ml/kg/día, con LH / LB / fórmula _____.\nAlimentación por succión / SOG / SNG; intermitente / continua.\nPHP _____ ml/kg/día, con flujo de Dx _____ mg/kg/min; con / sin electrolitos; por AVP / CVU / PICC.\nNPT solicitada.\nVT _____ ml/kg/día.\nCuidados de enfermería y cuidados especiales:\nIncubadora en ATN / cuna.\nUTI 1: monitoreo cardiorrespiratorio continuo con monitor multiparamétrico.\nUTI 2: monitoreo y frecuencia de controles: _____.\nSaturometría continua.\nSpO2 objetivo: 90–94 % / 92–95 % / >95 %.\nBalance hídrico cada 12 h; ritmo diurético cada 12 h; peso diario.\nCuidados de SOG / SNG / naricera / interfaz de CNAF / AVP / vía central.\nOtros cuidados / kinesiología / fonoaudiología: _____.\nIndicaciones farmacológicas:\nMedicación según patología de ingreso: _____.\nCafeína: _____ mg/kg/día, cada 24 h.\nAntibióticos de primera línea según protocolo.\nExámenes, interconsultas y pendientes:\nLaboratorio: _____; realizar a las _____ h.\nImágenes: _____.\nInterconsultas: _____.\nPendientes: _____.",
       "kind": "base",
       "levels": [
         "UTI1",
         "UTI2"
       ],
       "requires": null,
-      "active": true
+      "modalities": [],
+      "active": true,
+      "example": false
     },
     {
       "id": "tpl-basico",
       "name": "Modelo Básico",
-      "text": "Cuna con control de temperatura por turno.\nControl de signos vitales por turno.\nAlimentación a demanda con lactancia materna; apoyo a la madre.\nControl de peso diario.",
+      "text": "FEN (fluidos, electrolitos y nutrición):\nPecho a libre demanda / VE _____ ml/kg/día, con LH / LB / fórmula _____.\nAlimentación por succión / SOG / SNG; gavage intermitente.\nFortificación: _____.\nVT _____ ml/kg/día.\nCuidados de enfermería y cuidados especiales:\nCuna; control de termorregulación.\nControl de signos vitales cada _____ h.\nRegistro de alimentación, diuresis y deposiciones.\nPeso diario.\nCuidados de SOG / SNG.\nFototerapia convencional según protocolo.\nOtros cuidados / fonoaudiología: _____.\nIndicaciones farmacológicas:\nMedicación según patología de ingreso: _____.\nSuplementos: _____.\nExámenes, interconsultas y pendientes:\nLaboratorio: _____; realizar a las _____ h.\nImágenes: _____.\nInterconsultas: _____.\nPendientes: _____.",
       "kind": "base",
       "levels": [
         "CE"
       ],
       "requires": null,
-      "active": true
+      "modalities": [],
+      "active": true,
+      "example": false
     },
     {
       "id": "tpl-resp",
       "name": "Respiratorio",
-      "text": "Soporte respiratorio según modalidad indicada; SatO2 objetivo 90–95 %.\nGases en sangre según evolución.\nRadiografía de tórax según indicación clínica.\nAspiración de secreciones según necesidad.",
+      "text": "",
       "kind": "addon",
       "levels": [],
       "requires": "respSupport",
-      "active": true
+      "modalities": [],
+      "active": true,
+      "example": false
+    },
+    {
+      "id": "tpl-resp-vmi",
+      "name": "Respiratorio · VMI",
+      "text": "Soporte respiratorio · VMI:\nA/C con VG _____ ml/kg; PEEP _____ cmH2O; PIM máxima _____ cmH2O; FR _____/min; Ti _____ s; flujo 6 l/min; FiO2 para saturación objetivo.\nAlarmas: VMR máximo _____ l/min; VMR mínimo _____ l/min; FR >_____/min.",
+      "kind": "resp-block",
+      "levels": [],
+      "requires": null,
+      "modalities": [
+        "VMC",
+        "VAFO",
+        "ECMO"
+      ],
+      "active": true,
+      "example": false
+    },
+    {
+      "id": "tpl-resp-vni",
+      "name": "Respiratorio · VNI",
+      "text": "Soporte respiratorio · VNI:\nCPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo.",
+      "kind": "resp-block",
+      "levels": [],
+      "requires": null,
+      "modalities": [
+        "CPAP",
+        "NIPPV",
+        "BiPAP"
+      ],
+      "active": true,
+      "example": false
+    },
+    {
+      "id": "tpl-resp-cnaf",
+      "name": "Respiratorio · CNAF",
+      "text": "Soporte respiratorio · CNAF:\nFlujo _____ l/min; FiO2 para saturación objetivo.",
+      "kind": "resp-block",
+      "levels": [],
+      "requires": null,
+      "modalities": [
+        "CNAF"
+      ],
+      "active": true,
+      "example": false
+    },
+    {
+      "id": "tpl-resp-cn",
+      "name": "Respiratorio · Naricera de bajo flujo",
+      "text": "Soporte respiratorio · Naricera de bajo flujo:\nFlujo _____ l/min; FiO2 para saturación objetivo.",
+      "kind": "resp-block",
+      "levels": [],
+      "requires": null,
+      "modalities": [
+        "CN"
+      ],
+      "active": true,
+      "example": false
     },
     {
       "id": "tpl-icter",
@@ -74,7 +138,9 @@
       "kind": "addon",
       "levels": [],
       "requires": null,
-      "active": true
+      "modalities": [],
+      "active": true,
+      "example": true
     }
   ]
 }

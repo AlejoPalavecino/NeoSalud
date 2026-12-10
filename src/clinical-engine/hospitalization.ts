@@ -57,12 +57,31 @@ export const MODALITIES = [
 ] as const;
 export type Modality = (typeof MODALITIES)[number];
 
-export type RespEvent = { day: number; modality: string | null; fio2: unknown; flow: unknown };
+export type RespEvent = {
+  day: number;
+  modality: string | null;
+  fio2: unknown;
+  flow: unknown;
+  /** Óxido nítrico inhalado: terapia asociada a VMC o VAFO («Sí» / «No»). */
+  ino?: string | null;
+};
+
+/** Modalidades en las que se registra iNO (pedido del servicio, 10/12/2026). */
+export const INO_MODALITIES = ["VMC", "VAFO"] as const;
 
 export type RespiratorySummary = {
   complete: boolean;
   eventCount: number;
-  totals: { o2: number; cpap: number; cn: number; cnaf: number; vni: number; vmc: number; vafo: number };
+  totals: {
+    o2: number;
+    cpap: number;
+    cn: number;
+    cnaf: number;
+    vni: number;
+    vmc: number;
+    vafo: number;
+    ino: number;
+  };
   maxFio224: number | null;
   o2Day28: string;
   o2At36w: string;
@@ -86,7 +105,7 @@ export function deriveRespiratory(
   const stay = Math.max(stayDays(s), lastDay !== undefined ? lastDay + 1 : 0);
   const complete = coverage === "completa";
 
-  const totals = { o2: 0, cpap: 0, cn: 0, cnaf: 0, vni: 0, vmc: 0, vafo: 0 };
+  const totals = { o2: 0, cpap: 0, cn: 0, cnaf: 0, vni: 0, vmc: 0, vafo: 0, ino: 0 };
   let maxFio224: number | null = null;
   sorted.forEach((ev, i) => {
     const next = i + 1 < sorted.length ? sorted[i + 1]!.day : stay;
@@ -100,6 +119,8 @@ export function deriveRespiratory(
     if (ev.modality === "NIPPV" || ev.modality === "BiPAP") totals.vni += dur;
     if (ev.modality === "VMC") totals.vmc += dur;
     if (ev.modality === "VAFO") totals.vafo += dur;
+    // iNO: cuenta los días del tramo de VMC o VAFO en que se indicó.
+    if ((ev.modality === "VMC" || ev.modality === "VAFO") && ev.ino === "Sí") totals.ino += dur;
   });
 
   const at = (day: number) => {
@@ -232,6 +253,7 @@ export type NutritionSummary = {
   startedHumanMilk: boolean | null;
   day100cc: number | null;
   fortificationDay: number | null;
+  probioticsDay: number | null;
 };
 
 export function deriveNutrition(
@@ -246,6 +268,7 @@ export function deriveNutrition(
   const fort = sorted.find((e) => /fortif/i.test(e.event ?? "") || /fortif/i.test(e.milk ?? ""));
   const nptStart = sorted.find((e) => e.route === "Parenteral" && /inicio/i.test(e.event ?? ""));
   const nptStop = sorted.find((e) => e.route === "Parenteral" && /suspensi/i.test(e.event ?? ""));
+  const probiotics = sorted.find((e) => e.event === "Inicio de probióticos");
   let nptDays = 0;
   if (nptStart)
     nptDays = nptStop ? Math.max(1, nptStop.day - nptStart.day) : Math.max(1, stayDays(s) - nptStart.day);
@@ -258,6 +281,7 @@ export function deriveNutrition(
       : null,
     day100cc: reach100 ? reach100.day : null,
     fortificationDay: fort ? fort.day : null,
+    probioticsDay: probiotics ? probiotics.day : null,
   };
 }
 
