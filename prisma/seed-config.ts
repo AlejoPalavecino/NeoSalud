@@ -12,7 +12,9 @@ type Config = {
     kind: string;
     levels: string[];
     requires: string | null;
+    modalities?: string[];
     active: boolean;
+    example?: boolean;
   }[];
 };
 
@@ -36,8 +38,9 @@ export async function seedConfig(prisma: PrismaClient) {
         kind: t.kind,
         levels: t.levels,
         requires: t.requires,
+        modalities: t.modalities ?? [],
         active: t.active !== false,
-        example: true,
+        example: t.example ?? true,
         sortOrder: i,
       },
     });

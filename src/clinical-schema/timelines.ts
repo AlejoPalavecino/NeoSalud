@@ -19,7 +19,8 @@ export type RecordCondition =
   | { key: string; notIn: readonly string[] }
   | { key: string; filled: true }
   | { key: string; matches: string } // expresión regular, sin distinguir mayúsculas
-  | { anyOf: readonly RecordCondition[] };
+  | { anyOf: readonly RecordCondition[] }
+  | { allOf: readonly RecordCondition[] };
 
 export type TimelineField = {
   key: string;
@@ -32,6 +33,8 @@ export type TimelineField = {
   max?: number;
   step?: number;
   wide?: boolean;
+  /** Opciones discontinuadas: se leen, pero solo se ofrecen si el registro ya las tiene. */
+  legacy?: readonly string[];
 };
 
 export type Timeline = {
@@ -56,11 +59,16 @@ export const MODALITY_OPTIONS = [
   ["CNAF", "Cánula nasal alto flujo"],
   ["CPAP", "CPAP continuo"],
   ["NIPPV", "NIPPV / CPAP ciclado"],
-  ["BiPAP", "BiPAP"],
+  // BiPAP se discontinuó (pedido del servicio, 10/12/2026): no se ofrece para cambios nuevos, pero
+  // los ya cargados se siguen leyendo y suman como VNI.
+  ["BiPAP", "BiPAP (discontinuada)"],
   ["VMC", "Ventilación mecánica convencional"],
   ["VAFO", "Ventilación de alta frecuencia"],
   ["ECMO", "ECMO"],
 ] as const;
+
+/** iNO como terapia asociada a la ventilación invasiva (D8): no es una modalidad propia. */
+export const INO_MODALITIES = ["VMC", "VAFO"] as const;
 
 export const RESP_EVENTS = [
   "Inicio de soporte",
@@ -90,6 +98,8 @@ export const NUTR_EVENT_ROUTE: Readonly<Record<string, "Enteral" | "Parenteral" 
   "Inicio de lípidos": "Parenteral",
   "Inicio de suplemento": "Suplementos",
   "Suspensión de suplemento": "Suplementos",
+  "Inicio de probióticos": "Suplementos",
+  "Suspensión de probióticos": "Suplementos",
 };
 const NUTR_EVENTS = Object.keys(NUTR_EVENT_ROUTE);
 
@@ -109,6 +119,8 @@ const MILKS = [
   "Fórmula de inicio",
   "Fórmula especial",
 ];
+/** Subtipo de «Fórmula especial» (pedido del servicio, 10/12/2026). */
+export const SPECIAL_FORMULAS = ["Hidrolizado parcial", "Hidrolizado extenso", "Fórmula aminoacídica"];
 const SUPPLEMENTS = ["Calcio", "Fósforo", "Proteína (módulo)", "MCT", "Zinc", "Hierro", "Vitamina D"];
 const IAAS_SYNDROMES = [
   "Sepsis",
@@ -194,7 +206,14 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
       },
       { key: "time", label: "Hora", type: "time", showIf: { key: "precision", eq: "Fecha y hora" } },
       { key: "event", label: "Evento", type: "select", options: RESP_EVENTS },
-      { key: "modality", label: "Modalidad", type: "tiles", options: MODALITY_OPTIONS, wide: true },
+      {
+        key: "modality",
+        label: "Modalidad",
+        type: "tiles",
+        options: MODALITY_OPTIONS,
+        legacy: ["BiPAP"],
+        wide: true,
+      },
       { key: "fio2", label: "FiO₂ (%)", type: "number", min: 21, max: 100 },
       {
         key: "flow",
@@ -211,6 +230,26 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
         min: 0,
         max: 20,
         showIf: { key: "modality", in: ["CPAP", "NIPPV", "BiPAP", "VMC"] },
+      },
+      {
+        key: "ino",
+        label: "Óxido nítrico inhalado (iNO)",
+        type: "select",
+        options: ["No", "Sí"],
+        showIf: { key: "modality", in: INO_MODALITIES },
+      },
+      {
+        key: "inoPpm",
+        label: "Dosis de iNO (ppm)",
+        type: "number",
+        min: 0,
+        max: 80,
+        showIf: {
+          allOf: [
+            { key: "modality", in: INO_MODALITIES },
+            { key: "ino", eq: "Sí" },
+          ],
+        },
       },
       { key: "note", label: "Motivo / observaciones", type: "text", wide: true },
     ],
@@ -232,6 +271,18 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
         type: "select",
         options: MILKS,
         showIf: { key: "event", in: NUTR_WITH_VOLUME },
+      },
+      {
+        key: "specialFormula",
+        label: "Tipo de fórmula especial",
+        type: "select",
+        options: SPECIAL_FORMULAS,
+        showIf: {
+          allOf: [
+            { key: "event", in: NUTR_WITH_VOLUME },
+            { key: "milk", eq: "Fórmula especial" },
+          ],
+        },
       },
       {
         key: "ccKg",
@@ -387,6 +438,7 @@ const empty = (v: RecordValue | undefined) => v === null || v === undefined || v
 export function recordConditionMet(r: TimelineRecord, c: RecordCondition | undefined): boolean {
   if (!c) return true;
   if ("anyOf" in c) return c.anyOf.some((x) => recordConditionMet(r, x));
+  if ("allOf" in c) return c.allOf.every((x) => recordConditionMet(r, x));
   const v = r[c.key];
   if ("filled" in c) return !empty(v);
   if ("matches" in c) return new RegExp(c.matches, "i").test(empty(v) ? "" : String(v));

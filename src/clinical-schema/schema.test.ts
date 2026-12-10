@@ -19,10 +19,10 @@ const field = (k: string) => {
 };
 
 describe("estructura del esquema (igual a maqueta/schema.js)", () => {
-  it("27 secciones y 175 campos, con claves únicas", () => {
-    expect(ALL_SECTIONS).toHaveLength(27);
-    expect(ALL_FIELDS).toHaveLength(175);
-    expect(FIELD_BY_KEY.size).toBe(175);
+  it("30 secciones y 181 campos, con claves únicas", () => {
+    expect(ALL_SECTIONS).toHaveLength(30);
+    expect(ALL_FIELDS).toHaveLength(181);
+    expect(FIELD_BY_KEY.size).toBe(181);
   });
   it("toda condición apunta a un campo existente", () => {
     const refs = (c: unknown): string[] =>
@@ -154,7 +154,7 @@ describe("completitud y diccionario", () => {
   });
   it("el diccionario tiene una fila por campo con su condición en palabras", () => {
     const d = dataDictionary();
-    expect(d).toHaveLength(175);
+    expect(d).toHaveLength(181);
     expect(d.find((e) => e.key === "adrenalineDoses")?.condition).toBe("Adrenalina = «Sí»");
     expect(d.find((e) => e.key === "earlySepsisGerm")?.options).toBe("catálogo: microorganisms");
   });

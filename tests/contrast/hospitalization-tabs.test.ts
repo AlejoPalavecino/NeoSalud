@@ -70,7 +70,11 @@ function mSummary(p: any) {
       `Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`,
       `Apneas: ${val(h.neuro && h.neuro.apnea)}`,
     ],
-    hemato: [`Transfusiones: ${(h.transfusions || []).length}`, `Fototerapia: ${val(h.phototherapy)}`],
+    hemato: [
+      `Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`,
+      `Transfusiones: ${(h.transfusions || []).length}`,
+      `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`,
+    ],
     accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
     procedimientos: [`Cirugías: ${(h.surgeries || []).length}`],
     epicrisis: [

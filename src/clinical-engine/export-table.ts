@@ -110,6 +110,7 @@ const RESP_DAYS: [string, string, (r: Ctx["resp"]) => number][] = [
   ["vmc", "VMC", (r) => r.totals.vmc],
   ["vafo", "VAFO", (r) => r.totals.vafo],
   ["vni", "VNI (NIPPV / BiPAP)", (r) => r.totals.vni],
+  ["ino", "óxido nítrico inhalado (iNO)", (r) => r.totals.ino],
   ["cpap", "CPAP", (r) => r.totals.cpap],
   ["cnaf", "cánula de alto flujo", (r) => r.totals.cnaf],
   ["cn", "cánula nasal", (r) => r.totals.cn],
@@ -295,6 +296,12 @@ const DERIVED_COLUMNS: Derived[] = [
     label: "Día de 100 cc/kg/día enteral",
     rule: "Línea de tiempo nutricional",
     value: ({ nutr }) => nutr.day100cc ?? "",
+  },
+  {
+    key: "dia_inicio_probioticos",
+    label: "Día de inicio de probióticos",
+    rule: "Línea de tiempo nutricional",
+    value: ({ nutr }) => nutr.probioticsDay ?? "",
   },
   {
     key: "estadia_dias",

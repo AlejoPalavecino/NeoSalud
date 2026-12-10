@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { fmtGa, fmtWeight } from "@/clinical-engine/format";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import {
@@ -11,6 +11,7 @@ import {
   tabProgress,
   tabSections,
   type HospitalizationTab,
+  type TabPanel,
 } from "@/clinical-engine/unit";
 import { SchemaSection } from "@/components/admission/schema-section";
 import { RecordNotices, useRecordState } from "@/components/record/use-record-state";
@@ -141,21 +142,24 @@ export function HospitalizationView({
             tab={tab}
             rec={rec}
             panelCtx={{ code, asOf, canEdit, eventVersions, saveMeta, series }}
-            questions={tabSections(rec, tab.id, asOf).map((s) => (
-              <SchemaSection
-                key={s.id}
-                section={s}
-                values={values}
-                raw={raw}
-                ctx={ctx}
-                disabled={!canEdit}
-                open={!collapsed[s.id]}
-                onToggle={(open) => setCollapsed((c) => ({ ...c, [s.id]: !open }))}
-                onChange={onChange}
-                catalogFor={() => undefined}
-                status={statusPill(s.id)}
-              />
-            ))}
+            questions={tabSections(rec, tab.id, asOf).map((s) => ({
+              id: s.id,
+              node: (
+                <SchemaSection
+                  key={s.id}
+                  section={s}
+                  values={values}
+                  raw={raw}
+                  ctx={ctx}
+                  disabled={!canEdit}
+                  open={!collapsed[s.id]}
+                  onToggle={(open) => setCollapsed((c) => ({ ...c, [s.id]: !open }))}
+                  onChange={onChange}
+                  catalogFor={() => undefined}
+                  status={statusPill(s.id)}
+                />
+              ),
+            }))}
           />
         )}
       </div>
@@ -202,18 +206,24 @@ function TabBody({
   tab: HospitalizationTab;
   rec: ClinicalRecord;
   panelCtx: PanelContext;
-  questions: React.ReactNode;
+  questions: readonly { id: string; node: React.ReactNode }[];
 }) {
-  // Cada registro aparece cuando la pregunta que lo habilita vale «Sí».
+  // Cada registro aparece cuando la pregunta que lo habilita vale «Sí». Va antes de las preguntas
+  // (before), justo después de una sección dada (after) o al final.
   const shown = shownPanels(rec, tab);
+  const placed = (x: TabPanel) => Boolean(x.after && questions.some((q) => q.id === x.after));
+  const render = (x: TabPanel) => <HospitalizationPanel key={x.id} panel={x} rec={rec} ctx={panelCtx} />;
   const panels = (before: boolean) =>
-    shown
-      .filter((x) => Boolean(x.before) === before)
-      .map((x) => <HospitalizationPanel key={x.id} panel={x} rec={rec} ctx={panelCtx} />);
+    shown.filter((x) => Boolean(x.before) === before && !placed(x)).map(render);
   return (
     <>
       {panels(true)}
-      {questions}
+      {questions.map((q) => (
+        <Fragment key={q.id}>
+          {q.node}
+          {shown.filter((x) => x.after === q.id).map(render)}
+        </Fragment>
+      ))}
       {panels(false)}
     </>
   );

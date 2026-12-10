@@ -32,8 +32,9 @@ import { birthSizeLines, calcCrib2, calcNeocosur, hypertensiveDisorders } from "
 
 export type InstitutionParams = { kaiserVersion: KaiserVersion; eosIncidence: number | null };
 /**
- * Plantilla de indicaciones: un modelo base por nivel (UCI / UTI / Básico) o un complemento que se suma
- * (Respiratorio, Ictericia). Sin `kind` se trata como complemento.
+ * Plantilla de indicaciones: un modelo base por nivel (UCI / UTI / Básico), un complemento que se suma
+ * (Respiratorio, Ictericia) o un bloque de «Respiratorio» por modalidad («resp-block»). Sin `kind` se
+ * trata como complemento.
  */
 export type IndicationTemplate = {
   id: string;
@@ -44,6 +45,8 @@ export type IndicationTemplate = {
   levels?: readonly string[];
   /** «respSupport»: solo se suma con soporte respiratorio registrado. */
   requires?: string | null;
+  /** Bloques de «Respiratorio»: modalidades que cubren (VMC, CPAP, CNAF…). */
+  modalities?: readonly string[];
   active?: boolean;
   example?: boolean;
 };
@@ -73,11 +76,71 @@ export function resolveIndications(rec: ClinicalRecord, templates: readonly Indi
   const byLevel = bases.find((t) => (t.levels ?? []).includes(rec.sector ?? ""));
   const base = chosen ?? byLevel ?? null;
   const respSupport = hasRespiratorySupport(rec);
+  const modality = currentRespModality(rec);
   const chosenAddons = rec.indicationAddons ?? [];
   const addons = tpls
-    .filter((t) => t.kind !== "base" && chosenAddons.includes(t.id))
-    .filter((t) => t.requires !== "respSupport" || respSupport);
-  return { base, fromLevel: !chosen && !!byLevel, addons, respSupport };
+    .filter((t) => t.kind !== "base" && t.kind !== "resp-block" && chosenAddons.includes(t.id))
+    .filter((t) => t.requires !== "respSupport" || respSupport)
+    .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
+  return { base, fromLevel: !chosen && !!byLevel, addons, respSupport, modality };
+}
+
+/**
+ * Modalidad respiratoria actual: la del último evento de la línea respiratoria o, si todavía no hay
+ * línea, la de la recepción (intubación → VMC; CPAP en sala de partos → CPAP). Sin dato: null.
+ */
+export function currentRespModality(rec: ClinicalRecord): string | null {
+  const events = [...rec.timelines.resp].sort((x, y) => (num(x.day) ?? 0) - (num(y.day) ?? 0));
+  if (events.length) return (events[events.length - 1]!.modality as string | null) || null;
+  if (rec.values.intubation === "Sí") return "VMC";
+  if (rec.values.drCpap === "Sí") return "CPAP";
+  return null;
+}
+
+const MODALITY_NAMES: Readonly<Record<string, string>> = {
+  AA: "aire ambiente",
+  O2: "oxígeno libre / halo",
+  CN: "cánula nasal de bajo flujo",
+  CNAF: "cánula nasal de alto flujo",
+  CPAP: "CPAP",
+  NIPPV: "NIPPV",
+  BiPAP: "BiPAP",
+  VMC: "ventilación mecánica convencional",
+  VAFO: "alta frecuencia",
+  ECMO: "ECMO",
+};
+
+/**
+ * «Respiratorio» suma el bloque de la modalidad actual. Si no hay bloque para esa modalidad (oxígeno
+ * libre, modalidad sin registrar), deja una línea a completar en vez de suponer una.
+ */
+function respAddon(
+  t: IndicationTemplate,
+  tpls: readonly IndicationTemplate[],
+  modality: string | null,
+): IndicationTemplate & { block: string | null } {
+  const block = tpls.find((b) => b.kind === "resp-block" && (b.modalities ?? []).includes(modality ?? ""));
+  const own = String(t.text || "").trim();
+  const text = block
+    ? [own, block.text].filter(Boolean).join("\n")
+    : [
+        own,
+        `Soporte respiratorio (${modality ? (MODALITY_NAMES[modality] ?? modality) : "modalidad sin registrar"}): _____`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+  return { ...t, text, block: block ? block.id : null };
+}
+
+/** Encabezado de bloque de indicaciones: línea que termina en «:» sin datos a completar. */
+export function isIndicationHeading(line: string): boolean {
+  return /:$/.test(line) && !line.includes("_____");
+}
+
+/** Indicaciones numeradas seguidas en toda la sección; los encabezados van sin número. */
+function numberIndications(lines: readonly string[]): string[] {
+  let n = 0;
+  return lines.map((t) => (isIndicationHeading(t) ? t : `${++n}. ${t.replace(/^\d+[.)]\s*/, "")}`));
 }
 
 export const PLACEHOLDER = "_____";
@@ -308,7 +371,7 @@ export function generateAdmissionDraft(
   const plan = resolveIndications(rec, opts.templates);
   const ind = plan.base
     ? [plan.base, ...plan.addons].flatMap((t) =>
-        t.text
+        String(t.text || "")
           .split("\n")
           .map((x) => x.trim())
           .filter(Boolean),
@@ -400,7 +463,7 @@ export function generateAdmissionDraft(
     dxLines,
     "",
     `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base, ...plan.addons].map((t) => t.name).join(" + ")}` : ""}`,
-    ...ind.map((t, i) => `${i + 1}. ${t.replace(/^\d+[.)]\s*/, "")}`),
+    ...numberIndications(ind),
     ...(sug.length ? ["", "Sugerencias automáticas (revisar):", ...sug.map((t) => `- ${t}`)] : []),
     "",
     "----------------------------------------------------------------",
@@ -440,13 +503,13 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
 
   const respLines = r.eventCount
     ? [
-        `Días acumulados: O2 ${r.totals.o2} d · Cánula bajo flujo ${r.totals.cn} d · Cánula alto flujo ${r.totals.cnaf} d · CPAP ${r.totals.cpap} d · VNI ${r.totals.vni} d · VMC ${r.totals.vmc} d · VAFO ${r.totals.vafo} d.`,
+        `Días acumulados: O2 ${r.totals.o2} d · Cánula bajo flujo ${r.totals.cn} d · Cánula alto flujo ${r.totals.cnaf} d · CPAP ${r.totals.cpap} d · VNI ${r.totals.vni} d · VMC ${r.totals.vmc} d · VAFO ${r.totals.vafo} d · iNO ${r.totals.ino} d.`,
         `FiO2 máx primeras 24 h: ${r.maxFio224 ? r.maxFio224 + "%" : "Sin dato"} | O2 día 28: ${r.o2Day28} | O2 a las 36 sem: ${r.o2At36w}.`,
         `Secuencia de soporte: ${[...t.resp]
           .sort((a, b) => Number(a.day) - Number(b.day))
           .map(
             (e) =>
-              `día ${str(e.day)}${e.precision === "Fecha y hora" && e.time ? ` (${e.time} h)` : ""}: ${e.event ? String(e.event).toLowerCase() + " → " : ""}${e.modality || "modalidad sin consignar"}${e.fio2 ? `, FiO2 ${e.fio2}%` : ""}${e.flow ? `, ${e.flow} L/min` : ""}`,
+              `día ${str(e.day)}${e.precision === "Fecha y hora" && e.time ? ` (${e.time} h)` : ""}: ${e.event ? String(e.event).toLowerCase() + " → " : ""}${e.modality || "modalidad sin consignar"}${e.fio2 ? `, FiO2 ${e.fio2}%` : ""}${e.flow ? `, ${e.flow} L/min` : ""}${e.ino === "Sí" ? `, con iNO${e.inoPpm ? ` ${e.inoPpm} ppm` : ""}` : ""}`,
           )
           .join("; ")}.`,
       ]
@@ -458,7 +521,7 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
 
   const ddv = (x: number | null) => (x !== null ? "DDV " + x : "Sin dato");
   const nutrLine = t.nutr.length
-    ? `Días de NPT: ${n.nptDays} d | Inicio enteral: ${ddv(n.enteralStartDay)} | 100 cc/kg/d: ${ddv(n.day100cc)} | Fortificación: ${ddv(n.fortificationDay)}.`
+    ? `Días de NPT: ${n.nptDays} d | Inicio enteral: ${ddv(n.enteralStartDay)} | 100 cc/kg/d: ${ddv(n.day100cc)} | Fortificación: ${ddv(n.fortificationDay)}${n.probioticsDay !== null ? ` | Probióticos: DDV ${n.probioticsDay}` : ""}.`
     : "Sin eventos nutricionales registrados.";
 
   const vertical: string[] = [];
