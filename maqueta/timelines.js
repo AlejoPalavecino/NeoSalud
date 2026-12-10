@@ -73,6 +73,13 @@
     "Hipomagnesemia", "Hipermagnesemia", "Hipoglucemia", "Hiperglucemia"];
   const METAB_UNIT = { natremia: "mEq/L", calcemia: "mg/dL", fosfatemia: "mg/dL", magnesemia: "mg/dL", glucemia: "mg/dL" };
   const metabUnit = (alt) => { const k = Object.keys(METAB_UNIT).find((x) => String(alt || "").toLowerCase().endsWith(x)); return k ? METAB_UNIT[k] : ""; };
+  // Neuroimagen (PED-14, 10/12/2026): un estudio por fila. Los hallazgos de ecografía y RMN son los
+  // de las preguntas anteriores; la TAC se describe como texto.
+  const NEUROIMG_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
+  const US_FINDINGS = ["Sin hallazgos", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV",
+    "Leucomalacia periventricular", "Otro hallazgo", "Pendiente"];
+  const MRI_FINDINGS = ["Sin hallazgos", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa", "Otra lesión", "Pendiente"];
+  const findingOf = (r) => (r.type === "Ecografía cerebral" ? r.usFinding : r.type === "Resonancia magnética" ? r.mriFinding : r.ctFinding) || "";
   // Eventos migrados de una pregunta vieja (MEC-B): sin fecha si no la había (D15).
   const undatedIssue = (label) => (list) => list.filter((r) => r.migrated && !r.date).map((r) => [r.id, `${label} sin fecha (dato anterior a la cronología): completá la fecha si la conocés`]);
 
@@ -341,6 +348,33 @@
         : "")
     },
 
+    neuroimg: {
+      list: "neuroImaging", title: "Neuroimagen", item: "estudio", addLabel: "Agregar estudio",
+      sub: "Una fila por estudio; el peor hallazgo y los totales por tipo se calculan solos",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+        { key: "type", label: "Tipo de estudio", type: "select", options: NEUROIMG_TYPES, required: true },
+        { key: "usFinding", label: "Hallazgo", type: "select", options: US_FINDINGS, showIf: (r) => r.type === "Ecografía cerebral" },
+        { key: "mriFinding", label: "Hallazgo", type: "select", options: MRI_FINDINGS, showIf: (r) => r.type === "Resonancia magnética" },
+        { key: "ctFinding", label: "Hallazgo", type: "text", showIf: (r) => r.type === "Tomografía de cráneo" },
+        { key: "notes", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Estudio", (r) => dash(r.type)],
+        ["Hallazgo", (r) => dash(findingOf(r))],
+        ["Observaciones", (r) => dash(r.notes)]
+      ],
+      normalize: (r, p) => { r.day = dayOf(p, r.date); },
+      issues: undatedIssue("Estudio"),
+      legacyNote: (p) => {
+        const n = p.hosp.neuro || {};
+        const no = [n.usDone === "No" ? "ecografía cerebral" : "", n.mriDone === "No" ? "resonancia magnética" : ""].filter(Boolean);
+        return no.length ? `Dato anterior a la cronología: ${no.join(" y ")} «no realizada». Se conserva tal cual; si se hizo después, agregá el estudio.` : "";
+      }
+    },
+
     surg: {
       list: "surgeries", title: "Procedimientos quirúrgicos", item: "cirugía", addLabel: "Agregar cirugía",
       sub: "El número de cirugías se calcula solo",
@@ -517,5 +551,5 @@
     }
   }
 
-  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, METAB_ALTERATIONS, metabUnit, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
+  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, METAB_ALTERATIONS, metabUnit, NEUROIMG_TYPES, findingOf, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
 })(window);

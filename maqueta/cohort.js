@@ -503,7 +503,8 @@
       if (ga < 34) { h.neuro.usDone = "Sí"; h.neuro.cranialUs = "Sin hallazgos"; } else h.neuro.usDone = "No";
     }
     if (!legacy("mriDone", "mri") && empty(h.neuro.mriDone)) h.neuro.mriDone = "No";
-    if (h.neuro.usDone === "Sí" || h.neuro.mriDone === "Sí") set(h.neuro, "hydrocephalus", "No");
+    demoNeuroImaging(p, ga);
+    if ((h.neuroImaging || []).length) set(h.neuro, "hydrocephalus", "No");
     set(h, "otherProcedures", "No");
     if (h.nec === "Sí") { set(h, "necStage", "II (confirmada)"); set(h, "necSurgery", "No"); }
 
@@ -512,6 +513,36 @@
     if (d.homeO2 === "Sí") set(d, "homeO2Flow", 0.5);
 
     if (DEMO_EXTRAS[p.id]) DEMO_EXTRAS[p.id](p);
+  }
+
+  // Neuroimagen de la demo (PED-14): las preguntas «¿se realizó?» pasan a estudios con fecha ficticia.
+  // Facundo Aguirre es el caso de aceptación: 4 ecografías (HIV II en la segunda) y 1 RMN.
+  const NEURO_DEMO = {
+    "NEO-2026-000014": [[3, "Ecografía cerebral", "HIV grado I"], [7, "Ecografía cerebral", "HIV grado II"],
+      [14, "Ecografía cerebral", "HIV grado I"], [28, "Ecografía cerebral", "Sin hallazgos"], [-1, "Resonancia magnética", "Sin hallazgos"]]
+  };
+  function demoNeuroImaging(p, ga) {
+    const h = p.hosp;
+    const n = h.neuro;
+    if (h.neuroImaging !== undefined) return;
+    const TLS = global.NEOSALUD_TIMELINES;
+    const ENG = global.NEOSALUD_ENGINE;
+    const last = TLS.dayOf(p, p.dischargeDate || (ENG && ENG.REF_DATE) || "");
+    const plan = NEURO_DEMO[p.id] || [
+      ...(n.usDone === "Sí" ? [[3, "Ecografía cerebral", n.cranialUs]] : []),
+      ...(n.usDone === "Sí" && ga < 32 ? [[28, "Ecografía cerebral", n.cranialUs]] : []),
+      ...(n.mriDone === "Sí" ? [[-1, "Resonancia magnética", n.mri]] : [])
+    ];
+    h.neuroImaging = plan
+      .map(([day, type, finding]) => [day < 0 ? last : day, type, finding])
+      .filter(([day]) => day !== "" && Number(day) <= Number(last))
+      .map(([day, type, finding], k) => {
+        const r = { id: `nimg-demo-${p.id}-${k}`, date: TLS.isoOf(p, day), type,
+          [type === "Ecografía cerebral" ? "usFinding" : "mriFinding"]: finding || "" };
+        TLS.TIMELINES.neuroimg.normalize(r, p);
+        return r;
+      });
+    ["usDone", "cranialUs", "mriDone", "mri"].forEach((k) => delete n[k]);
   }
 
   // Respuestas de la demo ficticia que se deducen de lo cargado (antes las completaba la app al abrir,

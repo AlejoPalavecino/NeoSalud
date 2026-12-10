@@ -35,5 +35,23 @@ eq("recuento por alteración",
 eq("eventos presentes: la respuesta anterior «No» no pisa los eventos",
   ENG.deriveMetabolic(pt({ hypoglycemia: "No", metabEvents: [{ alteration: "Hipoglucemia" }] })).hypoEver, "Sí");
 
+// ---- Neuroimagen (PED-14, D18) ----
+const US = (usFinding) => ({ type: "Ecografía cerebral", usFinding });
+const MRI = (mriFinding) => ({ type: "Resonancia magnética", mriFinding });
+const ni = (list) => ENG.deriveNeuroImaging(pt({ neuroImaging: list }));
+const caso = ni([US("HIV grado I"), US("HIV grado II"), US("HIV grado I"), US("Sin hallazgos"), MRI("Sin hallazgos")]);
+eq("aceptación: 5 estudios", caso.count, 5);
+eq("aceptación: 4 ecografías y 1 RMN", [caso.usCount, caso.mriCount, caso.ctCount], [4, 1, 0]);
+eq("aceptación: peor ecografía HIV grado II", caso.worstUs, "HIV grado II");
+eq("aceptación: HIV Sí, grave No", [caso.hiv, caso.hivSevere], ["Sí", "No"]);
+eq("sin estudios: sin dato", [ni([]).hiv, ni([]).lpv, ni([]).worstUs], ["", "", ""]);
+eq("solo «Pendiente»: sin dato, no «No»", [ni([US("Pendiente")]).hiv, ni([US("Pendiente")]).worstUs], ["", ""]);
+eq("HIV grado IV no se confunde con «HIV»", ni([US("HIV grado IV")]).hivGrade, 4);
+eq("HIV III en un estudio aunque otro sea LPV: grave Sí y LPV Sí",
+  [ni([US("Leucomalacia periventricular"), US("HIV grado III")]).hivSevere, ni([US("Leucomalacia periventricular"), US("HIV grado III")]).lpv], ["Sí", "Sí"]);
+eq("RMN: rango explícito", ni([MRI("LMPV quística"), MRI("Hemorragia parenquimatosa"), MRI("Pendiente")]).worstMri, "Hemorragia parenquimatosa");
+eq("LMPV en RMN cuenta como LPV", ni([US("Sin hallazgos"), MRI("LMPV focal")]).lpv, "Sí");
+eq("TAC: se cuenta, no aporta hallazgo", [ni([{ type: "Tomografía de cráneo", ctFinding: "texto" }]).ctCount, ni([{ type: "Tomografía de cráneo", ctFinding: "texto" }]).hiv], [1, ""]);
+
 console.log(`Cronologías: ${total} casos · ${fails ? fails + " diferencias" : "todos coinciden"}`);
 process.exit(fails ? 1 : 0);

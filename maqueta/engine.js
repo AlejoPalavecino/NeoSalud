@@ -534,6 +534,35 @@
     };
   }
 
+  // Neuroimagen (PED-14, D18). El peor hallazgo sale de una tabla de rango explícita; «Pendiente»
+  // no es hallazgo. HIV, HIV grave y LPV se calculan sobre todos los estudios, no sobre el peor.
+  const US_RANK = ["Sin hallazgos", "Otro hallazgo", "Leucomalacia periventricular", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV"];
+  const MRI_RANK = ["Sin hallazgos", "Otra lesión", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa"];
+  function deriveNeuroImaging(p) {
+    const list = (p.hosp && p.hosp.neuroImaging) || [];
+    const us = list.filter((r) => r.type === "Ecografía cerebral");
+    const mri = list.filter((r) => r.type === "Resonancia magnética");
+    const ct = list.filter((r) => r.type === "Tomografía de cráneo");
+    const worst = (studies, key, rank) => studies.map((r) => r[key]).filter((v) => rank.includes(v))
+      .reduce((w, v) => (w === "" || rank.indexOf(v) > rank.indexOf(w) ? v : w), "");
+    const usDefinitive = us.filter((r) => US_RANK.includes(r.usFinding));
+    const mriDefinitive = mri.filter((r) => MRI_RANK.includes(r.mriFinding));
+    const grade = (v) => ["", "I", "II", "III", "IV"].indexOf((/HIV grado (I{1,3}|IV)$/.exec(v || "") || [])[1] || "");
+    const maxGrade = Math.max(0, ...us.map((r) => grade(r.usFinding)));
+    const anyLpv = us.some((r) => r.usFinding === "Leucomalacia periventricular") || mri.some((r) => /LMPV/.test(r.mriFinding || ""));
+    return {
+      count: list.length,
+      usCount: us.length, mriCount: mri.length, ctCount: ct.length,
+      worstUs: worst(us, "usFinding", US_RANK),
+      worstMri: worst(mri, "mriFinding", MRI_RANK),
+      // Sin estudios con resultado no hay dato: «No» solo con al menos uno informado.
+      hiv: maxGrade ? "Sí" : usDefinitive.length ? "No" : "",
+      hivSevere: maxGrade >= 3 ? "Sí" : usDefinitive.length ? "No" : "",
+      hivGrade: maxGrade,
+      lpv: anyLpv ? "Sí" : usDefinitive.length || mriDefinitive.length ? "No" : ""
+    };
+  }
+
   function deriveNutrition(p) {
     const events = [...(p.hosp.nutrEvents || [])].sort((a, b) => a.day - b.day);
     const enteralStart = events.find((e) => e.route === "Enteral" && Number(e.ccKg || 0) > 0);
@@ -709,6 +738,7 @@
       catheters: String((p.hosp.catheters || []).length),
       ropExams: String((p.hosp.ropExams || []).length),
       metabEvents: String((p.hosp.metabEvents || []).length),
+      neuroImaging: JSON.stringify((p.hosp.neuroImaging || []).map((r) => [r.date, r.type, r.usFinding, r.mriFinding, r.ctFinding])),
       sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | ")
     };
     if (S) {
@@ -722,6 +752,7 @@
   const FIELD_LABELS = {
     sysDiagnoses: "Diagnósticos por sistema",
     metabEvents: "Alteraciones metabólicas",
+    neuroImaging: "Neuroimagen",
     tempC: "Temperatura ingreso (°C)",
     birthWeight: "Peso al nacer (g)",
     gaWeeks: "Edad gestacional (sem)",
@@ -1079,6 +1110,14 @@
     ["hipoglucemia_tratamiento_ev", "Hipoglucemia con tratamiento EV", "Algún evento de hipoglucemia con bolo EV de dextrosa o aumento del flujo de glucosa", (p) => deriveMetabolic(p).hypoIvTreated],
     ["hiperglucemia_insulina", "Hiperglucemia con insulina", "Algún evento de hiperglucemia que requirió insulina", (p) => deriveMetabolic(p).hyperInsulin],
     ["alteraciones_metabolicas", "Alteraciones metabólicas (recuento)", "Eventos por alteración, «Alteración: n»", (p) => Object.entries(deriveMetabolic(p).byAlteration).map(([k, n]) => `${k}: ${n}`).join("; ")],
+    ["ecografias_cerebrales", "Ecografías cerebrales (n)", "Estudios de neuroimagen de tipo ecografía", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.usCount : ""; }],
+    ["rmn_cerebrales", "Resonancias magnéticas (n)", "Estudios de neuroimagen de tipo RMN", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.mriCount : ""; }],
+    ["tac_craneo", "Tomografías de cráneo (n)", "Estudios de neuroimagen de tipo TAC (el hallazgo es texto libre y no se exporta)", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.ctCount : ""; }],
+    ["peor_ecografia", "Peor hallazgo ecográfico", "Mayor rango entre las ecografías: HIV IV > III > II > I > LPV > otro > sin hallazgos; «Pendiente» no cuenta", (p) => deriveNeuroImaging(p).worstUs],
+    ["peor_rmn", "Peor hallazgo en RMN", "Hemorragia parenquimatosa > LMPV quística > LMPV focal > otra lesión > sin hallazgos; «Pendiente» no cuenta", (p) => deriveNeuroImaging(p).worstMri],
+    ["hiv", "HIV (alguna ecografía)", "Alguna ecografía con HIV; «No» solo con al menos una ecografía informada", (p) => deriveNeuroImaging(p).hiv],
+    ["hiv_grave", "HIV grado III–IV", "Alguna ecografía con HIV grado III o IV", (p) => deriveNeuroImaging(p).hivSevere],
+    ["lpv", "Leucomalacia periventricular", "Alguna ecografía con LPV o RMN con LMPV", (p) => deriveNeuroImaging(p).lpv],
     // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
     ["diagnosticos_por_sistema", "Diagnósticos por sistema (internación)", "Diagnósticos agregados en las pestañas de hospitalización",
       (p) => systemDiagnoses(p).map((g) => g.items.map((r) => `${g.system}: ${sysDxText(r)}`).join("; ")).join("; ")],
@@ -1258,6 +1297,14 @@
     const n = deriveNutrition(p);
     const c = deriveCatheters(p);
     const metab = deriveMetabolic(p);
+    const ni = deriveNeuroImaging(p);
+    const neuro0 = (p.hosp && p.hosp.neuro) || {};
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const neuroTxt = ni.count
+      ? [ni.usCount ? `${plural(ni.usCount, "ecografía cerebral", "ecografías cerebrales")} (peor hallazgo: ${ni.worstUs || "sin informar"})` : "",
+        ni.mriCount ? `${plural(ni.mriCount, "RMN", "RMN")} (peor hallazgo: ${ni.worstMri || "sin informar"})` : "",
+        ni.ctCount ? plural(ni.ctCount, "TAC de cráneo", "TAC de cráneo") : ""].filter(Boolean).join("; ")
+      : neuro0.usDone === "No" ? "ecografía cerebral no realizada (registro anterior)" : "sin estudios registrados";
     const rop = deriveRopWorst(p);
     const stay = getPatientStayDays(p);
     const d = p.discharge;
@@ -1351,7 +1398,8 @@
       `Peso mínimo: ${valOrMissing(h.minWeight, "g")}${h.minWeightDay !== "" && h.minWeightDay !== undefined ? ` (DDV ${h.minWeightDay})` : ""}. NEC: ${fieldText(p, "nec")}${h.nec === "Sí" ? ` (Bell ${fieldText(p, "necStage")}; cirugía: ${fieldText(p, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(p, "sip")}.`,
       "",
       "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(p, "neuro.therapeuticHypothermia")} | Ecografía cerebral: ${fieldText(p, "neuro.cranialUs")} | RMN: ${fieldText(p, "neuro.mri")}.`,
+      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(p, "neuro.therapeuticHypothermia")}.`,
+      `Neuroimagen: ${neuroTxt}.`,
       `Hidrocefalia: ${fieldText(p, "neuro.hydrocephalus")}${h.neuro.hydrocephalus === "Sí" ? ` (${fieldText(p, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
       "",
       "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
@@ -1449,16 +1497,16 @@
     });
     // Ecografía cerebral: si hay resultado, cuenta; si no, el RN ≥ 34 sem queda fuera de riesgo
     // y el resto (o sin EG) es deuda de registro.
-    function cranialUsOutcome(p, pattern) {
-      const us = p.hosp.neuro.cranialUs;
-      if (us && us !== "No realizada") return pattern.test(us);
+    // Sobre todas las ecografías de la cronología (D18), no sobre el peor hallazgo.
+    function cranialUsOutcome(p, key) {
+      const v = deriveNeuroImaging(p)[key];
+      if (v) return v === "Sí";
       const ga = num(p.gaWeeks);
       if (ga !== null && ga >= 34) return "na";
       return null;
     }
-    const hivAny = tally((p) => cranialUsOutcome(p, /HIV/i));
-    // Ojo: /III|IV/ coincidiría con la «IV» de «HIV»; se busca el grado explícito.
-    const hivSevere = tally((p) => cranialUsOutcome(p, /grado\s*(III|IV)\b/i));
+    const hivAny = tally((p) => cranialUsOutcome(p, "hiv"));
+    const hivSevere = tally((p) => cranialUsOutcome(p, "hivSevere"));
     // NEC: solo una respuesta explícita es dato; vacío es deuda de registro.
     const nec = tally((p) => (p.hosp.nec === "Sí" ? true : p.hosp.nec === "No" ? false : null));
     const dap = tally((p) => {
@@ -1569,6 +1617,7 @@
     deriveRespiratory,
     deriveNutrition,
     deriveMetabolic,
+    deriveNeuroImaging,
     deriveCatheters,
     deriveRopWorst,
     admissionSnapshot,

@@ -147,6 +147,21 @@
       n.mriDone = n.mri === "No realizada" ? "No" : "Sí";
       n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
     }
+    // Neuroimagen (PED-14, 10/12/2026): «realizada: Sí» pasa a un estudio sin fecha con el hallazgo
+    // cargado (o sin responder). «No» queda como dato anterior (D14); no crea estudios.
+    if (n) {
+      [["usDone", "cranialUs", "Ecografía cerebral", "usFinding", "us"], ["mriDone", "mri", "Resonancia magnética", "mriFinding", "mri"]]
+        .forEach(([done, val, type, key, tag]) => {
+          if (n[done] === "Sí") {
+            const img = h.neuroImaging || (h.neuroImaging = []);
+            const id = `nimg-mig-${p.id}-${tag}`;
+            if (!img.some((r) => r.id === id)) img.push({ id, date: "", day: "", type, [key]: n[val] || "", migrated: true });
+            delete n[done];
+            delete n[val];
+          } else if (!n[val]) delete n[val];
+          if (n[done] === "" || n[done] === undefined) delete n[done];
+        });
+    }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
     // Fototerapia pasó a ser rama de «Hiperbilirrubinemia» (10/12/2026). Con fototerapia «Sí» la
     // hiperbilirrubinemia está implícita; con «No» no se deduce nada y queda sin responder.
@@ -1317,7 +1332,7 @@
     { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
     { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries" }] },
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
-    { id: "neuro", label: "Neurológico", panels: [{ id: "dxNeuro" }] },
+    { id: "neuro", label: "Neurológico", panels: [{ id: "neuroimg", after: "h-neuro" }, { id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
     { id: "metabolico", label: "Metabólico", panels: [{ id: "metab" }, { id: "dxMetab" }] },
     { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
@@ -1470,7 +1485,7 @@
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
-      neuro: [`Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`],
+      neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone === "No" ? "ecografía no realizada" : "sin estudios"}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],

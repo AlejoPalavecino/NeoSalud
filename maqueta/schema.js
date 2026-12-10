@@ -230,8 +230,6 @@
   //              "preterm": < 32 sem o < 1.500 g). Si no aplica, no se pide.
   //   type "yesno" · botones No / Sí + «otra respuesta» (Desconocido, No aplica, No consignado)
   const GERMS = (global.NEOSALUD_DATA && global.NEOSALUD_DATA.MICROORGANISMS) || [];
-  const BRAIN_FINDINGS = ["Sin hallazgos", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV",
-    "Leucomalacia periventricular", "Otro hallazgo", "Pendiente"];
   const JENSEN = ["Sin DBP", "Grado 1 · cánula ≤ 2 L/min", "Grado 2 · cánula > 2 L/min o soporte no invasivo",
     "Grado 3 · ventilación mecánica invasiva", "No evaluable"];
 
@@ -393,18 +391,11 @@
       ]
     },
     {
-      id: "h-neuroimg", tab: "neuro", title: "Neuroimagen",
-      sub: "Qué estudio se hizo y el mayor compromiso que mostró",
+      id: "h-neuroimg", tab: "neuro", title: "Hidrocefalia posthemorrágica",
+      sub: "Se pregunta cuando hay al menos un estudio de neuroimagen (cronología de arriba)",
       fields: [
-        { key: "neuro.usDone", scope: "h", label: "Ecografía cerebral realizada", type: "yesno", core: true },
-        { key: "neuro.cranialUs", scope: "h", label: "Mayor compromiso en la ecografía", type: "select", core: true,
-          options: BRAIN_FINDINGS, showIf: { key: "neuro.usDone", eq: "Sí" } },
-        { key: "neuro.mriDone", scope: "h", label: "Resonancia magnética realizada", type: "yesno", core: false },
-        { key: "neuro.mri", scope: "h", label: "Mayor compromiso en la resonancia", type: "select", core: false,
-          options: ["Sin hallazgos", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa", "Otra lesión", "Pendiente"],
-          showIf: { key: "neuro.mriDone", eq: "Sí" } },
         { key: "neuro.hydrocephalus", scope: "h", label: "Hidrocefalia posthemorrágica", type: "yesno", core: true,
-          showIf: { anyOf: [{ key: "neuro.usDone", eq: "Sí" }, { key: "neuro.mriDone", eq: "Sí" }] } },
+          showIf: { timeline: "neuroImaging" } },
         { key: "neuro.hydroSurgery", scope: "h", label: "Tratamiento de la hidrocefalia", type: "select", core: true,
           options: ["Sin cirugía", "Reservorio", "Derivación ventrículo-peritoneal"], showIf: { key: "neuro.hydrocephalus", eq: "Sí" } }
       ]
@@ -584,6 +575,8 @@
     if (!f.showIf) return true;
     // «anyOf»: la rama se abre si se cumple cualquiera de las condiciones.
     if (f.showIf.anyOf) return f.showIf.anyOf.some((c) => conditionMet(p, { showIf: c }));
+    // «timeline»: la pregunta existe si la cronología tiene al menos un registro (D20).
+    if (f.showIf.timeline) return ((p.hosp || {})[f.showIf.timeline] || []).length > 0;
     const parent = FIELD_BY_KEY[f.showIf.key];
     if (parent && !conditionMet(p, parent)) return false;
     const v = parent ? readField(p, parent) : "";
