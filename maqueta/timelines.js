@@ -20,11 +20,14 @@
     ["CNAF", "CNAF", "Cánula nasal alto flujo"],
     ["CPAP", "CPAP", "CPAP continuo"],
     ["NIPPV", "NIPPV", "NIPPV / CPAP ciclado"],
-    ["BiPAP", "BiPAP", "BiPAP"],
+    // BiPAP se discontinuó (pedido del servicio, 10/12/2026): no se ofrece para cambios nuevos, pero
+    // los ya cargados se siguen leyendo y suman como VNI.
+    ["BiPAP", "BiPAP", "BiPAP (discontinuada)", "legacy"],
     ["VMC", "VMC", "Ventilación mecánica convencional"],
     ["VAFO", "VAFO", "Ventilación de alta frecuencia"],
     ["ECMO", "ECMO", "ECMO"]
   ];
+  const INO_MODALITIES = ["VMC", "VAFO"];
   const MOD_RANK = { AA: 0, O2: 1, CN: 2, CNAF: 3, CPAP: 4, NIPPV: 5, BiPAP: 5, VMC: 6, VAFO: 7, ECMO: 8 };
   const RESP_EVENTS = ["Inicio de soporte", "Escalamiento", "Destete", "Intubación", "Extubación", "Reintubación",
     "Cambio programado", "Traslado", "Otro"];
@@ -44,12 +47,16 @@
     ["Inicio de aminoácidos", "Parenteral"],
     ["Inicio de lípidos", "Parenteral"],
     ["Inicio de suplemento", "Suplementos"],
-    ["Suspensión de suplemento", "Suplementos"]
+    ["Suspensión de suplemento", "Suplementos"],
+    ["Inicio de probióticos", "Suplementos"],
+    ["Suspensión de probióticos", "Suplementos"]
   ];
   const NUTR_ROUTE = Object.fromEntries(NUTR_EVENTS);
   const WITH_VOLUME = ["Inicio de alimentación enteral", "Reinicio de alimentación enteral", "Cambio de aporte enteral",
     "Inicio de fortificación", "Cambio de tipo de leche"];
   const MILKS = ["Calostro / leche materna", "Leche materna fortificada", "Leche humana de banco", "Fórmula para prematuros", "Fórmula de inicio", "Fórmula especial"];
+  // Subtipo de «Fórmula especial» (pedido del servicio, 10/12/2026).
+  const SPECIAL_FORMULAS = ["Hidrolizado parcial", "Hidrolizado extenso", "Fórmula aminoacídica"];
   const SUPPLEMENTS = ["Calcio", "Fósforo", "Proteína (módulo)", "MCT", "Zinc", "Hierro", "Vitamina D"];
 
   const IAAS_SYNDROMES = ["Sepsis", "Neumonía", "Infección urinaria", "Infección de herida operatoria", "Meningitis", "Enterocolitis", "Conjuntivitis", "Otro"];
@@ -86,6 +93,9 @@
         { key: "fio2", label: "FiO₂ (%)", type: "number", min: 21, max: 100 },
         { key: "flow", label: "Flujo (L/min)", type: "number", step: 0.1, min: 0, showIf: (r) => ["CN", "CNAF"].includes(r.modality) },
         { key: "peep", label: "PEEP (cm H₂O)", type: "number", min: 0, max: 20, showIf: (r) => ["CPAP", "NIPPV", "BiPAP", "VMC"].includes(r.modality) },
+        // iNO como terapia asociada a la ventilación invasiva (D8): no es una modalidad propia.
+        { key: "ino", label: "Óxido nítrico inhalado (iNO)", type: "select", options: ["No", "Sí"], showIf: (r) => INO_MODALITIES.includes(r.modality) },
+        { key: "inoPpm", label: "Dosis de iNO (ppm)", type: "number", min: 0, max: 80, showIf: (r) => INO_MODALITIES.includes(r.modality) && r.ino === "Sí" },
         { key: "note", label: "Motivo / observaciones", type: "text", wide: true }
       ],
       columns: [
@@ -94,7 +104,7 @@
         ["Evento", (r) => dash(r.event)],
         ["Modalidad", (r) => (r.modality ? labelOf(MODALITIES.map((m) => [m[0], m[2]]), r.modality) : "Falta elegir")],
         ["FiO₂", (r) => (r.fio2 ? `${r.fio2}%` : "—")],
-        ["Parámetros", (r) => [r.flow ? `${r.flow} L/min` : "", r.peep ? `PEEP ${r.peep}` : ""].filter(Boolean).join(" · ") || "—"]
+        ["Parámetros", (r) => [r.flow ? `${r.flow} L/min` : "", r.peep ? `PEEP ${r.peep}` : "", r.ino === "Sí" ? `iNO${r.inoPpm ? ` ${r.inoPpm} ppm` : ""}` : ""].filter(Boolean).join(" · ") || "—"]
       ],
       normalize: (r, p) => { r.day = dayOf(p, r.date); },
       issues: (list, p) => {
@@ -120,6 +130,7 @@
         { key: "time", label: "Hora (opcional)", type: "time" },
         { key: "event", label: "Evento", type: "select", options: NUTR_EVENTS.map((e) => e[0]), required: true },
         { key: "milk", label: "Tipo de leche", type: "select", options: MILKS, showIf: (r) => WITH_VOLUME.includes(r.event) },
+        { key: "specialFormula", label: "Tipo de fórmula especial", type: "select", options: SPECIAL_FORMULAS, showIf: (r) => WITH_VOLUME.includes(r.event) && r.milk === "Fórmula especial" },
         { key: "ccKg", label: "Aporte enteral (cc/kg/día)", type: "number", min: 0, max: 250, showIf: (r) => WITH_VOLUME.includes(r.event) },
         { key: "supplement", label: "Suplemento", type: "select", options: SUPPLEMENTS, showIf: (r) => /suplemento/i.test(r.event || "") },
         { key: "detail", label: "Motivo / observaciones", type: "text", wide: true }
@@ -129,7 +140,7 @@
         ["Fecha", (r) => fmt(r.date)],
         ["Vía", (r) => dash(r.route)],
         ["Evento", (r) => dash(r.event) + (r.supplement ? ` · ${r.supplement}` : "")],
-        ["Leche / aporte", (r) => [r.milk, r.ccKg ? `${r.ccKg} cc/kg/d` : ""].filter(Boolean).join(" · ") || "—"],
+        ["Leche / aporte", (r) => [r.milk && r.specialFormula ? `${r.milk} (${r.specialFormula.toLowerCase()})` : r.milk, r.ccKg ? `${r.ccKg} cc/kg/d` : ""].filter(Boolean).join(" · ") || "—"],
         ["Observaciones", (r) => dash(r.detail)]
       ],
       normalize: (r, p) => {

@@ -1011,7 +1011,7 @@
       return stripHtml([
         [isActive(p) ? "Soporte actual" : "Soporte al egreso", respCurrent(p) || "Sin registro"],
         ["Oxígeno", `${r.totals.o2} d`], ["CPAP", `${r.totals.cpap} d`], ["VNI", `${r.totals.vni} d`],
-        ["VMC", `${r.totals.vmc} d`], ["VAFO", `${r.totals.vafo} d`], ["Cánula bajo / alto flujo", `${r.totals.cn} / ${r.totals.cnaf} d`],
+        ["VMC", `${r.totals.vmc} d`], ["VAFO", `${r.totals.vafo} d`], ["iNO", `${r.totals.ino} d`], ["Cánula bajo / alto flujo", `${r.totals.cn} / ${r.totals.cnaf} d`],
         ["FiO₂ máx. 24 h", r.maxFio224 ? `${r.maxFio224}%` : "Sin dato"], ["O₂ al día 28", r.o2Day28], ["O₂ a las 36 sem", r.o2At36w],
         ["DBP Jensen (calculada)", r.jensen], ["DBP Bancalari (calculada)", r.bancalari]
       ]);
@@ -1021,7 +1021,8 @@
       return stripHtml([
         ["Días de parenteral", `${n.nptDays} d`], ["Inicio enteral", n.enteralStartDay !== null ? `día ${n.enteralStartDay}` : "Sin dato"],
         ["Inició con leche materna", n.startedHumanMilk === null ? "Sin dato" : n.startedHumanMilk ? "Sí" : "No"],
-        ["100 cc/kg/día", n.day100cc !== null ? `día ${n.day100cc}` : "Aún no"], ["Fortificación", n.fortificationDay !== null ? `día ${n.fortificationDay}` : "No"]
+        ["100 cc/kg/día", n.day100cc !== null ? `día ${n.day100cc}` : "Aún no"], ["Fortificación", n.fortificationDay !== null ? `día ${n.fortificationDay}` : "No"],
+        ["Probióticos", n.probioticsDay !== null ? `día ${n.probioticsDay}` : "Sin registro"]
       ]);
     }
     if (kind === "cath") {
@@ -1104,7 +1105,9 @@
     const id = `tlf-${f.key}`;
     let control;
     if (f.type === "tiles") {
-      control = `<div class="tiles" role="radiogroup" aria-labelledby="${id}-lab">${optionTriples(f.options).map(([val, code, label]) => `
+      // Opciones discontinuadas: solo aparecen si el registro ya las tiene cargadas.
+      const tileOpts = (f.options || []).filter((o) => !(Array.isArray(o) && o[3] === "legacy") || String(v) === String(o[0]));
+      control = `<div class="tiles" role="radiogroup" aria-labelledby="${id}-lab">${optionTriples(tileOpts).map(([val, code, label]) => `
         <button class="tile${String(v) === String(val) ? " is-on" : ""}" type="button" role="radio" aria-checked="${String(v) === String(val)}" data-tlf-tile="${f.key}" data-val="${esc(val)}">
           <strong>${esc(code)}</strong><span>${esc(label)}</span>
         </button>`).join("")}</div>`;

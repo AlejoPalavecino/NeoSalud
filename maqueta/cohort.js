@@ -145,7 +145,8 @@
       dx: ["P07.1", "P07.3", "P36.4"], us: "Normal", echo: { dap: "No" }, rop: [[14, 0, "II", "No", "Control"]], transf: 1 },
     { ga: [37, 2], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Sífilis congénita con lesiones cutáneas, en tratamiento", 0], ago: 4, resp: [], respCov: "completa", dx: ["P59.9"], syphilis: true },
     { ga: [35, 2], sex: "M", st: "hospitalizado", sec: "CE", ago: 2, resp: [], respCov: "completa", dx: ["P07.3", "P59.9"], icter: true, phototherapy: "Sí" },
-    { ga: [40, 1], sex: "F", st: "ingreso_incompleto", sec: "UCI", ago: 1, resp: [[0, "VMC", 40]], respCov: "incompleta",
+    // Asfixia con hipertensión pulmonar: VMC con iNO 20 ppm (el 4.° valor de resp son las ppm de iNO).
+    { ga: [40, 1], sex: "F", st: "ingreso_incompleto", sec: "UCI", ago: 1, resp: [[0, "VMC", 40, 20]], respCov: "incompleta",
       dx: ["P21.0", "P91.6"], asphyxia: true, resus: "advanced", hypothermia: true },
     // ----- Egresados (17) -----
     { ga: [25, 3], sex: "M", st: "egresado", adm: "2026-07-15", los: 110, resp: [[0, "VMC", 55], [9, "NIPPV", 35], [14, "CPAP", 30], [60, "CNAF", 25], [80, "AA", 21]], respCov: "completa",
@@ -285,10 +286,11 @@
       const h = p.hosp;
       const hadSupport = pr.resp.some(([, m]) => m !== "AA");
       h.respCoverage = pr.respCov;
-      h.respEvents = pr.resp.map(([day, modality, fio2], k) => ({
+      h.respEvents = pr.resp.map(([day, modality, fio2, inoPpm], k) => ({
         id: `g${i}r${k}`, day, date: addDays(admitDate, day), time: `${String(between(6, 22)).padStart(2, "0")}:00`,
         event: k === 0 ? "Soporte inicial" : modality === "AA" ? "Destete a aire ambiente" : "Cambio de soporte",
-        modality, fio2, peep: ["CPAP", "NIPPV", "VMC"].includes(modality) ? between(5, 7) : "", flow: modality === "CN" ? 1 : modality === "CNAF" ? 6 : ""
+        modality, fio2, peep: ["CPAP", "NIPPV", "VMC"].includes(modality) ? between(5, 7) : "", flow: modality === "CN" ? 1 : modality === "CNAF" ? 6 : "",
+        ...(["VMC", "VAFO"].includes(modality) ? { ino: inoPpm ? "Sí" : "No", inoPpm: inoPpm || "" } : {})
       }));
       if (pr.st !== "ingreso_incompleto") {
         h.sdr = gw < 34 && hadSupport ? "Sí" : "No";

@@ -28,23 +28,23 @@ Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió a
 - **Para el producto:** `src/server/clinical/documents.ts` y `tests/integration/documents.test.ts` siguen con «Sin espacios _____ en el examen físico».
 
 ### TASK-002 — Respiratorio sin BiPAP y con iNO (PED-10, D8)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** BiPAP no se elige en eventos nuevos pero los viejos se leen y suman VNI; «Con iNO» y ppm solo en VMC/VAFO, podados al cambiar de modalidad; días de iNO en resumen, epicrisis y exportación.
-- **Evidence:** —
+- **Evidence:** Navegador (localhost:5180). «Agregar cambio» ofrece 9 modalidades sin BiPAP; un cambio guardado con BiPAP abre con la tarjeta «BiPAP (discontinuada)» marcada. VMC → aparece «Óxido nítrico inhalado (iNO)»; «Sí» → «Dosis de iNO (ppm)»; CPAP → ambos se ocultan (al guardar se descartan, regla existente de la línea de tiempo). Motor con BiPAP 0–5, VMC + iNO 20 ppm 5–8, VAFO + iNO 8–10: VNI 5 d, VMC 3 d, VAFO 2 d, iNO 5 d; la epicrisis dice «· iNO 5 d» y «día 5: VMC, FiO2 40%, con iNO 20 ppm». Exportación: columna `dias_ino` (con cronología incompleta, «SD» como las demás columnas de días). Demo: Agustina Medina (asfixia, VMC) con iNO 20 ppm; los demás eventos de VMC/VAFO de la demo dicen iNO «No». Consola sin errores. Commit junto con TASK-003 (mismos archivos).
 - **Blocker:** none
 
 ### TASK-003 — Nutrición: fórmula especial y probióticos (PED-13)
-- **State:** PLANNED
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** «Fórmula especial» pide el subtipo (hidrolizado parcial / extenso / aminoacídica) y se poda al cambiar de leche; eventos de inicio y suspensión de probióticos; día de inicio en la exportación.
-- **Evidence:** —
+- **Evidence:** Navegador: «Inicio de alimentación enteral» + «Fórmula especial» muestra «Tipo de fórmula especial» con las tres opciones; al pasar a «Calostro / leche materna» el campo desaparece. La lista de eventos suma «Inicio de probióticos» y «Suspensión de probióticos» (vía Suplementos). Guardar «Inicio de probióticos» en Agustina Medina → resumen «Probióticos: día 1» y auditoría «Alta en Línea de tiempo nutricional». Exportación: columna `dia_inicio_probioticos`; la epicrisis nombra los probióticos solo si hay registro. `verificar-calculadoras.js` verde. Contraste en rojo a propósito: 63/272 (`drafts` 30, `hospitalization` 30 por los totales con iNO, `export-table` 2 por las columnas nuevas, `timeline-view` 1 por las modalidades).
 - **Blocker:** none
 
 ### TASK-004 — Hematología: grupo sanguíneo, Coombs e hiperbilirrubinemia (PED-15, D11)
-- **State:** PLANNED
+- **State:** IN_PROGRESS
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Orden grupo y factor (RN y madre) + Coombs, transfusiones, hiperbilirrubinemia con fototerapia (simple / intensiva), exanguinotransfusión y gammaglobulina; ramas podadas; migración de «Fototerapia» sin inventar hiperbilirrubinemia. La hipoglucemia sigue acá hasta el corte 3 (pestaña Metabólico).
