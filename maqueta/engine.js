@@ -872,6 +872,16 @@
     return g.ready ? `${label} Z ${String(g.zScore).replace(".", ",")} (P${String(g.percentile).replace(".", ",")})` : `${label} ${g.reason}`;
   }
 
+  // Indicaciones numeradas seguidas en toda la sección; los encabezados de bloque (línea que
+  // termina en «:» y no tiene datos a completar) van sin número.
+  function isIndicationHeading(line) {
+    return /:$/.test(line) && !line.includes("_____");
+  }
+  function numberIndications(lines) {
+    let n = 0;
+    return lines.map((t) => (isIndicationHeading(t) ? t : `${++n}. ${t.replace(/^\d+[.)]\s*/, "")}`));
+  }
+
   // Texto de ingreso. Sin cobertura ni procedencia (dato estadístico, no clínico).
   // ¿Tiene soporte respiratorio? Lo dice la línea respiratoria (modalidad actual distinta de aire
   // ambiente) o, si todavía no hay línea, la recepción (CPAP, intubación u oxígeno).
@@ -891,9 +901,41 @@
     const byLevel = bases.find((t) => (t.levels || []).includes(p.sector));
     const base = chosen || byLevel || null;
     const resp = hasRespiratorySupport(p);
-    const addons = tpls.filter((t) => t.kind !== "base" && (a.indicationAddons || []).includes(t.id))
-      .filter((t) => t.requires !== "respSupport" || resp);
-    return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp };
+    const modality = currentRespModality(p);
+    const addons = tpls.filter((t) => t.kind === "addon" && (a.indicationAddons || []).includes(t.id))
+      .filter((t) => t.requires !== "respSupport" || resp)
+      .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
+    return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp, modality };
+  }
+
+  // Modalidad respiratoria actual: la del último evento de la línea respiratoria o, si todavía no
+  // hay línea, la de la recepción (intubación → VMC; CPAP en sala de partos → CPAP). Sin dato: null.
+  function currentRespModality(p) {
+    const events = [...((p.hosp && p.hosp.respEvents) || [])].sort((x, y) => x.day - y.day);
+    if (events.length) return events[events.length - 1].modality || null;
+    const a = p.admission || {};
+    if (a.intubation === "Sí") return "VMC";
+    if (a.drCpap === "Sí") return "CPAP";
+    return null;
+  }
+
+  const MODALITY_NAMES = {
+    AA: "aire ambiente", O2: "oxígeno libre / halo", CN: "cánula nasal de bajo flujo", CNAF: "cánula nasal de alto flujo",
+    CPAP: "CPAP", NIPPV: "NIPPV", BiPAP: "BiPAP", VMC: "ventilación mecánica convencional", VAFO: "alta frecuencia", ECMO: "ECMO"
+  };
+  function modalityLabel(m) {
+    return MODALITY_NAMES[m] || String(m);
+  }
+
+  // «Respiratorio» suma el bloque de la modalidad actual. Si no hay bloque para esa modalidad
+  // (oxígeno libre, modalidad sin registrar), deja una línea a completar en vez de suponer una.
+  function respAddon(t, tpls, modality) {
+    const block = tpls.find((b) => b.kind === "resp-block" && (b.modalities || []).includes(modality));
+    const own = String(t.text || "").trim();
+    const text = block
+      ? [own, block.text].filter(Boolean).join("\n")
+      : [own, `Soporte respiratorio (${modality ? modalityLabel(modality) : "modalidad sin registrar"}): _____`].filter(Boolean).join("\n");
+    return Object.assign({}, t, { text, block: block ? block.id : null });
   }
 
   // ---------------------------------------------------------------------------
@@ -1075,7 +1117,7 @@
     // Indicaciones: modelo base + complementos elegidos + sugerencias automáticas.
     const plan = resolveIndications(p, templates);
     const ind = plan.base
-      ? [plan.base, ...plan.addons].flatMap((t) => t.text.split("\n").map((x) => x.trim()).filter(Boolean))
+      ? [plan.base, ...plan.addons].flatMap((t) => String(t.text || "").split("\n").map((x) => x.trim()).filter(Boolean))
       : [
         `Ingreso a nivel de cuidados ${levelName(p.sector) || "(sin asignar)"} en incubadora / servocuna con control térmico.`,
         "Monitorización multiparamétrica continua (FC, FR, SatO2).",
@@ -1140,7 +1182,7 @@
       dxLines,
       "",
       `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base.name, ...plan.addons.map((t) => t.name)].join(" + ")}` : ""}`,
-      ...ind.map((t, i) => `${i + 1}. ${t.replace(/^\d+[.)]\s*/, "")}`),
+      ...numberIndications(ind),
       ...(sug.length ? ["", "Sugerencias automáticas (revisar):", ...sug.map((t) => `- ${t}`)] : []),
       "",
       "----------------------------------------------------------------",
@@ -1425,6 +1467,8 @@
     toCsv,
     hasRespiratorySupport,
     resolveIndications,
+    currentRespModality,
+    isIndicationHeading,
     REF_DATE,
     setInstitution,
     num,
