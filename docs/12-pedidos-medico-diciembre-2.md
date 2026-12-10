@@ -269,7 +269,7 @@ Resuelven lo que la spec deja abierto al pasar de preguntas a eventos sin invent
 
 | # | Punto | Propuesta |
 | :--- | :--- | :--- |
-| D14 | **«No» de las preguntas viejas** | Se conserva como dato anterior, leído en la pestaña, y alimenta solo su derivada (p. ej. «Hipoglucemia = No» → «hipoglucemia alguna vez: No» mientras no haya eventos). No marca la cronología como completa ni crea eventos. |
+| D14 | **«No» (u otra respuesta distinta de «Sí») de las preguntas viejas** | Se conserva como dato anterior, leído en la pestaña, y alimenta solo su derivada (p. ej. «Hipoglucemia = No» → «hipoglucemia alguna vez: No» mientras no haya eventos). No marca la cronología como completa ni crea eventos. |
 | D15 | **Eventos migrados sin fecha** | Quedan sin fecha («sin responder») con un aviso «Ir al registro». Al editarlos la fecha no es obligatoria; en eventos nuevos sí. Van al final del orden por día. |
 | D16 | **Cardiopatía congénita** (PED-11) | Se registra una vez por paciente, en la pestaña, arriba de la cronología, en vez de dentro del primer evento: mismo dato visible, sin moverlo entre eventos ni perderlo al borrar uno. |
 | D17 | **Ciclos de ductus** (PED-11, D9) | Se cuentan los ciclos distintos con número (droga + n.º). Un tratamiento migrado sin número no se cuenta como ciclo: se informa «tratamiento farmacológico sin n.º de ciclo». Las opciones viejas «No» y «Otro» se conservan («No» = «Ninguno»; «Otro» solo si ya estaba cargado). |
@@ -277,6 +277,7 @@ Resuelven lo que la spec deja abierto al pasar de preguntas a eventos sin invent
 | D19 | **Días con DVA** (PED-11) | No se calculan: los eventos registran el momento, no el inicio y el fin. Se informa «requirió DVA» y cuáles. Queda pendiente si el médico quiere inicio y fin. |
 | D20 | **Hidrocefalia sin estudios** (PED-14) | Se pregunta solo con al menos un estudio de neuroimagen. Si se borra el último, la respuesta se descarta con auditoría (cero datos huérfanos). |
 | D21 | **Diagnósticos metabólicos** (PED-16, MEC-A) | Quinto sistema de «Agregar diagnóstico», en la pestaña Metabólico. |
+| D22 | **Auditoría de la migración** (§4) | En la maqueta la migración corre en memoria al abrir y queda guardada con el primer cambio; no deja asiento. En el producto es una migración de base que se corre una vez y registra en auditoría cada pregunta convertida en evento, con su valor anterior. |
 
 ### Pendientes del médico
 

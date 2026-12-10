@@ -87,6 +87,8 @@
     "Leucomalacia periventricular", "Otro hallazgo", "Pendiente"];
   const MRI_FINDINGS = ["Sin hallazgos", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa", "Otra lesión", "Pendiente"];
   const findingOf = (r) => (r.type === "Ecografía cerebral" ? r.usFinding : r.type === "Resonancia magnética" ? r.mriFinding : r.ctFinding) || "";
+  // Respuesta anterior a la cronología que no pasó a evento («No», «Desconocido», «No aplica»…, D14).
+  const prior = (v) => v !== undefined && v !== null && v !== "";
   // Eventos migrados de una pregunta vieja (MEC-B): sin fecha si no la había (D15).
   const undatedIssue = (label) => (list) => list.filter((r) => r.migrated && !r.date).map((r) => [r.id, `${label} sin fecha (dato anterior a la cronología): completá la fecha si la conocés`]);
 
@@ -350,8 +352,8 @@
       ],
       normalize: (r, p) => { r.day = dayOf(p, r.date); },
       issues: undatedIssue("Evento"),
-      legacyNote: (p) => (p.hosp.hypoglycemia === "No"
-        ? "Dato anterior a la cronología: «Hipoglucemia: No». Se conserva tal cual y no dice nada de las demás alteraciones."
+      legacyNote: (p) => (prior(p.hosp.hypoglycemia)
+        ? `Dato anterior a la cronología: «Hipoglucemia: ${p.hosp.hypoglycemia}». Se conserva tal cual y no dice nada de las demás alteraciones.`
         : "")
     },
 
@@ -385,8 +387,8 @@
       normalize: (r, p) => { r.day = dayOf(p, r.date); },
       issues: (list) => undatedIssue("Evento")(list)
         .concat(list.filter((r) => r.dap === "Sí" && isDrug(r.dapTx) && !r.dapCycle && !r.migrated).map((r) => [r.id, `Día ${dash(r.day)}: tratamiento del ductus sin n.º de ciclo`])),
-      legacyNote: (p) => ((p.hosp.cardio || {}).echo === "No"
-        ? "Dato anterior a la cronología: ecocardiograma «no realizado». Se conserva tal cual; si se hizo después, agregá el evento."
+      legacyNote: (p) => (prior((p.hosp.cardio || {}).echo)
+        ? `Dato anterior a la cronología: «Ecocardiograma realizado: ${p.hosp.cardio.echo}». Se conserva tal cual; si se hizo después, agregá el evento.`
         : "")
     },
 
@@ -412,8 +414,8 @@
       issues: undatedIssue("Estudio"),
       legacyNote: (p) => {
         const n = p.hosp.neuro || {};
-        const no = [n.usDone === "No" ? "ecografía cerebral" : "", n.mriDone === "No" ? "resonancia magnética" : ""].filter(Boolean);
-        return no.length ? `Dato anterior a la cronología: ${no.join(" y ")} «no realizada». Se conserva tal cual; si se hizo después, agregá el estudio.` : "";
+        const old = [prior(n.usDone) ? `«Ecografía cerebral realizada: ${n.usDone}»` : "", prior(n.mriDone) ? `«Resonancia magnética realizada: ${n.mriDone}»` : ""].filter(Boolean);
+        return old.length ? `Dato anterior a la cronología: ${old.join(" y ")}. Se conserva tal cual; si se hizo después, agregá el estudio.` : "";
       }
     },
 

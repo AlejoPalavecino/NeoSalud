@@ -66,5 +66,10 @@ eq("sin eventos: DAP, HTP y DVA sin dato", [cv([]).dap, cv([]).htp, cv([]).dva],
 eq("cierre invasivo registrado", cv([{ dap: "Sí", dapInvasive: "No" }, { dap: "Sí", dapInvasive: "Ligadura quirúrgica" }]).invasive, "Ligadura quirúrgica");
 eq("DVA con drogas", [cv([{ dva: "Sí", dvaDrugs: "Dopamina" }, { dva: "No" }]).dva, cv([{ dva: "Sí", dvaDrugs: "Dopamina" }]).dvaDrugs], ["Sí", ["Dopamina"]]);
 
+eq("ciclos sin dato si una droga no tiene n.º", cv([ibu(1), { dap: "Sí", dapTx: "Ibuprofeno" }]).cyclesKnown, false);
+eq("ciclos sin dato si un ductus «Sí» no responde el tratamiento", cv([{ dap: "Sí" }]).cyclesKnown, false);
+eq("ductus «Sí» sin tratamiento («Ninguno»): 0 ciclos es dato", [cv([{ dap: "Sí", dapTx: "Ninguno" }]).cyclesKnown, cv([{ dap: "Sí", dapTx: "Ninguno" }]).cycles], [true, 0]);
+eq("hipoglucemia anterior «Desconocido» no se vuelve «No»", ENG.deriveMetabolic(pt({ hypoglycemia: "Desconocido" })).hypoEver, "");
+
 console.log(`Cronologías: ${total} casos · ${fails ? fails + " diferencias" : "todos coinciden"}`);
 process.exit(fails ? 1 : 0);

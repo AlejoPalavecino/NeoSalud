@@ -1495,11 +1495,11 @@
     const val = (v, alt = "sin responder") => (v === "" || v === undefined || v === null ? alt : v);
     const facts = {
       respiratorio: [`Soporte ${isActive(p) ? "actual" : "al egreso"}: ${val(respCurrent(p), "sin registro")}`, `Oxígeno ${resp.totals.o2} d · VMC ${resp.totals.vmc} d`, `DBP (Jensen): ${resp.jensen}`],
-      cardio: (() => { const cv = ENG.deriveCardio(p); return [`Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo === "No" ? "no realizado" : "0")}`, `Ductus: ${val(cv.dap)}${cv.cycles ? ` · ${cv.cycles} ciclo(s)` : ""}`]; })(),
+      cardio: (() => { const cv = ENG.deriveCardio(p); return [`Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo ? `0 (antes: realizado ${h.cardio.echo})` : "0")}`, `Ductus: ${val(cv.dap)}${cv.dap === "Sí" && cv.cyclesKnown ? ` · ${cv.cycles} ciclo(s)` : ""}`]; })(),
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
-      neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone === "No" ? "ecografía no realizada" : "sin estudios"}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
+      neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],

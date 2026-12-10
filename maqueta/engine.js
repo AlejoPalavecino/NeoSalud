@@ -551,6 +551,9 @@
       dap: ever("dap"),
       cycles: cycles.size,
       uncycled: treated.some((r) => r.dapCycle === "" || r.dapCycle === undefined || r.dapCycle === null),
+      // El número de ciclos es dato solo si todos los eventos con ductus responden el tratamiento y
+      // toda droga tiene su número; si no, queda sin dato (no 0).
+      cyclesKnown: ev.filter((r) => r.dap === "Sí").every((r) => r.dapTx && (!isDrug(r.dapTx) || (r.dapCycle !== "" && r.dapCycle !== undefined && r.dapCycle !== null))),
       drugs,
       invasive: invasive.length ? [...new Set(invasive)].join(", ") : ev.some((r) => r.dapInvasive === "No") ? "No" : "",
       ventDysf: ever("ventDysf"),
@@ -763,7 +766,7 @@
       iaasEpisodes: String((p.hosp.iaasEpisodes || []).length),
       catheters: String((p.hosp.catheters || []).length),
       ropExams: String((p.hosp.ropExams || []).length),
-      metabEvents: String((p.hosp.metabEvents || []).length),
+      metabEvents: JSON.stringify((p.hosp.metabEvents || []).map((r) => [r.date, r.alteration, r.bolus, r.flowUp, r.glucagon, r.insulin, r.labValue])),
       cardioEvents: JSON.stringify((p.hosp.cardioEvents || []).map((r) => [r.date, r.echo, r.dap, r.dapTx, r.dapCycle, r.dapInvasive, r.ventDysf, r.htp, r.dva, r.dvaDrugs])),
       neuroImaging: JSON.stringify((p.hosp.neuroImaging || []).map((r) => [r.date, r.type, r.usFinding, r.mriFinding, r.ctFinding])),
       sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | ")
@@ -809,6 +812,9 @@
     const current = kind === "admission" ? admissionSnapshot(p) : epicrisisSnapshot(p);
     const diffs = [];
     for (const key of Object.keys(current)) {
+      // Un dato que la foto del borrador no tenía (p. ej. una cronología nueva del corte 3) no es un
+      // cambio: un documento firmado antes no queda desfasado por un cambio de formato.
+      if (!(key in draft.snapshot)) continue;
       const prev = String(draft.snapshot[key] ?? "");
       const curr = String(current[key] ?? "");
       if (prev !== curr) {
@@ -1140,7 +1146,7 @@
     ["alteraciones_metabolicas", "Alteraciones metabólicas (recuento)", "Eventos por alteración, «Alteración: n»", (p) => Object.entries(deriveMetabolic(p).byAlteration).map(([k, n]) => `${k}: ${n}`).join("; ")],
     ["ecocardiogramas", "Ecocardiogramas (n)", "Eventos de la evaluación cardiovascular con ecocardiograma", (p) => { const c = deriveCardio(p); return c.count ? c.echoCount : ""; }],
     ["dap", "DAP (alguna vez)", "Algún evento con ductus «Sí»; «No» solo si algún evento lo responde y ninguno dice «Sí»", (p) => deriveCardio(p).dap],
-    ["dap_ciclos", "Ciclos de tratamiento del DAP", "Pares droga + n.º de ciclo distintos; un tratamiento sin n.º no se cuenta", (p) => { const c = deriveCardio(p); return c.dap === "Sí" ? c.cycles : ""; }],
+    ["dap_ciclos", "Ciclos de tratamiento del DAP", "Pares droga + n.º de ciclo distintos; un tratamiento sin n.º no se cuenta", (p) => { const c = deriveCardio(p); return c.dap === "Sí" && c.cyclesKnown ? c.cycles : ""; }],
     ["dap_drogas", "Drogas usadas para el DAP", "Drogas distintas registradas en los eventos con ductus", (p) => deriveCardio(p).drugs.join("; ")],
     ["dap_cierre_invasivo", "Cierre invasivo del DAP", "Ligadura quirúrgica o cierre percutáneo registrado en algún evento", (p) => deriveCardio(p).invasive],
     ["funcion_ventricular_alterada", "Alteración de la función ventricular", "Algún evento con función ventricular alterada", (p) => deriveCardio(p).ventDysf],
@@ -1337,18 +1343,18 @@
     const cv = deriveCardio(p);
     const cardioTxt = cv.count
       ? [`Ecocardiogramas: ${cv.echoCount}`,
-        `DAP: ${cv.dap || "sin responder"}${cv.dap === "Sí" ? ` (tratamiento: ${cv.drugs.length ? cv.drugs.join(", ").toLowerCase() : "sin tratamiento farmacológico registrado"}${cv.cycles ? `; ${cv.cycles} ${cv.cycles === 1 ? "ciclo" : "ciclos"}` : ""}${cv.uncycled ? "; tratamiento farmacológico sin n.º de ciclo" : ""}; cierre invasivo: ${cv.invasive || "sin responder"})` : ""}`,
+        `DAP: ${cv.dap || "sin responder"}${cv.dap === "Sí" ? ` (tratamiento: ${cv.drugs.length ? cv.drugs.join(", ").toLowerCase() : "sin tratamiento farmacológico registrado"}${cv.cyclesKnown ? `; ${cv.cycles} ${cv.cycles === 1 ? "ciclo" : "ciclos"}` : cv.uncycled ? "; tratamiento farmacológico sin n.º de ciclo" : "; tratamiento sin responder en algún evento"}; cierre invasivo: ${cv.invasive || "sin responder"})` : ""}`,
         `Alteración de la función ventricular: ${cv.ventDysf || "sin responder"}`,
         `HTP: ${cv.htp || "sin responder"}`,
         `DVA: ${cv.dva || "sin responder"}${cv.dvaDrugs.length ? ` (${cv.dvaDrugs.join(", ")})` : ""}`].join(" | ")
-      : ((p.hosp || {}).cardio || {}).echo === "No" ? "Ecocardiograma no realizado (registro anterior)" : "Sin evaluaciones registradas";
+      : ((p.hosp || {}).cardio || {}).echo ? `Sin evaluaciones (registro anterior: ecocardiograma realizado ${p.hosp.cardio.echo})` : "Sin evaluaciones registradas";
     const neuro0 = (p.hosp && p.hosp.neuro) || {};
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const neuroTxt = ni.count
       ? [ni.usCount ? `${plural(ni.usCount, "ecografía cerebral", "ecografías cerebrales")} (peor hallazgo: ${ni.worstUs || "sin informar"})` : "",
         ni.mriCount ? `${plural(ni.mriCount, "RMN", "RMN")} (peor hallazgo: ${ni.worstMri || "sin informar"})` : "",
         ni.ctCount ? plural(ni.ctCount, "TAC de cráneo", "TAC de cráneo") : ""].filter(Boolean).join("; ")
-      : neuro0.usDone === "No" ? "ecografía cerebral no realizada (registro anterior)" : "sin estudios registrados";
+      : neuro0.usDone || neuro0.mriDone ? `sin estudios (registro anterior: ecografía cerebral realizada ${neuro0.usDone || "sin responder"}; RMN realizada ${neuro0.mriDone || "sin responder"})` : "sin estudios registrados";
     const rop = deriveRopWorst(p);
     const stay = getPatientStayDays(p);
     const d = p.discharge;
@@ -1449,7 +1455,7 @@
       "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
       `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${(h.transfusions || []).length || "sin registros"}.`,
       `Procedimientos quirúrgicos: ${surgTxt}`,
-      `Alteraciones metabólicas: ${metab.count ? `${metab.summary}${metab.hypoEver === "Sí" ? `; hipoglucemia con tratamiento EV: ${metab.hypoIvTreated || "sin responder"}` : ""}${metab.byAlteration.Hiperglucemia ? `; hiperglucemia con insulina: ${metab.hyperInsulin || "sin responder"}` : ""}` : metab.hypoEver === "No" ? "sin hipoglucemia (registro anterior)" : "sin registros"}.`,
+      `Alteraciones metabólicas: ${metab.count ? `${metab.summary}${metab.hypoEver === "Sí" ? `; hipoglucemia con tratamiento EV: ${metab.hypoIvTreated || "sin responder"}` : ""}${metab.byAlteration.Hiperglucemia ? `; hiperglucemia con insulina: ${metab.hyperInsulin || "sin responder"}` : ""}` : (p.hosp || {}).hypoglycemia ? `sin eventos (registro anterior: hipoglucemia ${p.hosp.hypoglycemia})` : "sin registros"}.`,
       "",
       ...outcome,
       "",
@@ -1556,7 +1562,7 @@
     // DAP: entre los que tuvieron al menos un ecocardiograma en la cronología.
     const dap = tally((p) => {
       const cv = deriveCardio(p);
-      if (cv.echoCount) return cv.dap === "Sí";
+      if (cv.echoCount) return cv.dap === "Sí" ? true : cv.dap === "No" ? false : null;
       const ga = num(p.gaWeeks);
       if (ga !== null && ga >= 35) return "na";
       return null;
