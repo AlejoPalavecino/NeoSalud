@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   epicrisisMissingItems,
   epicrisisUnanswered,
@@ -126,12 +126,13 @@ export function DischargeForm({
   history: DraftDoc[];
   dischargeTemplate?: DischargeTemplate | null;
 }) {
-  const { values, raw, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill } = useRecordState({
-    code,
-    base,
-    versions,
-    meta: initialMeta,
-  });
+  const { values, raw, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill, status } =
+    useRecordState({
+      code,
+      base,
+      versions,
+      meta: initialMeta,
+    });
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [confirmTpl, setConfirmTpl] = useState(false);
   const signed = current?.status === "validated";
@@ -139,11 +140,22 @@ export function DischargeForm({
   // epicrisis toma el texto al generarse: editar la plantilla no toca documentos. No se ofrece con
   // «Fallecido» (las indicaciones de ese caso no son de alta).
   const showTpl = !!dischargeTemplate && canEdit && !signed && values.condition !== "Fallecido";
+  // La auditoría va después del guardado de la sección (y el servidor verifica que lo guardado sea la
+  // plantilla): si el guardado falla, no queda «aplicada».
+  const auditTpl = useRef(false);
+  const tplState = status["d-indicaciones"];
+  useEffect(() => {
+    if (!auditTpl.current || !dischargeTemplate) return;
+    if (tplState === "saved") {
+      auditTpl.current = false;
+      void auditDischargeTemplateAction(code, dischargeTemplate.id);
+    } else if (tplState === "error") auditTpl.current = false;
+  }, [tplState, code, dischargeTemplate]);
   const applyTemplate = () => {
     if (!dischargeTemplate) return;
     setConfirmTpl(false);
     onChange("indications", dischargeTemplate.text, { immediate: true });
-    void auditDischargeTemplateAction(code, dischargeTemplate.id);
+    auditTpl.current = true;
   };
 
   const checks = (text: string) => {

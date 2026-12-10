@@ -90,7 +90,8 @@ export async function saveMetaAction(
 
 /**
  * Deja en la auditoría que se usó la plantilla de indicaciones al alta (docs/12 PED-18). El texto se
- * guarda por el guardado automático de la sección (con su propia auditoría y validación).
+ * guarda por el guardado automático de la sección (con su propia auditoría y validación); esto se
+ * llama después y solo audita si lo guardado es el texto de la plantilla (si el guardado falló, no).
  */
 export async function auditDischargeTemplateAction(code: string, templateId: string): Promise<void> {
   const session = await requirePermission("editClinical");
@@ -99,6 +100,8 @@ export async function auditDischargeTemplateAction(code: string, templateId: str
     prisma.indicationTemplate.findUnique({ where: { id: templateId } }),
   ]);
   if (!a || !tpl || tpl.kind !== "discharge") return;
+  const saved = (await loadAdmission(prisma, a.id))?.record.values.indications;
+  if (saved !== tpl.text) return;
   const client = await currentClient();
   await prisma.$transaction((tx) =>
     writeAudit(tx, {

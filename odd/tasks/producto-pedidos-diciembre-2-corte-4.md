@@ -33,7 +33,7 @@ Pedido del 10/12/2026: «Dale, portá el resto del corte 4 al producto». El pun
   - tipo nuevo `discharge`; la plantilla `tpl-alta` es de ejemplo («A confirmar», M8);
   - se agrega por la migración `20261210150000_plantilla_indicaciones_alta` (`ON CONFLICT DO NOTHING`) y por `prisma/demo-config.json`;
   - `isAddonKind` la saca de los complementos del ingreso;
-  - en el egreso, «Usar plantilla» copia el texto a las indicaciones (pide confirmar si ya tienen texto), lo guarda con el guardado automático y audita `record.discharge_template`;
+  - en el egreso, «Usar plantilla» copia el texto a las indicaciones (pide confirmar si ya tienen texto), lo guarda con el guardado automático y audita `record.discharge_template` después del guardado (el servidor verifica que lo guardado sea la plantilla);
   - no aparece si la epicrisis está firmada o la condición es «Fallecido».
 - **Tamaño:** unas 860 líneas agregadas en total: ~330 de pruebas, ~190 de rutas y Word, ~180 del motor y ~160 de pantallas y CSS. No conviene partirlo: el motor, las rutas y la pantalla del resumen se verifican juntos en la e2e.
 
@@ -52,7 +52,8 @@ Pedido del 10/12/2026: «Dale, portá el resto del corte 4 al producto». El pun
     - con texto previo pide confirmar, y «Cancelar» lo deja intacto;
     - cada uso y cada descarga quedan en la auditoría.
 - **Evidence:** Local, 10/12/2026:
-  - `npx vitest run --exclude "tests/integration/**"` → 473/473 (29 archivos), con 30 casos nuevos de contraste del resumen y 3 de `docx.test.ts`.
+  - `npx vitest run --exclude "tests/integration/**"` → 476/476 (29 archivos). Incluye 30 casos nuevos de contraste del resumen, 3 de `docx.test.ts` y 3 de `pdf.test.ts`, que verifican que el Word y el PDF llevan las mismas marcas según el estado.
   - tsc, eslint, depcruise, prettier y `pnpm build` en verde.
+  - La pantalla del producto no se abrió localmente (sin Postgres).
   - Sin Postgres local: `tests/integration/downloads.test.ts` y `tests/e2e/documentos.spec.ts` corren en la CI del PR.
 - **Blocker:** none
