@@ -25,7 +25,7 @@ Pedido del 10/12/2026: «Sí, arrancá» (PR de producto del corte 3, apilado so
 ## Tasks
 
 ### TASK-001 — Cronologías MEC-B en el producto: esquema, motor, servidor y pantallas
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Para los 30 pacientes ficticios, el contraste con la maqueta del corte 3 da lo mismo en:
@@ -43,7 +43,7 @@ Pedido del 10/12/2026: «Sí, arrancá» (PR de producto del corte 3, apilado so
   - Después, `npx vitest run --exclude "tests/integration/**"` → 440/440 (28 archivos), con 11 nuevos en `src/clinical-engine/event-systems.test.ts`.
   - `pnpm typecheck`, eslint, depcruise, prettier y `pnpm build` en verde.
   - Cohorte demo regenerada: 19 eventos cardio, 33 neuroimg y 26 metab, sin claves viejas.
-  - CI del PR #13 (run 48586319669): vitest con Postgres 525/525 (45 archivos), incluidos los dos casos nuevos de `tests/integration/events.test.ts`. Playwright 33/35: los dos rojos contaban 10 tarjetas de pestañas; ahora son 11 por Metabólico. Corregido en `tests/e2e/{hospitalizacion,internacion}.spec.ts`, que además verifica los paneles de Metabólico. Pendiente: Playwright en verde.
+  - CI del PR #13 (run 48586319669): vitest con Postgres 525/525 (45 archivos), incluidos los dos casos nuevos de `tests/integration/events.test.ts`. Playwright 33/35: los dos rojos contaban 10 tarjetas de pestañas; ahora son 11 por Metabólico. Corregido en `tests/e2e/{hospitalizacion,internacion}.spec.ts`, que además verifica los paneles de Metabólico. CI del commit c43df09 (runs 48605429772 y 48605418228, 10/12/2026): en verde, vitest con Postgres y Playwright.
 - **Blocker:** none
 
 ### TASK-002 — Migración de las preguntas viejas a eventos
