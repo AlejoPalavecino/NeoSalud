@@ -5,7 +5,19 @@ import type { Option } from "./types";
 // Cronologías de la internación (portadas de maqueta/timelines.js, docs/07 §2).
 // Cada registro es un evento o episodio; se guarda en clinical_events (ADR-004) con su tipo.
 
-export const TIMELINE_IDS = ["resp", "nutr", "iaas", "cath", "tx", "rop", "surg"] as const;
+export const TIMELINE_IDS = [
+  "resp",
+  "nutr",
+  "iaas",
+  "cath",
+  "tx",
+  "rop",
+  "surg",
+  "dxResp",
+  "dxCardio",
+  "dxInfec",
+  "dxNeuro",
+] as const;
 export type TimelineId = (typeof TIMELINE_IDS)[number];
 
 /** Valor de un campo de registro. Vacío = null. */
@@ -25,7 +37,8 @@ export type RecordCondition =
 export type TimelineField = {
   key: string;
   label: string;
-  type: "date" | "time" | "number" | "select" | "text" | "tiles";
+  /** «dx»: texto con el catálogo SNOMED CT · CIE-10 como sugerencia; lo que no coincide es texto libre. */
+  type: "date" | "time" | "number" | "select" | "text" | "tiles" | "dx";
   required?: boolean;
   options?: readonly Option[];
   showIf?: RecordCondition;
@@ -47,6 +60,10 @@ export type Timeline = {
   /** Tiene estado de cobertura (incompleta / completa al corte, RF-12). */
   hasCoverage: boolean;
   fields: readonly TimelineField[];
+  /** Diagnósticos por sistema: el sistema lo fija la pestaña (no es un campo). */
+  system?: string;
+  /** Atajos que abren el formulario precargado; no se agregan solos. */
+  suggestions?: readonly string[];
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -187,6 +204,87 @@ const ROP_WITH_STAGE: RecordCondition = { key: "stage", in: ["1", "2", "3", "4",
 
 // ---------------------------------------------------------------------------------------------
 // Definiciones
+
+// Diagnósticos por sistema (MEC-A, docs/12 PED-12, D10): una cronología por pestaña. Las sugerencias
+// del catálogo usan su descripción exacta (toman el código); el resto va como texto libre, sin códigos
+// inventados. Igual que maqueta/timelines.js DX_SYSTEMS.
+export type DxTimelineId = "dxResp" | "dxCardio" | "dxInfec" | "dxNeuro";
+export const DX_SYSTEMS: readonly (readonly [
+  id: DxTimelineId,
+  system: string,
+  tab: string,
+  suggestions: readonly string[],
+])[] = [
+  [
+    "dxResp",
+    "Respiratorio",
+    "respiratorio",
+    [
+      "Taquipnea transitoria del recién nacido",
+      "Aspiración neonatal de meconio",
+      "Persistencia de la circulación fetal / hipertensión pulmonar",
+      "DBP por otros criterios",
+      "Neumonía congénita",
+      "Hipoplasia pulmonar",
+      "Hernia diafragmática congénita",
+    ],
+  ],
+  [
+    "dxCardio",
+    "Cardiovascular",
+    "cardio",
+    ["Conducto arterioso permeable (DAP)", "Defecto del tabique auricular (CIA)"],
+  ],
+  [
+    "dxInfec",
+    "Infeccioso",
+    "infeccioso",
+    [
+      "CMV congénito",
+      "Chagas congénito",
+      "Toxoplasmosis congénita",
+      "Sífilis congénita, sin otra especificación",
+      "Rubéola congénita",
+      "Herpes neonatal",
+      "Infección por VIH",
+    ],
+  ],
+  [
+    "dxNeuro",
+    "Neurológico",
+    "neuro",
+    [
+      "Traumatismo de cráneo (TEC)",
+      "Hemorragia extradural",
+      "Hemorragia subdural",
+      "Hemorragia subaracnoidea",
+      "Hemorragia intraventricular (no traumática) grado II",
+      "Hemorragia intraventricular (no traumática) grado III–IV",
+      "Hidrocefalia congénita",
+      "Encefalopatía hipóxico-isquémica del recién nacido",
+      "Malformación del SNC",
+    ],
+  ],
+];
+export const DX_TIMELINE_IDS = DX_SYSTEMS.map((d) => d[0]);
+
+function dxTimeline([id, system, , suggestions]: (typeof DX_SYSTEMS)[number]): Timeline {
+  return {
+    id,
+    title: `Diagnósticos · ${system}`,
+    sub: "Del catálogo SNOMED CT · CIE-10 o como texto libre; la epicrisis los lista por sistema",
+    item: "diagnóstico",
+    addLabel: "Agregar diagnóstico",
+    hasCoverage: false,
+    system,
+    suggestions,
+    fields: [
+      { key: "date", label: "Fecha", type: "date", required: true },
+      { key: "dx", label: "Diagnóstico", type: "dx", required: true, wide: true },
+      { key: "notes", label: "Observaciones", type: "text", wide: true },
+    ],
+  };
+}
 
 export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
   resp: {
@@ -428,6 +526,7 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
       { key: "outcome", label: "Observaciones", type: "text", wide: true },
     ],
   },
+  ...(Object.fromEntries(DX_SYSTEMS.map((d) => [d[0], dxTimeline(d)])) as Record<DxTimelineId, Timeline>),
 };
 
 // ---------------------------------------------------------------------------------------------

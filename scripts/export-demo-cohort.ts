@@ -14,18 +14,10 @@ import {
 } from "@/clinical-schema";
 import { RECEPTION_FIELD_KEYS } from "@/clinical-engine/receptions";
 import { recordSchema, TIMELINE_IDS, TIMELINES, type TimelineId } from "@/clinical-schema/timelines";
+import { maquetaRecords } from "../tests/contrast/lists";
 import { loadMaqueta, prepareLikeApp, toValues } from "../tests/contrast/maqueta";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-const LIST: Record<TimelineId, string> = {
-  resp: "respEvents",
-  nutr: "nutrEvents",
-  iaas: "iaasEpisodes",
-  cath: "catheters",
-  tx: "transfusions",
-  rop: "ropExams",
-  surg: "surgeries",
-};
 
 const NUTR_EVENT_MAP: Record<string, { event: string; supplement?: string; milk?: string }> = {
   "Inicio lípidos": { event: "Inicio de lípidos" },
@@ -111,7 +103,7 @@ const cohort = patients.map((p: any) => {
   const events: { kind: TimelineId; data: Record<string, any> }[] = [];
   for (const id of TIMELINE_IDS) {
     const keys = new Set(TIMELINES[id].fields.map((f) => f.key));
-    for (const raw of p.hosp[LIST[id]] ?? []) {
+    for (const raw of maquetaRecords(p, id)) {
       const fixed = fixRecord(id, raw, notes);
       const data: Record<string, any> = {};
       for (const [k, v] of Object.entries(fixed)) {

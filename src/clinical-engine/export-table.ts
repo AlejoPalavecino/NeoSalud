@@ -1,6 +1,6 @@
 import { ALL_SECTIONS, conditionMet, type FieldValue } from "@/clinical-schema";
 import { levelDays, type LevelStep } from "./care-levels";
-import { stayInput } from "./drafts";
+import { stayInput, systemDiagnoses, sysDxText } from "./drafts";
 import { fmtDate, fmtGa, num } from "./format";
 import {
   deriveCatheters,
@@ -302,6 +302,16 @@ const DERIVED_COLUMNS: Derived[] = [
     label: "Día de inicio de probióticos",
     rule: "Línea de tiempo nutricional",
     value: ({ nutr }) => nutr.probioticsDay ?? "",
+  },
+  // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
+  {
+    key: "diagnosticos_por_sistema",
+    label: "Diagnósticos por sistema (internación)",
+    rule: "Diagnósticos agregados en las pestañas de hospitalización",
+    value: ({ rec }) =>
+      systemDiagnoses(rec)
+        .map((g) => g.items.map((r) => `${g.system}: ${sysDxText(r)}`).join("; "))
+        .join("; "),
   },
   {
     key: "estadia_dias",

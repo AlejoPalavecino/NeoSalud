@@ -1,6 +1,8 @@
 import {
   CATHETER_TYPES,
+  DX_TIMELINE_IDS,
   MODALITY_OPTIONS,
+  type DxTimelineId,
   ROP_STAGES,
   type RecordValue,
   type TimelineId,
@@ -33,6 +35,18 @@ const fmt = (iso: RecordValue | undefined) =>
 const labelOf = (pairs: readonly (readonly [string, string])[], v: RecordValue | undefined) =>
   pairs.find((x) => x[0] === v)?.[1] ?? dash(v);
 const joined = (parts: string[]) => parts.filter(Boolean).join(" · ") || "—";
+
+const DX_COLUMNS: Column[] = [
+  ["Día", (r) => `D${dash(r.day)}`],
+  ["Fecha", (r) => fmt(r.date)],
+  ["Diagnóstico", (r) => dash(r.dx)],
+  [
+    "Código",
+    (r) =>
+      r.cie ? `CIE-10 ${r.cie}${r.snomed ? ` · SNOMED CT ${r.snomed}` : ""}` : "Texto libre, sin código",
+  ],
+  ["Observaciones", (r) => dash(r.notes)],
+];
 
 export const TIMELINE_COLUMNS: Readonly<Record<TimelineId, readonly Column[]>> = {
   resp: [
@@ -125,6 +139,7 @@ export const TIMELINE_COLUMNS: Readonly<Record<TimelineId, readonly Column[]>> =
     ["Cirugía", (r) => dash(r.procedure)],
     ["Observaciones", (r) => dash(r.outcome)],
   ],
+  ...(Object.fromEntries(DX_TIMELINE_IDS.map((id) => [id, DX_COLUMNS])) as Record<DxTimelineId, Column[]>),
 };
 
 /** Orden de la tabla: por día (y hora, si la hay); los registros sin día van al final. */
@@ -215,5 +230,8 @@ export function timelineDerived(id: TimelineId, rec: ClinicalRecord, asOf: strin
       return [["Transfusiones", String(t.tx.length)]];
     case "surg":
       return [["Cirugías", String(t.surg.length)]];
+    default:
+      // Diagnósticos por sistema: sin franja de datos calculados.
+      return [];
   }
 }

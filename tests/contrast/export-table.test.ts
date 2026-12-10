@@ -144,7 +144,19 @@ describe("contraste con la maqueta: exportación con todas las variables", () =>
       diagnoses: [],
       dischargeDiagnoses: [],
       isolation: undefined,
-      timelines: { resp: [], nutr: [], iaas: [], cath: [], tx: [], rop: [], surg: [] },
+      timelines: {
+        resp: [],
+        nutr: [],
+        iaas: [],
+        cath: [],
+        tx: [],
+        rop: [],
+        surg: [],
+        dxResp: [],
+        dxCardio: [],
+        dxInfec: [],
+        dxNeuro: [],
+      },
       coverage: { resp: null, nutr: null, iaas: null },
     };
     const t = buildExportTable([blank], { asOf: REF_DATE });

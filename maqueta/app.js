@@ -1051,8 +1051,12 @@
   function timelineHtml(kind, p) {
     const cfg = TL.TIMELINES[kind];
     const canEdit = activeRole().permissions.editClinical;
-    const list = [...(p.hosp[cfg.list] || [])].sort((a, b) => tlSortKey(a) - tlSortKey(b));
-    const issues = cfg.issues ? cfg.issues(p.hosp[cfg.list] || [], p) : [];
+    // Los diagnósticos por sistema comparten un registro: cada pestaña ve solo los de su sistema.
+    const own = tlRecords(p, cfg);
+    const list = [...own].sort((a, b) => tlSortKey(a) - tlSortKey(b));
+    const issues = cfg.issues ? cfg.issues(own, p) : [];
+    const taken = new Set(own.map((r) => fold(r.dx || "")));
+    const suggestions = canEdit && cfg.suggestions ? cfg.suggestions.filter((sg) => !taken.has(fold(sg))) : [];
     const withIssue = new Set(issues.map((i) => i[0]));
     const complete = cfg.coverage && p.hosp[cfg.coverage] === "completa";
     const cov = cfg.coverage ? `
@@ -1081,6 +1085,11 @@
               </div>
             </div>` : ""}
           ${timelineDerivedHtml(kind, p)}
+          ${suggestions.length ? `
+            <div class="dx-suggest" role="group" aria-label="Sugerencias de diagnóstico">
+              <span class="field-hint">Sugerencias (abren el formulario; no se agregan solas):</span>
+              ${suggestions.map((sg) => `<button class="chip" type="button" data-tl-add="${kind}" data-tl-preset="${esc(sg)}">${esc(sg)}</button>`).join("")}
+            </div>` : ""}
           ${list.length ? `
             <div class="table-wrap">
               <table class="clinical-table tl-table">
@@ -1103,6 +1112,23 @@
     return (opts || []).map((o) => (Array.isArray(o) ? [o[0], o[1], o[2] || ""] : [o, o, ""]));
   }
 
+  function tlRecords(p, cfg) {
+    const all = p.hosp[cfg.list] || [];
+    return cfg.system ? all.filter((r) => r.system === cfg.system) : all;
+  }
+
+  // Qué registro es, en palabras, para la auditoría.
+  function tlAuditDetail(cfg, rec) {
+    if (cfg.system) return `${cfg.system} · ${rec.dx || "sin diagnóstico"}${rec.cie ? ` (CIE-10 ${rec.cie})` : " (texto libre)"} · día ${rec.day}`;
+    return `${cfg.item} del día ${rec.day !== undefined ? rec.day : rec.insertDay}`;
+  }
+
+  function dxHintText(v) {
+    if (!String(v || "").trim()) return "Del catálogo toma CIE-10 y SNOMED CT; si no está, se guarda como texto libre.";
+    const m = TL.catalogMatch(v);
+    return m ? `Del catálogo: CIE-10 ${m.code}${m.snomed ? ` · SNOMED CT ${m.snomed}` : ""}` : "No está en el catálogo: se guarda como texto libre, sin código.";
+  }
+
   function tlFieldHtml(f, rec) {
     const v = rec[f.key] === undefined || rec[f.key] === null ? "" : rec[f.key];
     const id = `tlf-${f.key}`;
@@ -1114,6 +1140,11 @@
         <button class="tile${String(v) === String(val) ? " is-on" : ""}" type="button" role="radio" aria-checked="${String(v) === String(val)}" data-tlf-tile="${f.key}" data-val="${esc(val)}">
           <strong>${esc(code)}</strong><span>${esc(label)}</span>
         </button>`).join("")}</div>`;
+    } else if (f.type === "dx") {
+      // Catálogo como lista desplegable del campo; lo que no coincida queda como texto libre (D10).
+      control = `<input class="input" id="${id}" type="text" list="${id}-list" autocomplete="off" data-tlf="${f.key}" value="${esc(v)}" placeholder="Escribí para buscar en el catálogo o cargá texto libre" aria-describedby="${id}-hint" />
+        <datalist id="${id}-list">${DATA.CIE10_CATALOG.map((d) => `<option value="${esc(d.label)}" label="${esc(d.code)}"></option>`).join("")}</datalist>
+        <span class="field-hint" id="${id}-hint" aria-live="polite">${esc(dxHintText(v))}</span>`;
     } else if (f.type === "select") {
       const opts = optionTriples(f.options);
       if (v !== "" && !opts.some(([val]) => String(val) === String(v))) opts.push([v, `${v} (valor cargado)`, ""]);
@@ -1126,13 +1157,13 @@
     return `<div class="field${f.wide || f.type === "tiles" ? " field-wide" : ""}"><label for="${id}" id="${id}-lab">${esc(f.label)}${f.required ? ' <span class="req" aria-label="obligatorio">*</span>' : ""}</label>${control}</div>`;
   }
 
-  function openTimelineEditor(kind, id) {
+  function openTimelineEditor(kind, id, preset) {
     const p = activePatient();
     const cfg = TL.TIMELINES[kind];
     const existing = id ? (p.hosp[cfg.list] || []).find((r) => r.id === id) : null;
     const today = p.dischargeDate && p.dischargeDate < ENG.REF_DATE ? p.dischargeDate : ENG.REF_DATE;
     const fresh = kind === "resp" ? { date: today, precision: "Solo fecha", event: (p.hosp.respEvents || []).length ? "" : "Inicio de soporte" }
-      : kind === "cath" ? { insertDate: today } : { date: today };
+      : kind === "cath" ? { insertDate: today } : cfg.system ? { date: today, system: cfg.system, dx: preset || "" } : { date: today };
     ui.tlEdit = { kind, id: existing ? id : null, rec: existing ? JSON.parse(JSON.stringify(existing)) : fresh, confirmDelete: false, error: "" };
     renderTimelineEditor();
   }
@@ -1142,7 +1173,7 @@
     const cfg = TL.TIMELINES[kind];
     const fields = cfg.fields.filter((f) => !f.showIf || f.showIf(rec));
     openModal(
-      `${id ? "Editar" : "Agregar"} ${cfg.item} · ${cfg.title.split(" · ")[0].toLowerCase()}`,
+      cfg.system ? `${id ? "Editar" : "Agregar"} diagnóstico · ${cfg.system}` : `${id ? "Editar" : "Agregar"} ${cfg.item} · ${cfg.title.split(" · ")[0].toLowerCase()}`,
       `${error ? `<div class="banner banner-danger" role="alert"><div>${esc(error)}</div></div>` : ""}
        <div class="form-grid tl-form">${fields.map((f) => tlFieldHtml(f, rec)).join("")}</div>`,
       `${id ? `<button class="btn ${confirmDelete ? "btn-danger" : "btn-ghost"} tl-delete" type="button" id="tl-delete">${confirmDelete ? "Confirmar eliminación" : "Eliminar"}</button>` : ""}
@@ -1158,6 +1189,7 @@
     const { kind, id, rec } = ui.tlEdit;
     const cfg = TL.TIMELINES[kind];
     const visible = cfg.fields.filter((f) => !f.showIf || f.showIf(rec));
+    visible.filter((f) => typeof rec[f.key] === "string").forEach((f) => { rec[f.key] = rec[f.key].trim(); });
     const missing = visible.filter((f) => f.required && (rec[f.key] === "" || rec[f.key] === undefined));
     if (missing.length) {
       ui.tlEdit.error = `Falta completar: ${missing.map((f) => f.label).join(", ")}.`;
@@ -1171,7 +1203,7 @@
     if (id) arr[arr.findIndex((r) => r.id === id)] = rec;
     else { rec.id = `${kind}-${Date.now()}`; arr.push(rec); }
     saveState();
-    logAudit(`${id ? "Edición" : "Alta"} en ${cfg.title}`, `${p.id} (${p.fullName})`, `${cfg.item} del día ${rec.day !== undefined ? rec.day : rec.insertDay}`);
+    logAudit(`${id ? "Edición" : "Alta"} en ${cfg.title}`, `${p.id} (${p.fullName})`, tlAuditDetail(cfg, rec));
     ui.tlEdit = null;
     closeModal();
     toast(`${cfg.item.charAt(0).toUpperCase() + cfg.item.slice(1)} guardado; totales recalculados.`);
@@ -1186,7 +1218,7 @@
     const rec = (p.hosp[cfg.list] || []).find((r) => r.id === id);
     p.hosp[cfg.list] = (p.hosp[cfg.list] || []).filter((r) => r.id !== id);
     saveState();
-    logAudit(`Baja en ${cfg.title}`, `${p.id} (${p.fullName})`, `${cfg.item} del día ${rec ? (rec.day !== undefined ? rec.day : rec.insertDay) : "?"} eliminado`);
+    logAudit(`Baja en ${cfg.title}`, `${p.id} (${p.fullName})`, rec ? `${tlAuditDetail(cfg, rec)} · eliminado` : `${cfg.item} eliminado`);
     ui.tlEdit = null;
     closeModal();
     toast(`${cfg.item.charAt(0).toUpperCase() + cfg.item.slice(1)} eliminado.`);
@@ -1252,12 +1284,12 @@
   // que las habilita (como en la referencia: con «Sí» aparece el registro de episodios).
   const HE_TABS = [
     { id: "resumen", label: "Resumen" },
-    { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }] },
-    { id: "cardio", label: "Cardiovascular" },
-    { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }] },
+    { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }, { id: "dxResp" }] },
+    { id: "cardio", label: "Cardiovascular", panels: [{ id: "dxCardio" }] },
+    { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
     { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries" }] },
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
-    { id: "neuro", label: "Neurológico" },
+    { id: "neuro", label: "Neurológico", panels: [{ id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
     { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
     { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
@@ -4346,7 +4378,7 @@
 
     // Cronologías: alta, edición y baja
     const tlAdd = t.closest("[data-tl-add]");
-    if (tlAdd) { openTimelineEditor(tlAdd.getAttribute("data-tl-add"), null); return; }
+    if (tlAdd) { openTimelineEditor(tlAdd.getAttribute("data-tl-add"), null, tlAdd.getAttribute("data-tl-preset") || ""); return; }
     const tlEdit = t.closest("[data-tl-edit]");
     if (tlEdit) { openTimelineEditor(tlEdit.getAttribute("data-tl-edit"), tlEdit.getAttribute("data-tl-id")); return; }
     const tile = t.closest("[data-tlf-tile]");
@@ -4880,6 +4912,12 @@
     if (!f || !ui.tlEdit || f.tagName === "SELECT") return;
     const field = TL.TIMELINES[ui.tlEdit.kind].fields.find((x) => x.key === f.getAttribute("data-tlf"));
     ui.tlEdit.rec[field.key] = field.type === "number" ? (f.value === "" ? "" : Number(f.value)) : f.value;
+    // El aviso de catálogo / texto libre se actualiza en el lugar: redibujar el modal al salir del
+    // campo se comería el primer clic en «Guardar».
+    if (field.type === "dx") {
+      const hint = document.getElementById(`${f.id}-hint`);
+      if (hint) hint.textContent = dxHintText(f.value);
+    }
   });
 
   // Static shell buttons

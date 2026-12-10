@@ -143,11 +143,16 @@
       lv: [[0, "UTI1", "Ingreso"], [9, "UCI", "Sepsis tardía por KPC con inestabilidad hemodinámica"], [13, "UTI2", "Estable, sin inotrópicos ni soporte respiratorio"]],
       iaas: { day: 9, syndrome: "Sepsis", germ: "Klebsiella pneumoniae", abx1: "Meropenem", abx2: "Amikacina", days: 14, catheterRelated: "Sí" },
       dx: ["P07.1", "P07.3", "P36.4"], us: "Normal", echo: { dap: "No" }, rop: [[14, 0, "II", "No", "Control"]], transf: 1 },
-    { ga: [37, 2], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Sífilis congénita con lesiones cutáneas, en tratamiento", 0], ago: 4, resp: [], respCov: "completa", dx: ["P59.9"], syphilis: true },
+    { ga: [37, 2], sex: "F", st: "hospitalizado", sec: "UTI2", iso: ["Contacto", "Sífilis congénita con lesiones cutáneas, en tratamiento", 0], ago: 4, resp: [], respCov: "completa", dx: ["P59.9"], syphilis: true,
+      sysDx: [["dxInfec", 0, "Sífilis congénita, sin otra especificación", "Lesiones cutáneas; VDRL del RN reactiva"]] },
     { ga: [35, 2], sex: "M", st: "hospitalizado", sec: "CE", ago: 2, resp: [], respCov: "completa", dx: ["P07.3", "P59.9"], icter: true, phototherapy: "Sí" },
     // Asfixia con hipertensión pulmonar: VMC con iNO 20 ppm (el 4.° valor de resp son las ppm de iNO).
     { ga: [40, 1], sex: "F", st: "ingreso_incompleto", sec: "UCI", ago: 1, resp: [[0, "VMC", 40, 20]], respCov: "incompleta",
-      dx: ["P21.0", "P91.6"], asphyxia: true, resus: "advanced", hypothermia: true },
+      dx: ["P21.0", "P91.6"], asphyxia: true, resus: "advanced", hypothermia: true,
+      // Diagnósticos por sistema (MEC-A): uno del catálogo, uno repetido con el ingreso y uno en texto libre.
+      sysDx: [["dxResp", 0, "Persistencia de la circulación fetal / hipertensión pulmonar", "Ecocardiograma con HTP; inicia iNO"],
+        ["dxNeuro", 0, "Encefalopatía hipóxico-isquémica del recién nacido", "Sarnat II"],
+        ["dxNeuro", 1, "Convulsiones neonatales", "Controladas con fenobarbital"]] },
     // ----- Egresados (17) -----
     { ga: [25, 3], sex: "M", st: "egresado", adm: "2026-07-15", los: 110, resp: [[0, "VMC", 55], [9, "NIPPV", 35], [14, "CPAP", 30], [60, "CNAF", 25], [80, "AA", 21]], respCov: "completa",
       dx: ["P07.0", "P07.2", "P22.0", "P27.1", "Q25.0"], us: "HIV grado II", echo: { dap: "Sí", dapMed: "Ibuprofeno" }, cath: [["CVU", 0, 7], ["PICC", 7, 38]],
@@ -286,6 +291,15 @@
       const h = p.hosp;
       const hadSupport = pr.resp.some(([, m]) => m !== "AA");
       h.respCoverage = pr.respCov;
+      // Diagnósticos por sistema de la demo (MEC-A); valen también para un ingreso incompleto.
+      if (pr.sysDx) {
+        const TLS = global.NEOSALUD_TIMELINES;
+        h.sysDiagnoses = pr.sysDx.map(([kind, day, dx, notes], k) => {
+          const r = { id: `${kind}-demo-${k}`, date: TLS.isoOf(p, day), dx, notes };
+          TLS.TIMELINES[kind].normalize(r, p);
+          return r;
+        });
+      }
       h.respEvents = pr.resp.map(([day, modality, fio2, inoPpm], k) => ({
         id: `g${i}r${k}`, day, date: addDays(admitDate, day), time: `${String(between(6, 22)).padStart(2, "0")}:00`,
         event: k === 0 ? "Soporte inicial" : modality === "AA" ? "Destete a aire ambiente" : "Cambio de soporte",

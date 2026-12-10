@@ -1,3 +1,4 @@
+import { maquetaRecords } from "./lists";
 import { describe, expect, it } from "vitest";
 import { sortedTimeline, TIMELINE_COLUMNS, timelineDerived } from "@/clinical-engine/timeline-view";
 import { TIMELINE_IDS } from "@/clinical-schema/timelines";
@@ -74,7 +75,8 @@ function mDerived(kind: string, p: any): [string, string][] {
     ];
   }
   if (kind === "tx") return [["Transfusiones", String((p.hosp.transfusions || []).length)]];
-  return [["Cirugías", String((p.hosp.surgeries || []).length)]];
+  if (kind === "surg") return [["Cirugías", String((p.hosp.surgeries || []).length)]];
+  return [];
 }
 
 /**
@@ -89,22 +91,12 @@ function allowMissingInsteadOfNo(ours: [string, string][], theirs: [string, stri
   );
 }
 
-const LIST: Record<string, string> = {
-  resp: "respEvents",
-  nutr: "nutrEvents",
-  iaas: "iaasEpisodes",
-  cath: "catheters",
-  tx: "transfusions",
-  rop: "ropExams",
-  surg: "surgeries",
-};
-
 describe("contraste con la maqueta: tablas y franjas de las cronologías", () => {
   it.each(preparedPatients().map((p) => [p.id, p] as const))("%s", (_id, p) => {
     const rec = toRecord(p);
     const ctx = { birthDate: p.birthDate || null, dischargeDate: p.dischargeDate || null, asOf: REF_DATE };
     for (const kind of TIMELINE_IDS) {
-      const theirs = [...(p.hosp[LIST[kind]!] || [])].sort((a: any, b: any) => tlSortKey(a) - tlSortKey(b));
+      const theirs = [...maquetaRecords(p, kind)].sort((a: any, b: any) => tlSortKey(a) - tlSortKey(b));
       const ours = sortedTimeline(rec.timelines[kind]);
       expect(
         ours.map((r) => r.id),
