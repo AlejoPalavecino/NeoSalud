@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   computeDraftDiff,
   currentSnapshot,
+  indicationsSection,
   PLACEHOLDER,
   type IndicationTemplate,
   type Snapshot,
@@ -212,6 +213,36 @@ export function DraftPanel({
           {current && (
             <a className="btn btn-secondary" href={`/api/documentos/${current.id}/docx`}>
               Descargar Word
+            </a>
+          )}
+          {/* PED-21 provisoria (D23): la sección 6 del ingreso guardado, tal cual, para imprimir. */}
+          {kind === "admission" &&
+            current &&
+            (indicationsSection(current.body) ? (
+              <a
+                className="btn btn-secondary"
+                href={`/api/pacientes/${encodeURIComponent(code)}/indicaciones?formato=pdf`}
+                target="_blank"
+                rel="noopener"
+              >
+                Hoja de indicaciones (PDF)
+              </a>
+            ) : (
+              <button
+                className="btn btn-secondary"
+                type="button"
+                disabled
+                title="Necesita el ingreso con su sección «6. INDICACIONES»"
+              >
+                Hoja de indicaciones (PDF)
+              </button>
+            ))}
+          {kind === "admission" && current && indicationsSection(current.body) && (
+            <a
+              className="btn btn-secondary"
+              href={`/api/pacientes/${encodeURIComponent(code)}/indicaciones?formato=docx`}
+            >
+              Hoja de indicaciones (Word)
             </a>
           )}
           {signed ? (
