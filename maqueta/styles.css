@@ -2972,3 +2972,7 @@ input[type="file"] { max-width: 100%; }
   color: var(--muted);
   font-weight: 600;
 }
+
+/* Sugerencias de diagnóstico por sistema (MEC-A): atajos que abren el formulario precargado */
+.dx-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.dx-suggest .field-hint { flex-basis: 100%; }

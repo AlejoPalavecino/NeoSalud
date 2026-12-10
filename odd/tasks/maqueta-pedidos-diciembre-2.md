@@ -50,3 +50,21 @@ Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió a
 - **Acceptance:** Orden grupo y factor (RN y madre) + Coombs, transfusiones, hiperbilirrubinemia con fototerapia (simple / intensiva), exanguinotransfusión y gammaglobulina; ramas podadas; migración de «Fototerapia» sin inventar hiperbilirrubinemia. La hipoglucemia sigue acá hasta el corte 3 (pestaña Metabólico).
 - **Evidence:** Navegador (localhost:5180). Guadalupe Herrera → pestaña Hematología en orden: «Grupo sanguíneo y Coombs» (RN, madre, Coombs), «Transfusiones» con la tabla de episodios justo debajo (paneles con `after`), «Hiperbilirrubinemia» (fototerapia → tipo; exanguinotransfusión; gammaglobulina EV), «Otras alteraciones» (trombocitopenia, hipoglucemia). Pasar «Hiperbilirrubinemia» a «No» → auditoría «Descarte de rama «Hiperbilirrubinemia»» con los 4 subcampos. Migración con estado escrito desde otra página del mismo origen (la app pisa `localStorage` al recargar): Alma Ríos con fototerapia «Sí» → hiperbilirrubinemia «Sí», 5 pendientes en la pestaña (grupos, tipo, exanguino, gammaglobulina); Mateo Cabrera con fototerapia «No» → hiperbilirrubinemia sin responder y la fototerapia oculta. No hay grupo sanguíneo en otra sección: el materno se carga acá (dato único, D11). Demo con grupos ficticios deterministas por paciente. Guía de la maqueta actualizada (§3.2 y §3.4). Consola sin errores; `verificar-calculadoras.js` verde. Contraste en rojo a propósito: 93/272 (`drafts` 30, `hospitalization` 30, `hospitalization-tabs` 30 por las secciones nuevas, `export-table` 2, `timeline-view` 1).
 - **Blocker:** none
+
+### TASK-005 — Diagnósticos por sistema en Respiratorio, Cardio, Infeccioso y Neuro (MEC-A, PED-12, D10)
+
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** Un solo registro `hosp.sysDiagnoses` (sistema fijado por la pestaña, fecha, diagnóstico, observaciones) con una vista «Diagnósticos» y «Agregar diagnóstico» en las cuatro pestañas, siempre visible. El diagnóstico se elige del catálogo (guarda el código) o queda como texto libre, y la tabla muestra cuál es cuál. Las sugerencias de cada pestaña solo precargan el editor (sin código inventado: las que no están en el catálogo van como texto libre). Alta, edición y baja auditadas con el nombre del diagnóstico. Cada pestaña muestra solo los suyos.
+- **Evidence:** Navegador (localhost:5180). Las cuatro pestañas muestran «Diagnósticos · <sistema>» con «Agregar diagnóstico» y sugerencias (Respiratorio 7, Cardio 2, Infeccioso 7, Neuro 9). Mateo Cabrera: sugerencia «Aspiración neonatal de meconio» → el editor la precarga, el campo avisa «Del catálogo: CIE-10 P24.0 · SNOMED CT 206292002» y la sugerencia desaparece al guardarla; «Neumonía asociada a ventilación» escrita a mano → «Texto libre, sin código»; «Chagas congénito» en Infeccioso. Respiratorio muestra 2, Infeccioso 1, Neuro 0. Baja de la neumonía → auditoría «Baja en Diagnósticos · Respiratorio — Respiratorio · Neumonía asociada a ventilación (texto libre) · día 4 · eliminado»; altas auditadas con nombre y código. Demo ficticia: Agustina Medina (HTP P29.3, EHI P91.6 —repetido con el ingreso— y «Convulsiones neonatales» libre) y Julieta Herrera (sífilis congénita A50.9). Ningún código inventado: las sugerencias fuera del catálogo van como texto libre. Consola sin errores; `verificar-calculadoras.js` verde; contraste 93/272 (sin cambios respecto de TASK-004).
+- **Blocker:** none
+
+### TASK-006 — Punto 11 de la epicrisis y exportación con los diagnósticos por sistema (PED-17 parcial)
+
+- **State:** PLANNED
+- **Depends on:** TASK-005
+- **Owner:** orchestrator
+- **Acceptance:** El punto 11 conserva los diagnósticos de egreso (o de ingreso) y suma debajo los de MEC-A agrupados por sistema, sin repetir un código ya listado ni un texto libre repetido. Agregar o quitar uno marca la epicrisis como desactualizada. La exportación suma una columna derivada con sistema y diagnóstico (sin observaciones, que son texto libre).
+- **Evidence:** —
+- **Blocker:** none

@@ -67,6 +67,55 @@
   const ROP_STAGES = [["0", "Sin ROP"], ["1", "Estadio 1"], ["2", "Estadio 2"], ["3", "Estadio 3"], ["4", "Estadio 4"], ["5", "Estadio 5"]];
   const ROP_TX = ["Ninguno · control", "Fotocoagulación láser", "Antiangiogénico intravítreo (anti-VEGF)", "Cirugía"];
 
+  // Diagnósticos por sistema (MEC-A, spec 12). Un solo registro (hosp.sysDiagnoses) con una vista
+  // por pestaña; el sistema lo fija la pestaña. Las sugerencias solo precargan el editor: las que
+  // están en el catálogo usan su descripción exacta (y toman el código); el resto va como texto
+  // libre, sin códigos inventados (D10).
+  const DX_SYSTEMS = [
+    ["dxResp", "Respiratorio", "respiratorio", ["Taquipnea transitoria del recién nacido", "Aspiración neonatal de meconio",
+      "Persistencia de la circulación fetal / hipertensión pulmonar", "DBP por otros criterios", "Neumonía congénita", "Hipoplasia pulmonar", "Hernia diafragmática congénita"]],
+    ["dxCardio", "Cardiovascular", "cardio", ["Conducto arterioso permeable (DAP)", "Defecto del tabique auricular (CIA)"]],
+    ["dxInfec", "Infeccioso", "infeccioso", ["CMV congénito", "Chagas congénito", "Toxoplasmosis congénita", "Sífilis congénita, sin otra especificación",
+      "Rubéola congénita", "Herpes neonatal", "Infección por VIH"]],
+    ["dxNeuro", "Neurológico", "neuro", ["Traumatismo de cráneo (TEC)", "Hemorragia extradural", "Hemorragia subdural", "Hemorragia subaracnoidea",
+      "Hemorragia intraventricular (no traumática) grado II", "Hemorragia intraventricular (no traumática) grado III–IV", "Hidrocefalia congénita",
+      "Encefalopatía hipóxico-isquémica del recién nacido", "Malformación del SNC"]]
+  ];
+  const foldText = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  // Entrada del catálogo que corresponde a lo escrito (descripción exacta, «código · descripción» o código).
+  function catalogMatch(text) {
+    const t = foldText(text);
+    if (!t) return null;
+    return (DATA.CIE10_CATALOG || []).find((d) => foldText(d.label) === t || foldText(`${d.code} · ${d.label}`) === t || foldText(d.code) === t) || null;
+  }
+  function dxTimeline([kind, system, tab, suggestions]) {
+    return {
+      list: "sysDiagnoses", system, tab, suggestions, title: `Diagnósticos · ${system}`, item: "diagnóstico", addLabel: "Agregar diagnóstico",
+      sub: "Del catálogo SNOMED CT · CIE-10 o como texto libre; la epicrisis los lista por sistema",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true },
+        { key: "dx", label: "Diagnóstico", type: "dx", required: true, wide: true },
+        { key: "notes", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Diagnóstico", (r) => dash(r.dx)],
+        ["Código", (r) => (r.cie ? `CIE-10 ${r.cie}${r.snomed ? ` · SNOMED CT ${r.snomed}` : ""}` : "Texto libre, sin código")],
+        ["Observaciones", (r) => dash(r.notes)]
+      ],
+      normalize: (r, p) => {
+        r.day = dayOf(p, r.date);
+        r.system = system;
+        r.dx = String(r.dx || "").trim();
+        const m = catalogMatch(r.dx);
+        r.cie = m ? m.code : "";
+        r.snomed = m && m.snomed ? m.snomed : "";
+        if (m) r.dx = m.label;
+      }
+    };
+  }
+
   const DAY_MS = 86400000;
   function dayOf(p, iso) {
     if (!iso || !p.birthDate) return "";
@@ -264,7 +313,8 @@
         ["Observaciones", (r) => dash(r.outcome)]
       ],
       normalize: (r, p) => { r.day = dayOf(p, r.date); }
-    }
+    },
+    ...Object.fromEntries(DX_SYSTEMS.map((d) => [d[0], dxTimeline(d)]))
   };
 
   // Datos de antes de la v2: completa fechas y lleva los textos libres a las listas nuevas.
@@ -424,5 +474,5 @@
     }
   }
 
-  global.NEOSALUD_TIMELINES = { TIMELINES, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
+  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
 })(window);
