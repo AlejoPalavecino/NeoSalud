@@ -73,6 +73,11 @@ export function hasRespiratorySupport(rec: ClinicalRecord): boolean {
  * plantilla, no un dato clínico), más los complementos elegidos. «Respiratorio» se excluye sin soporte
  * respiratorio. Portado de maqueta/engine.js resolveIndications.
  */
+/** Plantillas que se eligen como complemento del ingreso: no los modelos base, ni los bloques de
+ * «Respiratorio», ni la plantilla de indicaciones al alta (PED-18, kind «discharge»). */
+export const isAddonKind = (kind: string | undefined) =>
+  kind !== "base" && kind !== "resp-block" && kind !== "discharge";
+
 export function resolveIndications(rec: ClinicalRecord, templates: readonly IndicationTemplate[]) {
   const tpls = templates.filter((t) => t.active !== false);
   const bases = tpls.filter((t) => t.kind === "base");
@@ -83,7 +88,7 @@ export function resolveIndications(rec: ClinicalRecord, templates: readonly Indi
   const modality = currentRespModality(rec);
   const chosenAddons = rec.indicationAddons ?? [];
   const addons = tpls
-    .filter((t) => t.kind !== "base" && t.kind !== "resp-block" && chosenAddons.includes(t.id))
+    .filter((t) => isAddonKind(t.kind) && chosenAddons.includes(t.id))
     .filter((t) => t.requires !== "respSupport" || respSupport)
     .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
   return { base, fromLevel: !chosen && !!byLevel, addons, respSupport, modality };
@@ -609,7 +614,48 @@ export function admissionNarrative(rec: ClinicalRecord): { source: "ingreso" | "
   return { source: "datos", lines: [out.join(" ")] };
 }
 
-export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): string {
+/**
+ * El paciente tal como estaba a la fecha de corte (docs/12 PED-19, portado de patientAtCut): sin los
+ * registros con fecha posterior (los migrados sin fecha se conservan), con los catéteres retirados
+ * después todavía colocados y sin los datos del egreso. No modifica el registro recibido.
+ */
+export function recordAtCut(rec: ClinicalRecord, cutDate: string): ClinicalRecord {
+  const after = (d: unknown) => typeof d === "string" && d !== "" && d.slice(0, 10) > cutDate;
+  const timelines = Object.fromEntries(
+    Object.entries(rec.timelines).map(([id, list]) => [
+      id,
+      list
+        .filter((r) => !after(r.date) && !after(r.insertDate))
+        .map((r) => (after(r.removeDate) ? { ...r, removeDate: "", removeDay: null } : r)),
+    ]),
+  ) as unknown as ClinicalRecord["timelines"];
+  const discharge = new Set(DISCHARGE_SECTIONS.flatMap((sec) => sec.fields.map((f) => f.key)));
+  const values = Object.fromEntries(Object.entries(rec.values).filter(([k]) => !discharge.has(k)));
+  return {
+    ...rec,
+    timelines,
+    values,
+    dischargeDiagnoses: [],
+    dischargeDate: cutDate,
+  };
+}
+
+/**
+ * Resumen de internación sin alta (docs/12 PED-19, D13): el armado de la epicrisis a la fecha de corte,
+ * sin condición al egreso ni indicaciones al alta. `today` decide si avisar que las respuestas sin
+ * fecha muestran lo último cargado.
+ */
+export function generateInternmentSummary(rec: ClinicalRecord, cutDate: string, today: string): string {
+  return generateEpicrisisDraft(rec, cutDate, { cutDate, today });
+}
+
+export function generateEpicrisisDraft(
+  rec0: ClinicalRecord,
+  asOf: string,
+  summary?: { cutDate: string; today: string },
+): string {
+  const cutDate = summary?.cutDate;
+  const rec = cutDate ? recordAtCut(rec0, cutDate) : rec0;
   const v = rec.values;
   const t = rec.timelines;
   const s = stayInput(rec, asOf);
@@ -757,13 +803,49 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
         `Vacunas: BCG ${fieldText(rec, "vacBcg")} · Hepatitis B ${fieldText(rec, "vacHbv")}.`,
       ];
 
+  // Resumen sin alta: diagnósticos de ingreso más los agregados por sistema; sin egreso ni indicaciones.
+  const sumSys = cutDate
+    ? systemDiagnoses(
+        rec,
+        admDx.map((code) => dxInfo(rec, code).cie),
+      )
+    : [];
+  const summaryDx = cutDate
+    ? [
+        "10. DIAGNÓSTICOS AL CORTE",
+        admDx.length
+          ? `De ingreso: ${admDx.map((code) => lookupDx(rec, code)).join("; ")}.`
+          : "De ingreso: sin diagnósticos consignados.",
+        ...(sumSys.length
+          ? [
+              "Durante la internación, por sistema:",
+              ...sumSys.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`),
+            ]
+          : ["Durante la internación: sin diagnósticos agregados."]),
+      ]
+    : [];
+  const legend = cutDate
+    ? `Paciente internado al ${fmtDate(cutDate)}. Este resumen no constituye epicrisis ni alta.`
+    : "";
+  // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
+  const pastCut =
+    cutDate && summary && cutDate < summary.today
+      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
+      : "";
+
   return compactLines([
-    "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+    cutDate
+      ? "RESUMEN DE INTERNACIÓN · UNIDAD DE NEONATOLOGÍA"
+      : "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+    ...(cutDate ? [legend] : []),
+    ...(pastCut ? [pastCut] : []),
     "================================================================",
     "1. DATOS DEL PACIENTE Y DE LA HOSPITALIZACIÓN",
     `Paciente: ${rec.fullName} | ID: ${rec.code} | HC: ${valOrMissing(v.hc)} | Sexo: ${sexLabel(v.sex)}`,
-    `EG: ${fmtGa(v.gaWeeks, v.gaDays)}${num(v.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(v.birthWeight)} | Estadía: ${v.admitDate || birthDate ? `${stay} días` : "Sin responder (falta fecha de ingreso)"}`,
-    `Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))} | Egreso: ${valOrMissing(fmtDate(v.date as string))} | Procedencia: ${fieldText(rec, "origin")}`,
+    `EG: ${fmtGa(v.gaWeeks, v.gaDays)}${num(v.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(v.birthWeight)} | ${cutDate ? "Días de internación al corte" : "Estadía"}: ${v.admitDate || birthDate ? `${stay} días` : "Sin responder (falta fecha de ingreso)"}`,
+    cutDate
+      ? `Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))} | Fecha de corte: ${fmtDate(cutDate)} | Procedencia: ${fieldText(rec, "origin")}`
+      : `Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))} | Egreso: ${valOrMissing(fmtDate(v.date as string))} | Procedencia: ${fieldText(rec, "origin")}`,
     "",
     "2. ANTECEDENTES PERINATALES",
     perinatal || " Sin antecedentes registrados.",
@@ -799,17 +881,23 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     `Procedimientos quirúrgicos: ${surgTxt}`,
     `Alteraciones metabólicas: ${metabTxt}.`,
     "",
-    ...outcome,
-    "",
-    "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
-    (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
-    "",
-    deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
-    deceased ? valOrMissing(v.indications) : `Medicación: ${valOrMissing(v.medications)}`,
-    deceased ? "" : `Indicaciones: ${valOrMissing(v.indications)}`,
+    ...(cutDate
+      ? summaryDx
+      : [
+          ...outcome,
+          "",
+          "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
+          (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
+          "",
+          deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
+          deceased ? valOrMissing(v.indications) : `Medicación: ${valOrMissing(v.medications)}`,
+          deceased ? "" : `Indicaciones: ${valOrMissing(v.indications)}`,
+        ]),
     "",
     "----------------------------------------------------------------",
-    "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha.",
+    cutDate
+      ? `Resumen generado por la aplicación al ${fmtDate(cutDate)}, sin validación médica. ${legend}`
+      : "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha.",
   ]);
 }
 

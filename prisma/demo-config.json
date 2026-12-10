@@ -141,6 +141,16 @@
       "modalities": [],
       "active": true,
       "example": true
+    },
+    {
+      "id": "tpl-alta",
+      "name": "Indicaciones al alta",
+      "kind": "discharge",
+      "levels": [],
+      "requires": null,
+      "active": true,
+      "example": true,
+      "text": "Lactancia materna a demanda; si no es posible, fórmula según indicación.\nControl pediátrico a las 48–72 h del alta y luego según calendario.\nSeguimiento en consultorio de alto riesgo: _____\nPesquisas pendientes: _____\nConsultar por guardia ante fiebre, rechazo del alimento, ictericia, dificultad respiratoria o somnolencia.\nDormir boca arriba, en su cuna, sin objetos blandos."
     }
   ]
 }

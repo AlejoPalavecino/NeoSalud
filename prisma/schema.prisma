@@ -408,8 +408,9 @@ model IndicationTemplate {
   name       String
   /// Una indicación por línea.
   text       String
-  /// «base» (modelo UCI / UTI / Básico, uno por ingreso), «addon» (complemento que se suma) o
-  /// «resp-block» (bloque que «Respiratorio» suma según la modalidad actual).
+  /// «base» (modelo UCI / UTI / Básico, uno por ingreso), «addon» (complemento que se suma),
+  /// «resp-block» (bloque que «Respiratorio» suma según la modalidad actual) o «discharge»
+  /// (indicaciones al alta: precarga el egreso, docs/12 PED-18).
   kind       String   @default("addon")
   /// Niveles de cuidado que proponen este modelo base por defecto (UCI; UTI1 y UTI2; CE).
   levels     String[] @default([])
