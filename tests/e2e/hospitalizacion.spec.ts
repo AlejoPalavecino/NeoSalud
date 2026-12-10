@@ -19,7 +19,8 @@ test("lista de hospitalización, filtros, resumen y paso a una pestaña", async 
   await expect(list.locator(".he-item")).toHaveCount(internados);
   // El primero queda elegido, con su resumen.
   await expect(list.locator(".he-item.is-on")).toHaveCount(1);
-  await expect(page.locator(".he-card")).toHaveCount(10);
+  // Once pestañas con preguntas: Metabólico se sumó en el corte 3 (D21).
+  await expect(page.locator(".he-card")).toHaveCount(11);
 
   // Egresados: elegir uno muestra su resumen con la epicrisis pendiente.
   await seg.getByRole("button", { name: /Egresados/ }).click();

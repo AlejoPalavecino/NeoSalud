@@ -69,8 +69,32 @@ test("recorrido 4: epicrisis del prematuro extremo igual a la maqueta, editada y
   }
   await page.getByRole("button", { name: "Regenerar epicrisis" }).click();
   await expect(page.locator(".banner-ok", { hasText: "Epicrisis regenerada" })).toBeVisible();
-  const expected = String(m.engine.generateEpicrisisDraft(p)).replaceAll("_____", SEEDED);
-  expect(lines(await draft.inputValue())).toEqual(lines(expected));
+  // Punto 3 (PED-17): si el ingreso de este paciente está firmado en la base (depende de lo que hayan
+  // hecho otros recorridos con él), el producto copia ese ingreso; la maqueta recibe el mismo texto.
+  const got = await draft.inputValue();
+  const head = got.split("3. MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL\n")[1]?.split("\n")[0] ?? "";
+  const signed = /^Tomado del ingreso firmado el (\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2}) por (.+)\.$/.exec(
+    head,
+  );
+  let base: any = p;
+  if (signed) {
+    const adm = await page.context().newPage();
+    await adm.goto(`/pacientes/${p.id}/ingreso`);
+    const admText = await adm.locator(".draft-textarea").inputValue();
+    await adm.close();
+    const [, d, mo, y, hm, by] = signed;
+    base = {
+      ...p,
+      admissionDraft: {
+        validated: true,
+        text: admText,
+        validatedBy: by,
+        validatedAt: `${y}-${mo}-${d} ${hm}`,
+      },
+    };
+  }
+  const expected = String(m.engine.generateEpicrisisDraft(base)).replaceAll("_____", SEEDED);
+  expect(lines(got)).toEqual(lines(expected));
 
   // Edición a mano: se guarda sola.
   const note = `${NOTE} (${Date.now()}).`;

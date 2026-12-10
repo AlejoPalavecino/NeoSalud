@@ -503,7 +503,9 @@
       if (ga < 34) { h.neuro.usDone = "Sí"; h.neuro.cranialUs = "Sin hallazgos"; } else h.neuro.usDone = "No";
     }
     if (!legacy("mriDone", "mri") && empty(h.neuro.mriDone)) h.neuro.mriDone = "No";
-    if (h.neuro.usDone === "Sí" || h.neuro.mriDone === "Sí") set(h.neuro, "hydrocephalus", "No");
+    demoNeuroImaging(p, ga);
+    demoCardio(p);
+    if ((h.neuroImaging || []).length) set(h.neuro, "hydrocephalus", "No");
     set(h, "otherProcedures", "No");
     if (h.nec === "Sí") { set(h, "necStage", "II (confirmada)"); set(h, "necSurgery", "No"); }
 
@@ -512,6 +514,69 @@
     if (d.homeO2 === "Sí") set(d, "homeO2Flow", 0.5);
 
     if (DEMO_EXTRAS[p.id]) DEMO_EXTRAS[p.id](p);
+  }
+
+  // Neuroimagen de la demo (PED-14): las preguntas «¿se realizó?» pasan a estudios con fecha ficticia.
+  // Facundo Aguirre es el caso de aceptación: 4 ecografías (HIV II en la segunda) y 1 RMN.
+  const NEURO_DEMO = {
+    "NEO-2026-000014": [[3, "Ecografía cerebral", "HIV grado I"], [7, "Ecografía cerebral", "HIV grado II"],
+      [14, "Ecografía cerebral", "HIV grado I"], [28, "Ecografía cerebral", "Sin hallazgos"], [-1, "Resonancia magnética", "Sin hallazgos"]]
+  };
+  function demoNeuroImaging(p, ga) {
+    const h = p.hosp;
+    const n = h.neuro;
+    if (h.neuroImaging !== undefined) return;
+    const TLS = global.NEOSALUD_TIMELINES;
+    const ENG = global.NEOSALUD_ENGINE;
+    const last = TLS.dayOf(p, p.dischargeDate || (ENG && ENG.REF_DATE) || "");
+    const plan = NEURO_DEMO[p.id] || [
+      ...(n.usDone === "Sí" ? [[3, "Ecografía cerebral", n.cranialUs]] : []),
+      ...(n.usDone === "Sí" && ga < 32 ? [[28, "Ecografía cerebral", n.cranialUs]] : []),
+      ...(n.mriDone === "Sí" ? [[-1, "Resonancia magnética", n.mri]] : [])
+    ];
+    h.neuroImaging = plan
+      .map(([day, type, finding]) => [day < 0 ? last : day, type, finding])
+      .filter(([day]) => day !== "" && Number(day) <= Number(last))
+      .map(([day, type, finding], k) => {
+        const r = { id: `nimg-demo-${p.id}-${k}`, date: TLS.isoOf(p, day), type,
+          [type === "Ecografía cerebral" ? "usFinding" : "mriFinding"]: finding || "" };
+        TLS.TIMELINES.neuroimg.normalize(r, p);
+        return r;
+      });
+    ["usDone", "cranialUs", "mriDone", "mri"].forEach((k) => delete n[k]);
+  }
+
+  // Evaluación cardiovascular de la demo (PED-11): «Ecocardiograma: Sí» pasa a eventos con fecha ficticia.
+  // Facundo Aguirre es el caso de aceptación: 3 ecocardiogramas y 2 ciclos de ibuprofeno; Alma Ríos
+  // suma HTP con DVA.
+  const CARDIO_DEMO = {
+    "NEO-2026-000014": [
+      [3, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 1, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
+      [6, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 2, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
+      [10, { echo: "Sí", dap: "No", ventDysf: "No", htp: "No", dva: "No", notes: "Ductus cerrado" }]
+    ],
+    "NEO-2026-000001": [
+      [1, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "No", ventDysf: "Sí", htp: "Sí", dva: "Sí", dvaDrugs: "Dopamina, milrinona" }],
+      [4, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 1, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
+      [20, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "Ligadura quirúrgica", ventDysf: "No", htp: "No", dva: "No" }]
+    ]
+  };
+  function demoCardio(p) {
+    const h = p.hosp;
+    const c = h.cardio || (h.cardio = {});
+    if (h.cardioEvents !== undefined) return;
+    const TLS = global.NEOSALUD_TIMELINES;
+    const drug = c.dapMed && c.dapMed !== "No" ? c.dapMed : "";
+    const plan = CARDIO_DEMO[p.id] || (c.echo === "Sí"
+      ? [[3, { echo: "Sí", dap: c.dap || "", ...(c.dap === "Sí" ? { dapTx: drug || "Ninguno", dapCycle: drug ? 1 : "", dapInvasive: c.dapInvasive || "No" } : {}),
+        ventDysf: "No", htp: "No", dva: "No" }]]
+      : []);
+    h.cardioEvents = plan.map(([day, rec], k) => {
+      const r = Object.assign({ id: `cardio-demo-${p.id}-${k}`, date: TLS.isoOf(p, day) }, rec);
+      TLS.TIMELINES.cardio.normalize(r, p);
+      return r;
+    });
+    ["echo", "dap", "dapMed", "dapInvasive"].forEach((k) => delete c[k]);
   }
 
   // Respuestas de la demo ficticia que se deducen de lo cargado (antes las completaba la app al abrir,
@@ -531,7 +596,19 @@
     set(h, "transfusionNeeded", yn((h.transfusions || []).length));
     set(h, "surgeryDuring", yn((h.surgeries || []).length));
     set(h, "phototherapy", ga ? yn(ga < 35) : "");
-    set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
+    // Metabólico (PED-16): eventos con fecha, no la pregunta vieja. Menos de 1.800 g: hipoglucemia del
+    // día 1 con aumento del flujo; menos de 1.000 g, además hiperglucemia con insulina y una hiponatremia.
+    if (h.metabEvents === undefined && bw) {
+      const TLS = global.NEOSALUD_TIMELINES;
+      const ev = (k, day, extra) => Object.assign({ id: `metab-demo-${p.id}-${k}`, date: TLS.isoOf(p, day), day }, extra);
+      h.metabEvents = [];
+      if (bw < 1800) h.metabEvents.push(ev(0, 1, { alteration: "Hipoglucemia", bolus: "No", flowUp: "Sí", glucagon: "No", labValue: 38 }));
+      if (bw < 1000) {
+        h.metabEvents.push(ev(1, 4, { alteration: "Hiperglucemia", insulin: "Sí", labValue: 245 }));
+        h.metabEvents.push(ev(2, 6, { alteration: "Hiponatremia", labValue: 128, notes: "Corrección con aporte de sodio" }));
+      }
+      h.metabEvents = h.metabEvents.filter((e) => e.date);
+    }
     set(h, "thrombocytopenia", yn((h.transfusions || []).some((t) => /plaqueta/i.test(t.component))));
     set(h, "coombs", "Negativo");
     // Hiperbilirrubinemia y grupo sanguíneo de la demo (ficticios y deterministas por paciente).

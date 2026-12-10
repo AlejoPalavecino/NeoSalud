@@ -49,7 +49,33 @@ export function useRecordState({
     latest.current = values;
   }, [values]);
 
-  const ctx = useMemo(() => clinicalContext(values), [values]);
+  // Una sección que el servidor cambió por otro camino (p. ej. la hidrocefalia que se descarta al
+  // borrar el último estudio de neuroimagen, docs/12 D20) llega con versión mayor al refrescar: se
+  // toman sus valores para no mostrar un dato descartado ni chocar con la versión al guardar.
+  useEffect(() => {
+    const newer = Object.keys(initialVersions).filter(
+      (s) => (initialVersions[s] ?? 0) > (versions.current[s] ?? 0),
+    );
+    if (!newer.length) return;
+    for (const s of newer) versions.current[s] = initialVersions[s]!;
+    const keys = new Set(
+      ALL_SECTIONS.filter((s) => newer.includes(s.id)).flatMap((s) => s.fields.map((f) => f.key)),
+    );
+    setValues((cur) => {
+      const next = { ...cur };
+      for (const k of keys) {
+        const v = (base.values as Record<string, FieldValue>)[k];
+        if (v === undefined || v === null) delete next[k];
+        else next[k] = v;
+      }
+      return next;
+    });
+  }, [initialVersions, base]);
+
+  const ctx = useMemo(
+    () => ({ ...clinicalContext(values), neuroImaging: base.timelines.neuroimg.length > 0 }),
+    [values, base],
+  );
   const rec: ClinicalRecord = useMemo(
     () => ({
       ...base,
@@ -187,7 +213,7 @@ export function useRecordState({
     [status],
   );
 
-  return { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill };
+  return { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill, status };
 }
 
 export function RecordNotices({

@@ -45,8 +45,8 @@ describe("contraste con la maqueta: cronologías", () => {
       ).toEqual(theirIssues);
       records += list.length;
     }
-    // Sin cirugías ni diagnósticos cardiovasculares en la cohorte demo.
-    if (id !== "surg" && id !== "dxCardio") expect(records).toBeGreaterThan(0);
+    // Sin cirugías ni diagnósticos cardiovasculares o metabólicos en la cohorte demo.
+    if (id !== "surg" && id !== "dxCardio" && id !== "dxMetab") expect(records).toBeGreaterThan(0);
   });
 });
 

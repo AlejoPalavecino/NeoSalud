@@ -131,6 +131,9 @@
     const respAt = st.indicationTemplates.findIndex((t) => t.id === "tpl-resp");
     const missing = DATA.INDICATION_TEMPLATES.filter((t) => t.kind === "resp-block" && !st.indicationTemplates.some((x) => x.id === t.id)).map((t) => Object.assign({}, t));
     if (missing.length) st.indicationTemplates.splice(respAt >= 0 ? respAt + 1 : st.indicationTemplates.length, 0, ...missing);
+    // PED-18: la plantilla de indicaciones al alta se suma al final si el estado guardado no la tiene.
+    DATA.INDICATION_TEMPLATES.filter((t) => t.kind === "discharge" && !st.indicationTemplates.some((x) => x.id === t.id))
+      .forEach((t) => st.indicationTemplates.push(Object.assign({}, t)));
   }
 
   // Migraciones de formato de estado guardado: solo reescriben lo que ya estaba cargado en el
@@ -147,10 +150,47 @@
       n.mriDone = n.mri === "No realizada" ? "No" : "Sí";
       n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
     }
+    // Neuroimagen (PED-14, 10/12/2026): «realizada: Sí» pasa a un estudio sin fecha con el hallazgo
+    // cargado (o sin responder). «No» queda como dato anterior (D14); no crea estudios.
+    if (n) {
+      [["usDone", "cranialUs", "Ecografía cerebral", "usFinding", "us"], ["mriDone", "mri", "Resonancia magnética", "mriFinding", "mri"]]
+        .forEach(([done, val, type, key, tag]) => {
+          if (n[done] === "Sí") {
+            const img = h.neuroImaging || (h.neuroImaging = []);
+            const id = `nimg-mig-${p.id}-${tag}`;
+            if (!img.some((r) => r.id === id)) img.push({ id, date: "", day: "", type, [key]: n[val] || "", migrated: true });
+            delete n[done];
+            delete n[val];
+          } else if (!n[val]) delete n[val];
+          if (n[done] === "" || n[done] === undefined) delete n[done];
+        });
+    }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
+    // Cardiovascular (PED-11, 10/12/2026): «Ecocardiograma: Sí» pasa a un evento sin fecha con el ductus,
+    // la droga (sin n.º de ciclo: no se inventa, D17) y el cierre invasivo cargados. «No» queda como dato
+    // anterior. La cardiopatía congénita sigue siendo una pregunta por paciente (D16).
+    const c = h.cardio;
+    if (c && c.echo === "Sí") {
+      const ev = h.cardioEvents || (h.cardioEvents = []);
+      const id = `cardio-mig-${p.id}`;
+      if (!ev.some((r) => r.id === id)) {
+        ev.push({ id, date: "", day: "", echo: "Sí", dap: c.dap || "", dapTx: c.dapMed === "No" ? "Ninguno" : c.dapMed || "",
+          dapInvasive: c.dapInvasive || "", migrated: true });
+      }
+      ["echo", "dap", "dapMed", "dapInvasive"].forEach((k) => delete c[k]);
+    }
+    if (c) ["echo", "dap", "dapMed", "dapInvasive"].forEach((k) => { if (c[k] === "") delete c[k]; });
     // Fototerapia pasó a ser rama de «Hiperbilirrubinemia» (10/12/2026). Con fototerapia «Sí» la
     // hiperbilirrubinemia está implícita; con «No» no se deduce nada y queda sin responder.
     if (h.hyperbili === undefined && h.phototherapy === "Sí") h.hyperbili = "Sí";
+    // Metabólico (PED-16, 10/12/2026): «Hipoglucemia = Sí» pasa a ser un evento sin fecha y con las
+    // preguntas de tratamiento sin responder. «No» queda como dato anterior (D14): no crea eventos
+    // ni dice nada de las otras alteraciones.
+    if (h.hypoglycemia === "Sí") {
+      h.metabEvents = h.metabEvents || [];
+      if (!h.metabEvents.some((e) => e.id === `metab-mig-${p.id}`)) h.metabEvents.unshift({ id: `metab-mig-${p.id}`, date: "", day: "", alteration: "Hipoglucemia", migrated: true });
+      delete h.hypoglycemia;
+    }
     // DBP a las 36 semanas: se calcula con la EG y los días de internación (no se inventa: internado
     // y sin llegar a las 36 semanas queda vacío).
     const ga = Number(p.gaWeeks);
@@ -938,6 +978,7 @@
           <div class="page-actions">
             ${canEdit && !admSigned ? `<button class="btn btn-secondary" type="button" id="btn-gen-adm-draft" ${ui.draftLoading === "admission" ? "disabled" : ""}>${ui.draftLoading === "admission" ? '<span class="spinner" aria-hidden="true"></span>Generando...' : "Generar borrador"}</button>` : ""}
             <button class="btn btn-secondary" type="button" id="btn-preview-adm-pdf" ${ui.draftLoading === "admission" ? "disabled" : ""}>Vista impresión</button>
+            <button class="btn btn-secondary" type="button" id="btn-dl-adm" ${ui.draftLoading === "admission" || !p.admissionDraft.text ? "disabled" : ""}>Descargar ingreso</button>
             ${admSigned
               ? amendButtonHtml("admission", r)
               : `<button class="btn btn-primary" type="button" id="btn-sign-adm" ${!r.permissions.signDraft || ui.draftLoading === "admission" ? "disabled" : ""}>Validar ingreso</button>`}
@@ -1084,6 +1125,7 @@
                 <ul>${issues.map(([id, text]) => `<li>${esc(text)} ${canEdit ? `<button class="link-btn" type="button" data-tl-edit="${kind}" data-tl-id="${esc(id)}">Ir al ${esc(cfg.item)}</button>` : ""}</li>`).join("")}</ul>
               </div>
             </div>` : ""}
+          ${cfg.legacyNote && cfg.legacyNote(p) ? `<div class="banner banner-info"><div>${esc(cfg.legacyNote(p))}</div></div>` : ""}
           ${timelineDerivedHtml(kind, p)}
           ${suggestions.length ? `
             <div class="dx-suggest" role="group" aria-label="Sugerencias de diagnóstico">
@@ -1120,7 +1162,8 @@
   // Qué registro es, en palabras, para la auditoría.
   function tlAuditDetail(cfg, rec) {
     if (cfg.system) return `${cfg.system} · ${rec.dx || "sin diagnóstico"}${rec.cie ? ` (CIE-10 ${rec.cie})` : " (texto libre)"} · día ${rec.day}`;
-    return `${cfg.item} del día ${rec.day !== undefined ? rec.day : rec.insertDay}`;
+    const day = rec.day !== undefined ? rec.day : rec.insertDay;
+    return `${cfg.item} ${day === "" || day === undefined ? "sin fecha" : `del día ${day}`}${rec.alteration ? ` · ${rec.alteration}` : ""}`;
   }
 
   function dxHintText(v) {
@@ -1128,6 +1171,10 @@
     const m = TL.catalogMatch(v);
     return m ? `Del catálogo: CIE-10 ${m.code}${m.snomed ? ` · SNOMED CT ${m.snomed}` : ""}` : "No está en el catálogo: se guarda como texto libre, sin código.";
   }
+
+  // La fecha es obligatoria en registros nuevos; un evento migrado de una pregunta vieja puede
+  // seguir sin fecha (D15): no se obliga a inventarla al editarlo.
+  const tlRequired = (f, rec) => !!f.required && !(f.legacyOptional && rec.migrated);
 
   function tlFieldHtml(f, rec) {
     const v = rec[f.key] === undefined || rec[f.key] === null ? "" : rec[f.key];
@@ -1154,7 +1201,7 @@
       const attrs = [f.min !== undefined ? `min="${f.min}"` : "", f.max !== undefined ? `max="${f.max}"` : "", f.step ? `step="${f.step}"` : ""].join(" ");
       control = `<input class="input${f.type === "number" ? " num" : ""}" id="${id}" type="${type}" data-tlf="${f.key}" value="${esc(v)}" ${attrs} />`;
     }
-    return `<div class="field${f.wide || f.type === "tiles" ? " field-wide" : ""}"><label for="${id}" id="${id}-lab">${esc(f.label)}${f.required ? ' <span class="req" aria-label="obligatorio">*</span>' : ""}</label>${control}</div>`;
+    return `<div class="field${f.wide || f.type === "tiles" ? " field-wide" : ""}"><label for="${id}" id="${id}-lab">${esc(f.label)}${tlRequired(f, rec) ? ' <span class="req" aria-label="obligatorio">*</span>' : ""}</label>${control}</div>`;
   }
 
   function openTimelineEditor(kind, id, preset) {
@@ -1190,24 +1237,37 @@
     const cfg = TL.TIMELINES[kind];
     const visible = cfg.fields.filter((f) => !f.showIf || f.showIf(rec));
     visible.filter((f) => typeof rec[f.key] === "string").forEach((f) => { rec[f.key] = rec[f.key].trim(); });
-    const missing = visible.filter((f) => f.required && (rec[f.key] === "" || rec[f.key] === undefined));
+    const missing = visible.filter((f) => tlRequired(f, rec) && (rec[f.key] === "" || rec[f.key] === undefined));
     if (missing.length) {
       ui.tlEdit.error = `Falta completar: ${missing.map((f) => f.label).join(", ")}.`;
       renderTimelineEditor(`tlf-${missing[0].key}`);
       return;
     }
-    // Lo que quedó oculto por una respuesta no se guarda (cero datos huérfanos).
+    // Lo que quedó oculto por una respuesta no se guarda (cero datos huérfanos) y queda en la auditoría.
+    const pruned = cfg.fields.filter((f) => f.showIf && !f.showIf(rec) && rec[f.key] !== "" && rec[f.key] !== undefined && rec[f.key] !== null)
+      .map((f) => `${f.label} (${rec[f.key]})`);
     cfg.fields.filter((f) => f.showIf && !f.showIf(rec)).forEach((f) => { rec[f.key] = ""; });
     cfg.normalize(rec, p);
     const arr = p.hosp[cfg.list] || (p.hosp[cfg.list] = []);
     if (id) arr[arr.findIndex((r) => r.id === id)] = rec;
     else { rec.id = `${kind}-${Date.now()}`; arr.push(rec); }
     saveState();
-    logAudit(`${id ? "Edición" : "Alta"} en ${cfg.title}`, `${p.id} (${p.fullName})`, tlAuditDetail(cfg, rec));
+    logAudit(`${id ? "Edición" : "Alta"} en ${cfg.title}`, `${p.id} (${p.fullName})`, tlAuditDetail(cfg, rec) + (pruned.length ? ` · Descartado: ${pruned.join("; ")}` : ""));
+    pruneAfterTimelineChange(p, cfg);
     ui.tlEdit = null;
     closeModal();
     toast(`${cfg.item.charAt(0).toUpperCase() + cfg.item.slice(1)} guardado; totales recalculados.`);
     render();
+  }
+
+  // Preguntas que dependen de una cronología (p. ej. hidrocefalia, con al menos un estudio): si la
+  // cronología cambia y la rama se cierra, la respuesta se descarta con auditoría (D20).
+  function pruneAfterTimelineChange(p, cfg) {
+    const discarded = SCHEMA.discardClosedBranches(p);
+    if (discarded.length) {
+      saveState();
+      logAudit("Descarte de rama por cambio de cronología", `${p.id} (${p.fullName})`, `${cfg.title} · Subcampos descartados: ${discarded.map((d) => `${d.label} (${d.value})`).join("; ")}`);
+    }
   }
 
   function deleteTimelineRecord() {
@@ -1219,6 +1279,7 @@
     p.hosp[cfg.list] = (p.hosp[cfg.list] || []).filter((r) => r.id !== id);
     saveState();
     logAudit(`Baja en ${cfg.title}`, `${p.id} (${p.fullName})`, rec ? `${tlAuditDetail(cfg, rec)} · eliminado` : `${cfg.item} eliminado`);
+    pruneAfterTimelineChange(p, cfg);
     ui.tlEdit = null;
     closeModal();
     toast(`${cfg.item.charAt(0).toUpperCase() + cfg.item.slice(1)} eliminado.`);
@@ -1285,12 +1346,13 @@
   const HE_TABS = [
     { id: "resumen", label: "Resumen" },
     { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }, { id: "dxResp" }] },
-    { id: "cardio", label: "Cardiovascular", panels: [{ id: "dxCardio" }] },
+    { id: "cardio", label: "Cardiovascular", panels: [{ id: "cardio" }, { id: "dxCardio" }] },
     { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
     { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries" }] },
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
-    { id: "neuro", label: "Neurológico", panels: [{ id: "dxNeuro" }] },
+    { id: "neuro", label: "Neurológico", panels: [{ id: "neuroimg", after: "h-neuro" }, { id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
+    { id: "metabolico", label: "Metabólico", panels: [{ id: "metab" }, { id: "dxMetab" }] },
     { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
     { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
     { id: "epicrisis", label: "Epicrisis y egreso" }
@@ -1437,12 +1499,13 @@
     const val = (v, alt = "sin responder") => (v === "" || v === undefined || v === null ? alt : v);
     const facts = {
       respiratorio: [`Soporte ${isActive(p) ? "actual" : "al egreso"}: ${val(respCurrent(p), "sin registro")}`, `Oxígeno ${resp.totals.o2} d · VMC ${resp.totals.vmc} d`, `DBP (Jensen): ${resp.jensen}`],
-      cardio: [`Ecocardiograma: ${val(h.cardio && h.cardio.echo)}`, `Ductus: ${val(h.cardio && h.cardio.dap)}${h.cardio && h.cardio.dapMed && h.cardio.dapMed !== "No" ? ` · ${h.cardio.dapMed}` : ""}`],
+      cardio: (() => { const cv = ENG.deriveCardio(p); return [`Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo ? `0 (antes: realizado ${h.cardio.echo})` : "0")}`, `Ductus: ${val(cv.dap)}${cv.dap === "Sí" && cv.cyclesKnown ? ` · ${cv.cycles} ciclo(s)` : ""}`]; })(),
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
-      neuro: [`Ecografía: ${val(h.neuro && h.neuro.cranialUs, h.neuro && h.neuro.usDone === "No" ? "no realizada" : "sin responder")}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`],
+      neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
+      metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
       procedimientos: [`Cirugías: ${(h.surgeries || []).length}`],
       epicrisis: [p.epicrisisDraft.validated ? "Epicrisis firmada" : isActive(p) ? "Se completa al dar el alta" : "Epicrisis sin firmar", p.discharge.condition ? `Condición: ${p.discharge.condition}` : null].filter(Boolean)
@@ -2195,6 +2258,30 @@
   }
 
   // ===================== VIEW 5: EPICRISIS =====================
+  // PED-18: «Usar plantilla» copia el texto de la plantilla a las indicaciones del egreso, que siguen
+  // siendo editables. La epicrisis toma el texto al generarse: editar la plantilla no toca documentos.
+  function dischargeTemplate() {
+    return (state.indicationTemplates || []).find((t) => t.kind === "discharge" && t.active !== false) || null;
+  }
+  function dischargeTemplateBarHtml(p, canEdit) {
+    const tpl = dischargeTemplate();
+    if (!tpl || !canEdit) return "";
+    return `
+      <div class="tpl-use-bar" data-panel="discharge-tpl">
+        <span>Plantilla «${esc(tpl.name)}»${tpl.example ? ` <span class="badge-confirm">ejemplo · A confirmar</span>` : ""}: completa las indicaciones al alta; después se pueden editar.</span>
+        <button class="btn btn-secondary btn-sm" type="button" id="btn-use-discharge-tpl">Usar plantilla</button>
+      </div>`;
+  }
+  function applyDischargeTemplate(p) {
+    const tpl = dischargeTemplate();
+    if (!tpl) return;
+    p.discharge.indications = tpl.text;
+    saveState();
+    logAudit("Plantilla de indicaciones al alta aplicada", `${p.id} (${p.fullName})`, tpl.name);
+    toast("Indicaciones al alta completadas con la plantilla. Podés editarlas.");
+    render();
+  }
+
   function viewEpicrisis() {
     const p = activePatient();
     if (!p) return `<div class="empty-state"><strong>Sin paciente seleccionado</strong></div>`;
@@ -2217,13 +2304,14 @@
         <div class="page-actions">
           ${canEdit && !epiSigned ? `<button class="btn btn-secondary" type="button" id="btn-gen-epi-draft" ${ui.draftLoading === "epicrisis" ? "disabled" : ""}>${ui.draftLoading === "epicrisis" ? '<span class="spinner" aria-hidden="true"></span>Sintetizando...' : "Generar epicrisis"}</button>` : ""}
           <button class="btn btn-secondary" type="button" id="btn-preview-epi-pdf" ${ui.draftLoading === "epicrisis" ? "disabled" : ""}>Vista impresión</button>
+          ${isActive(p) ? `<button class="btn btn-secondary" type="button" id="btn-dl-summary">Descargar resumen de internación</button>` : ""}
           ${epiSigned
             ? amendButtonHtml("epicrisis", r)
             : `<button class="btn btn-primary" type="button" id="btn-sign-epi" ${!r.permissions.signDraft || ui.draftLoading === "epicrisis" ? "disabled" : ""}>Validar epicrisis</button>`}
         </div>
       </div>
 
-      ${SCHEMA.DISCHARGE_SECTIONS.map((sec) => schemaSectionHtml(sec, p, canEdit, {})).join("")}
+      ${SCHEMA.DISCHARGE_SECTIONS.map((sec) => schemaSectionHtml(sec, p, canEdit, {}) + (sec.id === "d-indicaciones" ? dischargeTemplateBarHtml(p, canEdit && !epiSigned && d.condition !== "Fallecido") : "")).join("")}
 
       <section class="panel">
         <div class="panel-head">
@@ -3345,7 +3433,7 @@
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Plantillas de indicaciones</h2>
-            <p class="panel-sub">Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos. Llenan la sección 6 del borrador (editable). Una indicación por línea; las plantillas nuevas son complementos</p>
+            <p class="panel-sub">Al final del ingreso se elige un modelo por nivel (UCI, UTI, Básico) y se suman complementos. Llenan la sección 6 del borrador (editable). «Indicaciones al alta» precarga las indicaciones del egreso. Una indicación por línea; las plantillas nuevas son complementos</p>
           </div>
           ${canAdmin ? `<button class="btn btn-secondary btn-sm" type="button" id="btn-add-tpl">Agregar complemento</button>` : ""}
         </div>
@@ -3356,7 +3444,7 @@
               <div class="tpl-card${t.active === false ? " is-off" : ""}">
                 <div class="tpl-head">
                   <input class="input" aria-label="Nombre de la plantilla" data-tpl="${esc(t.id)}:name" value="${esc(t.name)}" ${canAdmin ? "" : "disabled"} />
-                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.kind === "resp-block" ? `Bloque de «Respiratorio» · ${esc((t.modalities || []).join(", "))}` : t.requires === "respSupport" ? "Complemento · suma el bloque de la modalidad actual" : "Complemento"}</span>
+                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.kind === "resp-block" ? `Bloque de «Respiratorio» · ${esc((t.modalities || []).join(", "))}` : t.kind === "discharge" ? "Indicaciones al alta · precarga el egreso" : t.requires === "respSupport" ? "Complemento · suma el bloque de la modalidad actual" : "Complemento"}</span>
                   ${t.example ? `<span class="badge-confirm">ejemplo</span>` : ""}
                   <label class="tpl-active"><input type="checkbox" data-tpl="${esc(t.id)}:active" ${t.active === false ? "" : "checked"} ${canAdmin ? "" : "disabled"} /> Activa</label>
                 </div>
@@ -3630,6 +3718,76 @@
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
+  }
+
+  // PED-19 y PED-20 (D12, D13): descarga de un documento en PDF o Word desde el mismo texto. En la
+  // maqueta el PDF es la impresión del navegador (en el producto lo genera Gotenberg). Cada descarga
+  // queda en la auditoría; no cambia el estado del paciente ni los borradores.
+  const slug = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  function admissionDocument(p) {
+    const draft = p.admissionDraft || {};
+    const signed = !!draft.validated;
+    return {
+      title: signed ? "Ingreso médico" : "Ingreso médico · borrador",
+      text: signed ? draft.text : `BORRADOR · SIN VALIDAR\n${draft.text}`,
+      file: `Ingreso_${slug(p.id)}${signed ? "" : "_borrador"}`,
+      audit: "Descarga del ingreso médico",
+      detail: signed ? "Ingreso firmado" : "Borrador sin validar"
+    };
+  }
+  function summaryDocument(p, cutDate) {
+    return {
+      title: "Resumen de internación",
+      text: ENG.generateInternmentSummary(p, cutDate),
+      file: `Resumen_internacion_${slug(p.id)}_${cutDate}`,
+      audit: "Emisión de resumen de internación",
+      detail: `Fecha de corte ${ENG.fmtDate(cutDate)}`
+    };
+  }
+  function openDocumentDownload(kind) {
+    const p = activePatient();
+    if (!p) return;
+    ui.docDl = { kind, cutDate: ENG.REF_DATE };
+    const cutHtml = kind === "summary" ? `
+      <div class="field" style="max-width:240px;margin-bottom:12px">
+        <label class="field-label" for="doc-cut">Fecha de corte</label>
+        <input class="input" type="date" id="doc-cut" value="${ENG.REF_DATE}" min="${esc(p.admitDate || p.birthDate || "")}" max="${ENG.REF_DATE}" />
+        <p class="field-hint">Hoy por defecto. Solo cuentan los registros hasta esa fecha.</p>
+      </div>` : "";
+    const doc = kind === "summary" ? summaryDocument(p, ENG.REF_DATE) : admissionDocument(p);
+    openModal(
+      `Descargar · ${doc.title}`,
+      `${cutHtml}<div id="doc-preview" class="doc-preview">${esc(doc.text)}</div>`,
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
+       <button class="btn btn-secondary" type="button" id="doc-dl-docx">Descargar Word (.docx)</button>
+       <button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`
+    );
+    document.querySelector(".modal-dialog")?.classList.add("modal-wide");
+    const cut = document.getElementById("doc-cut");
+    if (cut) cut.onchange = () => {
+      const v = cut.value;
+      const ok = v && v <= ENG.REF_DATE && (!cut.min || v >= cut.min);
+      if (!ok) { toast("La fecha de corte va desde el ingreso hasta hoy."); cut.value = ui.docDl.cutDate; return; }
+      ui.docDl.cutDate = v;
+      document.getElementById("doc-preview").textContent = summaryDocument(p, v).text;
+    };
+  }
+  function downloadDocument(format) {
+    const p = activePatient();
+    if (!p || !ui.docDl) return;
+    const doc = ui.docDl.kind === "summary" ? summaryDocument(p, ui.docDl.cutDate) : admissionDocument(p);
+    logAudit(doc.audit, `${p.id} (${p.fullName})`, `${doc.detail} · ${format === "docx" ? "Word (.docx)" : "PDF"}`);
+    saveState();
+    if (format === "docx") {
+      const bytes = window.NEOSALUD_DOCX.textToDocx(doc.text, doc.title);
+      downloadFile(`${doc.file}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+      toast(`Descargado ${doc.file}.docx`);
+    } else {
+      // Solo se imprime el documento, completo (sin el recorte de la vista previa).
+      document.body.classList.add("printing-doc");
+      window.print();
+      document.body.classList.remove("printing-doc");
+    }
   }
 
   function showPrintPreviewModal(title, text) {
@@ -4071,6 +4229,11 @@
 
     const bPrevAdm = document.getElementById("btn-preview-adm-pdf");
     if (bPrevAdm) bPrevAdm.onclick = () => showPrintPreviewModal("Vista previa PDF · Nota de ingreso", activePatient()?.admissionDraft.text);
+
+    const bDlAdm = document.getElementById("btn-dl-adm");
+    if (bDlAdm) bDlAdm.onclick = () => openDocumentDownload("admission");
+    const bDlSum = document.getElementById("btn-dl-summary");
+    if (bDlSum) bDlSum.onclick = () => openDocumentDownload("summary");
 
     const bSignAdm = document.getElementById("btn-sign-adm");
     if (bSignAdm) {
@@ -4540,6 +4703,23 @@
       return;
     }
 
+    if (t.closest("#btn-use-discharge-tpl")) {
+      const p = activePatient();
+      if (!p) return;
+      if (!String(p.discharge.indications || "").trim()) { applyDischargeTemplate(p); return; }
+      openModal("Usar plantilla de indicaciones al alta",
+        "<p>Las indicaciones al alta ya tienen texto. La plantilla lo reemplaza por completo.</p>",
+        `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
+         <button class="btn btn-primary" type="button" id="confirm-discharge-tpl">Reemplazar</button>`);
+      return;
+    }
+    if (t.closest("#confirm-discharge-tpl")) {
+      closeModal();
+      const p = activePatient();
+      if (p) applyDischargeTemplate(p);
+      return;
+    }
+
     if (t.closest("#btn-add-tpl")) {
       state.indicationTemplates.push({ id: `tpl-${Date.now()}`, kind: "addon", name: "Nuevo complemento", text: "", active: true });
       saveState();
@@ -4816,6 +4996,8 @@
 
     const viewVersionBtn = t.closest("[data-view-version]");
     if (viewVersionBtn) { viewDraftVersion(viewVersionBtn.getAttribute("data-view-version")); return; }
+
+    if (t.id === "doc-dl-docx" || t.id === "doc-dl-pdf") { downloadDocument(t.id === "doc-dl-docx" ? "docx" : "pdf"); return; }
 
     if (t.id === "confirm-regen") {
       const run = ui.pendingRegen;

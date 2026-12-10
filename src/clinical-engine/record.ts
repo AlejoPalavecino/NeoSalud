@@ -41,6 +41,17 @@ export type ClinicalRecord = {
   /** Registros de cada cronología, incluidos los diagnósticos por sistema (dxResp, dxCardio…). */
   timelines: Readonly<Record<TimelineId, readonly NormalizedRecord[]>>;
   coverage: { resp: string | null; nutr: string | null; iaas: string | null };
+  /**
+   * Respuestas a preguntas que pasaron a cronología (MEC-B) y no se convirtieron en evento: «No»,
+   * «Desconocido», «No aplica»… Se conservan tal cual (docs/12 D14). Claves: hypoglycemia,
+   * cardio.echo, neuro.usDone, neuro.mriDone.
+   */
+  prior?: Readonly<Record<string, string>>;
+  /**
+   * Ingreso firmado vigente (docs/12 PED-17): su texto se copia al punto 3 de la epicrisis. Ausente o
+   * sin texto = no hay ingreso firmado y el punto 3 se arma con frases fijas.
+   */
+  signedAdmission?: { text: string; signedBy?: string | null; signedAt?: string | null };
 };
 
 export function val(rec: ClinicalRecord, key: string): FieldValue {

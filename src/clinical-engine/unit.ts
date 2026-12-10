@@ -1,3 +1,4 @@
+import { timelineContext } from "./context";
 import type { TimelineId } from "@/clinical-schema/timelines";
 import {
   ADMISSION_SECTIONS,
@@ -45,7 +46,11 @@ export function appliesTo(rec: ClinicalRecord, ctx: ContextFlag | undefined, asO
 /** Variables núcleo del ingreso visibles y sin responder (sin las de calculadoras). */
 export function admissionMissingCore(rec: ClinicalRecord) {
   return ADMISSION_SECTIONS.flatMap((s) => s.fields).filter(
-    (f) => f.core && !f.onlyWhen && conditionMet(rec.values, f.showIf) && isEmpty(rec.values[f.key]),
+    (f) =>
+      f.core &&
+      !f.onlyWhen &&
+      conditionMet(rec.values, f.showIf, timelineContext(rec.timelines)) &&
+      isEmpty(rec.values[f.key]),
   );
 }
 
@@ -75,7 +80,7 @@ export const HOSPITALIZATION_TABS: readonly HospitalizationTab[] = [
     label: "Respiratorio",
     panels: [{ id: "resp", before: true }, { id: "dxResp" }],
   },
-  { id: "cardio", label: "Cardiovascular", panels: [{ id: "dxCardio" }] },
+  { id: "cardio", label: "Cardiovascular", panels: [{ id: "cardio" }, { id: "dxCardio" }] },
   {
     id: "infeccioso",
     label: "Infeccioso",
@@ -98,12 +103,18 @@ export const HOSPITALIZATION_TABS: readonly HospitalizationTab[] = [
       { id: "rop", when: "ropScreening" },
     ],
   },
-  { id: "neuro", label: "Neurológico", panels: [{ id: "dxNeuro" }] },
+  {
+    id: "neuro",
+    label: "Neurológico",
+    panels: [{ id: "neuroimg", after: "h-neuro" }, { id: "dxNeuro" }],
+  },
   {
     id: "hemato",
     label: "Hematología",
     panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }],
   },
+  // D21: quinto sistema de MEC-A; la hipoglucemia pasó de Hematología a esta cronología (PED-16).
+  { id: "metabolico", label: "Metabólico", panels: [{ id: "metab" }, { id: "dxMetab" }] },
   { id: "accesos", label: "Accesos vasculares", panels: [{ id: "cath" }] },
   { id: "procedimientos", label: "Procedimientos", panels: [{ id: "surg", when: "surgeryDuring" }] },
   { id: "epicrisis", label: "Epicrisis y egreso" },
@@ -124,7 +135,7 @@ export function tabProgress(rec: ClinicalRecord, tabId: string, asOf: string) {
   if (tabId === "epicrisis" && isActive(rec)) return { total: 0, missing: 0, later: true };
   const fields = tabSections(rec, tabId, asOf)
     .flatMap((s) => s.fields)
-    .filter((f) => f.core && conditionMet(rec.values, f.showIf));
+    .filter((f) => f.core && conditionMet(rec.values, f.showIf, timelineContext(rec.timelines)));
   const filled = fields.filter((f) => !isEmpty(rec.values[f.key])).length;
   return { total: fields.length, missing: fields.length - filled, later: false };
 }

@@ -36,6 +36,34 @@ const labelOf = (pairs: readonly (readonly [string, string])[], v: RecordValue |
   pairs.find((x) => x[0] === v)?.[1] ?? dash(v);
 const joined = (parts: string[]) => parts.filter(Boolean).join(" · ") || "—";
 
+/** Droga del ductus (no «Ninguno»): lleva número de ciclo (docs/12 D17). */
+export const isDapDrug = (v: RecordValue | undefined) => !empty(v) && v !== "Ninguno";
+
+/** Hallazgo de un estudio de neuroimagen según su tipo (en la TAC es texto libre). */
+export function neuroFinding(r: NormalizedRecord): string {
+  const v =
+    r.type === "Ecografía cerebral"
+      ? r.usFinding
+      : r.type === "Resonancia magnética"
+        ? r.mriFinding
+        : r.ctFinding;
+  return empty(v) ? "" : String(v);
+}
+
+// Unidad del valor de laboratorio según la alteración (maqueta/timelines.js metabUnit).
+const METAB_UNIT: Readonly<Record<string, string>> = {
+  natremia: "mEq/L",
+  calcemia: "mg/dL",
+  fosfatemia: "mg/dL",
+  magnesemia: "mg/dL",
+  glucemia: "mg/dL",
+};
+export function metabUnit(alteration: RecordValue | undefined): string {
+  const a = String(alteration ?? "").toLowerCase();
+  const k = Object.keys(METAB_UNIT).find((x) => a.endsWith(x));
+  return k ? (METAB_UNIT[k] ?? "") : "";
+}
+
 const DX_COLUMNS: Column[] = [
   ["Día", (r) => `D${dash(r.day)}`],
   ["Fecha", (r) => fmt(r.date)],
@@ -139,6 +167,63 @@ export const TIMELINE_COLUMNS: Readonly<Record<TimelineId, readonly Column[]>> =
     ["Cirugía", (r) => dash(r.procedure)],
     ["Observaciones", (r) => dash(r.outcome)],
   ],
+  cardio: [
+    ["Día", (r) => `D${dash(r.day)}`],
+    ["Fecha", (r) => fmt(r.date)],
+    ["Eco", (r) => dash(r.echo)],
+    [
+      "Ductus",
+      (r) =>
+        r.dap === "Sí"
+          ? [
+              "Sí",
+              isDapDrug(r.dapTx)
+                ? `${r.dapTx}${empty(r.dapCycle) ? " (sin n.º de ciclo)" : ` ciclo ${r.dapCycle}`}`
+                : "",
+              r.dapInvasive && r.dapInvasive !== "No" ? String(r.dapInvasive) : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : dash(r.dap),
+    ],
+    [
+      "Función ventricular / HTP",
+      (r) => `${r.ventDysf === "Sí" ? "Alterada" : r.ventDysf === "No" ? "Normal" : "—"} / ${dash(r.htp)}`,
+    ],
+    ["DVA", (r) => (r.dva === "Sí" ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}` : dash(r.dva))],
+    ["Observaciones", (r) => dash(r.notes)],
+  ],
+  neuroimg: [
+    ["Día", (r) => `D${dash(r.day)}`],
+    ["Fecha", (r) => fmt(r.date)],
+    ["Estudio", (r) => dash(r.type)],
+    ["Hallazgo", (r) => dash(neuroFinding(r))],
+    ["Observaciones", (r) => dash(r.notes)],
+  ],
+  metab: [
+    ["Día", (r) => `D${dash(r.day)}`],
+    ["Fecha", (r) => fmt(r.date)],
+    ["Alteración", (r) => dash(r.alteration)],
+    [
+      "Tratamiento",
+      (r) => {
+        if (r.alteration === "Hipoglucemia") {
+          const given = [
+            r.bolus === "Sí" ? "bolo EV" : "",
+            r.flowUp === "Sí" ? "aumento del flujo" : "",
+            r.glucagon === "Sí" ? "glucagón" : "",
+          ].filter(Boolean);
+          if (given.length) return given.join(" · ");
+          return [r.bolus, r.flowUp, r.glucagon].every((v) => v === "No") ? "Sin tratamiento EV" : "—";
+        }
+        if (r.alteration === "Hiperglucemia")
+          return r.insulin === "Sí" ? "Insulina" : r.insulin === "No" ? "Sin insulina" : "—";
+        return "—";
+      },
+    ],
+    ["Valor", (r) => (empty(r.labValue) ? "—" : `${r.labValue} ${metabUnit(r.alteration)}`.trim())],
+    ["Observaciones", (r) => dash(r.notes)],
+  ],
   ...(Object.fromEntries(DX_TIMELINE_IDS.map((id) => [id, DX_COLUMNS])) as Record<DxTimelineId, Column[]>),
 };
 
@@ -234,4 +319,25 @@ export function timelineDerived(id: TimelineId, rec: ClinicalRecord, asOf: strin
       // Diagnósticos por sistema: sin franja de datos calculados.
       return [];
   }
+}
+
+/**
+ * Respuesta anterior a la cronología que no pasó a evento (docs/12 D14): se muestra sobre la tabla
+ * para que no se pierda de vista. Vacío si no hay.
+ */
+export function timelineLegacyNote(id: TimelineId, rec: ClinicalRecord): string {
+  const prior = (k: string) => rec.prior?.[k] ?? "";
+  if (id === "metab" && prior("hypoglycemia"))
+    return `Dato anterior a la cronología: «Hipoglucemia: ${prior("hypoglycemia")}». Se conserva tal cual y no dice nada de las demás alteraciones.`;
+  if (id === "cardio" && prior("cardio.echo"))
+    return `Dato anterior a la cronología: «Ecocardiograma realizado: ${prior("cardio.echo")}». Se conserva tal cual; si se hizo después, agregá el evento.`;
+  if (id === "neuroimg") {
+    const old = [
+      prior("neuro.usDone") ? `«Ecografía cerebral realizada: ${prior("neuro.usDone")}»` : "",
+      prior("neuro.mriDone") ? `«Resonancia magnética realizada: ${prior("neuro.mriDone")}»` : "",
+    ].filter(Boolean);
+    if (old.length)
+      return `Dato anterior a la cronología: ${old.join(" y ")}. Se conserva tal cual; si se hizo después, agregá el estudio.`;
+  }
+  return "";
 }

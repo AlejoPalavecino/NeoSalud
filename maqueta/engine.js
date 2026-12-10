@@ -509,6 +509,89 @@
     };
   }
 
+  // Alteraciones metabólicas (PED-16). «Hipoglucemia alguna vez» sale de los eventos; sin eventos,
+  // de la respuesta anterior «No» si la había (D14); si no, queda sin dato.
+  function deriveMetabolic(p) {
+    const h = p.hosp || {};
+    const ev = h.metabEvents || [];
+    const hypo = ev.filter((e) => e.alteration === "Hipoglucemia");
+    const hyper = ev.filter((e) => e.alteration === "Hiperglucemia");
+    const byAlteration = {};
+    ev.forEach((e) => { if (e.alteration) byAlteration[e.alteration] = (byAlteration[e.alteration] || 0) + 1; });
+    // Tratamiento: «Sí» si algún evento lo registra; «No» solo si todos los eventos lo responden «No».
+    const treated = (list, keys) => {
+      if (!list.length) return "";
+      if (list.some((e) => keys.some((k) => e[k] === "Sí"))) return "Sí";
+      return list.every((e) => keys.every((k) => e[k] === "No")) ? "No" : "";
+    };
+    return {
+      count: ev.length,
+      byAlteration,
+      hypoEver: hypo.length ? "Sí" : h.hypoglycemia === "No" ? "No" : "",
+      hypoIvTreated: treated(hypo, ["bolus", "flowUp"]),
+      hyperInsulin: treated(hyper, ["insulin"]),
+      summary: ev.length ? Object.entries(byAlteration).map(([k, n]) => `${k}${n > 1 ? ` (${n})` : ""}`).join(", ") : ""
+    };
+  }
+
+  // Evaluación cardiovascular (PED-11, D17, D19). Los ciclos son pares droga + n.º distintos: un
+  // tratamiento sin número no se cuenta como ciclo. Los días con DVA no se calculan (D19).
+  function deriveCardio(p) {
+    const ev = (p.hosp && p.hosp.cardioEvents) || [];
+    const ever = (key) => (ev.some((r) => r[key] === "Sí") ? "Sí" : ev.some((r) => r[key] === "No") ? "No" : "");
+    const isDrug = (v) => !!v && v !== "Ninguno";
+    const treated = ev.filter((r) => r.dap === "Sí" && isDrug(r.dapTx));
+    const cycles = new Set(treated.filter((r) => r.dapCycle !== "" && r.dapCycle !== undefined && r.dapCycle !== null).map((r) => `${r.dapTx}#${r.dapCycle}`));
+    const drugs = [...new Set(treated.map((r) => r.dapTx))];
+    const invasive = ev.map((r) => r.dapInvasive).filter((v) => v && v !== "No");
+    const dvaDrugs = [...new Set(ev.filter((r) => r.dva === "Sí" && r.dvaDrugs).map((r) => r.dvaDrugs))];
+    return {
+      count: ev.length,
+      echoCount: ev.filter((r) => r.echo === "Sí").length,
+      dap: ever("dap"),
+      cycles: cycles.size,
+      uncycled: treated.some((r) => r.dapCycle === "" || r.dapCycle === undefined || r.dapCycle === null),
+      // El número de ciclos es dato solo si todos los eventos con ductus responden el tratamiento y
+      // toda droga tiene su número; si no, queda sin dato (no 0).
+      cyclesKnown: ev.filter((r) => r.dap === "Sí").every((r) => r.dapTx && (!isDrug(r.dapTx) || (r.dapCycle !== "" && r.dapCycle !== undefined && r.dapCycle !== null))),
+      drugs,
+      invasive: invasive.length ? [...new Set(invasive)].join(", ") : ev.some((r) => r.dapInvasive === "No") ? "No" : "",
+      ventDysf: ever("ventDysf"),
+      htp: ever("htp"),
+      dva: ever("dva"),
+      dvaDrugs
+    };
+  }
+
+  // Neuroimagen (PED-14, D18). El peor hallazgo sale de una tabla de rango explícita; «Pendiente»
+  // no es hallazgo. HIV, HIV grave y LPV se calculan sobre todos los estudios, no sobre el peor.
+  const US_RANK = ["Sin hallazgos", "Otro hallazgo", "Leucomalacia periventricular", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV"];
+  const MRI_RANK = ["Sin hallazgos", "Otra lesión", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa"];
+  function deriveNeuroImaging(p) {
+    const list = (p.hosp && p.hosp.neuroImaging) || [];
+    const us = list.filter((r) => r.type === "Ecografía cerebral");
+    const mri = list.filter((r) => r.type === "Resonancia magnética");
+    const ct = list.filter((r) => r.type === "Tomografía de cráneo");
+    const worst = (studies, key, rank) => studies.map((r) => r[key]).filter((v) => rank.includes(v))
+      .reduce((w, v) => (w === "" || rank.indexOf(v) > rank.indexOf(w) ? v : w), "");
+    const usDefinitive = us.filter((r) => US_RANK.includes(r.usFinding));
+    const mriDefinitive = mri.filter((r) => MRI_RANK.includes(r.mriFinding));
+    const grade = (v) => ["", "I", "II", "III", "IV"].indexOf((/HIV grado (I{1,3}|IV)$/.exec(v || "") || [])[1] || "");
+    const maxGrade = Math.max(0, ...us.map((r) => grade(r.usFinding)));
+    const anyLpv = us.some((r) => r.usFinding === "Leucomalacia periventricular") || mri.some((r) => /LMPV/.test(r.mriFinding || ""));
+    return {
+      count: list.length,
+      usCount: us.length, mriCount: mri.length, ctCount: ct.length,
+      worstUs: worst(us, "usFinding", US_RANK),
+      worstMri: worst(mri, "mriFinding", MRI_RANK),
+      // Sin estudios con resultado no hay dato: «No» solo con al menos uno informado.
+      hiv: maxGrade ? "Sí" : usDefinitive.length ? "No" : "",
+      hivSevere: maxGrade >= 3 ? "Sí" : usDefinitive.length ? "No" : "",
+      hivGrade: maxGrade,
+      lpv: anyLpv ? "Sí" : usDefinitive.length || mriDefinitive.length ? "No" : ""
+    };
+  }
+
   function deriveNutrition(p) {
     const events = [...(p.hosp.nutrEvents || [])].sort((a, b) => a.day - b.day);
     const enteralStart = events.find((e) => e.route === "Enteral" && Number(e.ccKg || 0) > 0);
@@ -683,7 +766,16 @@
       iaasEpisodes: String((p.hosp.iaasEpisodes || []).length),
       catheters: String((p.hosp.catheters || []).length),
       ropExams: String((p.hosp.ropExams || []).length),
-      sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | ")
+      metabEvents: JSON.stringify((p.hosp.metabEvents || []).map((r) => [r.date, r.alteration, r.bolus, r.flowUp, r.glucagon, r.insulin, r.labValue])),
+      cardioEvents: JSON.stringify((p.hosp.cardioEvents || []).map((r) => [r.date, r.echo, r.dap, r.dapTx, r.dapCycle, r.dapInvasive, r.ventDysf, r.htp, r.dva, r.dvaDrugs])),
+      neuroImaging: JSON.stringify((p.hosp.neuroImaging || []).map((r) => [r.date, r.type, r.usFinding, r.mriFinding, r.ctFinding])),
+      sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | "),
+      // Punto 3: avisa si se firmó o enmendó el ingreso, o si cambiaron los datos del párrafo, después de generar.
+      admissionNarrative: (() => {
+        const nar = admissionNarrative(p);
+        const dr = p.admissionDraft || {};
+        return nar.source === "ingreso" ? `copiado del ingreso firmado el ${fmtDate(dr.validatedAt)}` : nar.lines.join(" ");
+      })()
     };
     if (S) {
       for (const sec of [...S.HOSP_SECTIONS, ...S.DISCHARGE_SECTIONS]) {
@@ -695,6 +787,10 @@
 
   const FIELD_LABELS = {
     sysDiagnoses: "Diagnósticos por sistema",
+    admissionNarrative: "Punto 3 (motivo de ingreso)",
+    metabEvents: "Alteraciones metabólicas",
+    neuroImaging: "Neuroimagen",
+    cardioEvents: "Evaluación cardiovascular",
     tempC: "Temperatura ingreso (°C)",
     birthWeight: "Peso al nacer (g)",
     gaWeeks: "Edad gestacional (sem)",
@@ -723,6 +819,9 @@
     const current = kind === "admission" ? admissionSnapshot(p) : epicrisisSnapshot(p);
     const diffs = [];
     for (const key of Object.keys(current)) {
+      // Un dato que la foto del borrador no tenía (p. ej. una cronología nueva del corte 3) no es un
+      // cambio: un documento firmado antes no queda desfasado por un cambio de formato.
+      if (!(key in draft.snapshot)) continue;
       const prev = String(draft.snapshot[key] ?? "");
       const curr = String(current[key] ?? "");
       if (prev !== curr) {
@@ -1048,6 +1147,26 @@
     ["dia_inicio_enteral", "Día de inicio enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.enteralStartDay === null ? "" : n.enteralStartDay; }],
     ["dia_100cc_kg", "Día de 100 cc/kg/día enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.day100cc === null ? "" : n.day100cc; }],
     ["dia_inicio_probioticos", "Día de inicio de probióticos", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.probioticsDay === null ? "" : n.probioticsDay; }],
+    ["hipoglucemia", "Hipoglucemia (alguna vez)", "Eventos metabólicos; sin eventos, la respuesta anterior «No» (D14)", (p) => deriveMetabolic(p).hypoEver],
+    ["hipoglucemia_tratamiento_ev", "Hipoglucemia con tratamiento EV", "Algún evento de hipoglucemia con bolo EV de dextrosa o aumento del flujo de glucosa", (p) => deriveMetabolic(p).hypoIvTreated],
+    ["hiperglucemia_insulina", "Hiperglucemia con insulina", "Algún evento de hiperglucemia que requirió insulina", (p) => deriveMetabolic(p).hyperInsulin],
+    ["alteraciones_metabolicas", "Alteraciones metabólicas (recuento)", "Eventos por alteración, «Alteración: n»", (p) => Object.entries(deriveMetabolic(p).byAlteration).map(([k, n]) => `${k}: ${n}`).join("; ")],
+    ["ecocardiogramas", "Ecocardiogramas (n)", "Eventos de la evaluación cardiovascular con ecocardiograma", (p) => { const c = deriveCardio(p); return c.count ? c.echoCount : ""; }],
+    ["dap", "DAP (alguna vez)", "Algún evento con ductus «Sí»; «No» solo si algún evento lo responde y ninguno dice «Sí»", (p) => deriveCardio(p).dap],
+    ["dap_ciclos", "Ciclos de tratamiento del DAP", "Pares droga + n.º de ciclo distintos; un tratamiento sin n.º no se cuenta", (p) => { const c = deriveCardio(p); return c.dap === "Sí" && c.cyclesKnown ? c.cycles : ""; }],
+    ["dap_drogas", "Drogas usadas para el DAP", "Drogas distintas registradas en los eventos con ductus", (p) => deriveCardio(p).drugs.join("; ")],
+    ["dap_cierre_invasivo", "Cierre invasivo del DAP", "Ligadura quirúrgica o cierre percutáneo registrado en algún evento", (p) => deriveCardio(p).invasive],
+    ["funcion_ventricular_alterada", "Alteración de la función ventricular", "Algún evento con función ventricular alterada", (p) => deriveCardio(p).ventDysf],
+    ["htp", "Hipertensión pulmonar (alguna vez)", "Algún evento con HTP", (p) => deriveCardio(p).htp],
+    ["dva", "Drogas vasoactivas (alguna vez)", "Algún evento que requirió DVA (los días no se calculan, D19)", (p) => deriveCardio(p).dva],
+    ["ecografias_cerebrales", "Ecografías cerebrales (n)", "Estudios de neuroimagen de tipo ecografía", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.usCount : ""; }],
+    ["rmn_cerebrales", "Resonancias magnéticas (n)", "Estudios de neuroimagen de tipo RMN", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.mriCount : ""; }],
+    ["tac_craneo", "Tomografías de cráneo (n)", "Estudios de neuroimagen de tipo TAC (el hallazgo es texto libre y no se exporta)", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.ctCount : ""; }],
+    ["peor_ecografia", "Peor hallazgo ecográfico", "Mayor rango entre las ecografías: HIV IV > III > II > I > LPV > otro > sin hallazgos; «Pendiente» no cuenta", (p) => deriveNeuroImaging(p).worstUs],
+    ["peor_rmn", "Peor hallazgo en RMN", "Hemorragia parenquimatosa > LMPV quística > LMPV focal > otra lesión > sin hallazgos; «Pendiente» no cuenta", (p) => deriveNeuroImaging(p).worstMri],
+    ["hiv", "HIV (alguna ecografía)", "Alguna ecografía con HIV; «No» solo con al menos una ecografía informada", (p) => deriveNeuroImaging(p).hiv],
+    ["hiv_grave", "HIV grado III–IV", "Alguna ecografía con HIV grado III o IV", (p) => deriveNeuroImaging(p).hivSevere],
+    ["lpv", "Leucomalacia periventricular", "Alguna ecografía con LPV o RMN con LMPV", (p) => deriveNeuroImaging(p).lpv],
     // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
     ["diagnosticos_por_sistema", "Diagnósticos por sistema (internación)", "Diagnósticos agregados en las pestañas de hospitalización",
       (p) => systemDiagnoses(p).map((g) => g.items.map((r) => `${g.system}: ${sysDxText(r)}`).join("; ")).join("; ")],
@@ -1222,10 +1341,93 @@
     ]);
   }
 
-  function generateEpicrisisDraft(p) {
+  // Punto 3 de la epicrisis (PED-17): con ingreso firmado, su texto de las secciones 1 a 5 tal cual
+  // (sin «6. INDICACIONES»; solo se renumeran los títulos como 3.1…3.5). Sin ingreso firmado, o si su
+  // texto ya no tiene esos títulos, un párrafo con frases fijas armado con los datos (no IA, ADR-001):
+  // lo no registrado dice «sin responder».
+  function admissionNarrative(p) {
+    const draft = p.admissionDraft || {};
+    if (draft.validated && draft.text) {
+      const lines = String(draft.text).split("\n");
+      // Solo se renumeran los cinco títulos exactos del ingreso; cualquier otra línea numerada (los
+      // diagnósticos «2. P22.0 …» o lo que el médico haya escrito) queda tal cual.
+      const TITLES = ["ANTECEDENTES MATERNOS", "PARTO Y RECEPCIÓN", "ANAMNESIS", "EXAMEN FÍSICO DE INGRESO", "DIAGNÓSTICOS DE INGRESO"];
+      const titleAt = (l) => TITLES.findIndex((t, i) => l === `${i + 1}. ${t}` || l.startsWith(`${i + 1}. ${t} `));
+      const start = lines.findIndex((l) => titleAt(l) === 0);
+      const end = lines.findIndex((l) => /^6\.\s*INDICACIONES/.test(l));
+      if (start >= 0 && end > start) {
+        const body = lines.slice(start, end).map((l) => (titleAt(l) >= 0 ? l.replace(/^([1-5])\.\s+/, "3.$1 ") : l));
+        while (body.length && !body[body.length - 1].trim()) body.pop();
+        return { source: "ingreso", lines: [`Tomado del ingreso firmado${draft.validatedAt ? ` el ${fmtDate(draft.validatedAt)}` : ""}${draft.validatedBy ? ` por ${draft.validatedBy}` : ""}.`, "", ...body] };
+      }
+    }
+    const a = p.admission || {};
+    const lower = (v) => String(v).charAt(0).toLowerCase() + String(v).slice(1);
+    const ga = num(p.gaWeeks);
+    const sex = p.sex ? `de sexo ${sexLabel(p.sex).toLowerCase()}` : "de sexo sin responder";
+    const birth = a.deliveryType ? `nace por ${lower(a.deliveryType)}` : "nace por parto de tipo sin responder";
+    const gaTxt = ga === null ? "con edad gestacional sin responder" : `a las ${fmtGa(p.gaWeeks, p.gaDays)} semanas`;
+    const bw = num(p.birthWeight) === null ? "peso al nacer sin responder" : `peso de ${fmtWeight(p.birthWeight)}`;
+    const out = [`Paciente ${sex} que ${birth} ${gaTxt}, con ${bw}.`];
+    if (a.resuscitation === "Sí") {
+      const done = [["vppi", "VPP"], ["drCpap", "CPAP"], ["intubation", "intubación endotraqueal"], ["chestCompressions", "masaje cardíaco"],
+        ["adrenaline", `adrenalina${num(a.adrenalineDoses) !== null ? ` (${a.adrenalineDoses} dosis)` : ""}`],
+        ["drSurfactant", "surfactante"]].filter(([k]) => a[k] === "Sí").map(([, t]) => t);
+      out.push(`Requiere reanimación en sala de partos${done.length ? ` con ${done.join(", ")}` : " (maniobras sin responder)"}.`);
+    } else if (a.resuscitation === "No") out.push("No requiere reanimación en sala de partos.");
+    else out.push("Reanimación en sala de partos: sin responder.");
+    const ap1 = num(a.apgar1), ap5 = num(a.apgar5);
+    out.push(ap1 === null && ap5 === null ? "Apgar: sin responder." : `Apgar ${ap1 === null ? "sin responder" : ap1}/${ap5 === null ? "sin responder" : ap5}.`);
+    const admDx = a.diagnoses || [];
+    out.push(admDx.length
+      ? `Ingresa a la unidad por ${lookupDx(admDx[0], p)}${admDx.length > 1 ? `; otros diagnósticos de ingreso: ${admDx.slice(1).map((c) => lookupDx(c, p)).join("; ")}` : ""}.`
+      : "Motivo de ingreso: sin responder.");
+    return { source: "datos", lines: [out.join(" ")] };
+  }
+
+  // PED-19: el paciente tal como estaba a la fecha de corte. Se descartan los registros con fecha
+  // posterior (los migrados sin fecha se conservan) y la estadía se cuenta hasta el corte. No toca el
+  // paciente real: es una copia para armar el documento.
+  function patientAtCut(p, cutDate) {
+    const hosp = {};
+    const after = (d) => !!d && String(d).slice(0, 10) > cutDate;
+    for (const [k, v] of Object.entries(p.hosp || {})) {
+      if (!Array.isArray(v)) { hosp[k] = v; continue; }
+      hosp[k] = v.filter((e) => !(e && typeof e === "object" && (after(e.date) || after(e.insertDate))))
+        // Un catéter retirado después del corte seguía colocado a esa fecha.
+        .map((e) => (e && typeof e === "object" && after(e.removeDate) ? Object.assign({}, e, { removeDate: "", removeDay: "" }) : e));
+    }
+    return Object.assign({}, p, { hosp, dischargeDate: cutDate, discharge: {} });
+  }
+
+  // Resumen de internación sin alta (PED-19): el mismo armado de la epicrisis al corte, sin egreso.
+  function generateInternmentSummary(p, cutDate) {
+    return generateEpicrisisDraft(p, { cutDate });
+  }
+
+  function generateEpicrisisDraft(p0, opts) {
+    const cutDate = opts && opts.cutDate;
+    const p = cutDate ? patientAtCut(p0, cutDate) : p0;
     const r = deriveRespiratory(p);
     const n = deriveNutrition(p);
     const c = deriveCatheters(p);
+    const metab = deriveMetabolic(p);
+    const ni = deriveNeuroImaging(p);
+    const cv = deriveCardio(p);
+    const cardioTxt = cv.count
+      ? [`Ecocardiogramas: ${cv.echoCount}`,
+        `DAP: ${cv.dap || "sin responder"}${cv.dap === "Sí" ? ` (tratamiento: ${cv.drugs.length ? cv.drugs.join(", ").toLowerCase() : "sin tratamiento farmacológico registrado"}${cv.cyclesKnown ? `; ${cv.cycles} ${cv.cycles === 1 ? "ciclo" : "ciclos"}` : cv.uncycled ? "; tratamiento farmacológico sin n.º de ciclo" : "; tratamiento sin responder en algún evento"}; cierre invasivo: ${cv.invasive || "sin responder"})` : ""}`,
+        `Alteración de la función ventricular: ${cv.ventDysf || "sin responder"}`,
+        `HTP: ${cv.htp || "sin responder"}`,
+        `DVA: ${cv.dva || "sin responder"}${cv.dvaDrugs.length ? ` (${cv.dvaDrugs.join(", ")})` : ""}`].join(" | ")
+      : ((p.hosp || {}).cardio || {}).echo ? `Sin evaluaciones (registro anterior: ecocardiograma realizado ${p.hosp.cardio.echo})` : "Sin evaluaciones registradas";
+    const neuro0 = (p.hosp && p.hosp.neuro) || {};
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const neuroTxt = ni.count
+      ? [ni.usCount ? `${plural(ni.usCount, "ecografía cerebral", "ecografías cerebrales")} (peor hallazgo: ${ni.worstUs || "sin informar"})` : "",
+        ni.mriCount ? `${plural(ni.mriCount, "RMN", "RMN")} (peor hallazgo: ${ni.worstMri || "sin informar"})` : "",
+        ni.ctCount ? plural(ni.ctCount, "TAC de cráneo", "TAC de cráneo") : ""].filter(Boolean).join("; ")
+      : neuro0.usDone || neuro0.mriDone ? `sin estudios (registro anterior: ecografía cerebral realizada ${neuro0.usDone || "sin responder"}; RMN realizada ${neuro0.mriDone || "sin responder"})` : "sin estudios registrados";
     const rop = deriveRopWorst(p);
     const stay = getPatientStayDays(p);
     const d = p.discharge;
@@ -1285,20 +1487,36 @@
           `Vacunas: BCG ${fieldText(p, "vacBcg", valOrMissing(d.vaccines))} · Hepatitis B ${fieldText(p, "vacHbv")}.`
         ];
 
+    // Resumen sin alta: diagnósticos de ingreso más los agregados por sistema; sin egreso ni indicaciones.
+    const sumSys = cutDate ? systemDiagnoses(p, admDx.map((code) => dxInfo(p, code).cie)) : [];
+    const summaryDx = cutDate ? [
+      "10. DIAGNÓSTICOS AL CORTE",
+      admDx.length ? `De ingreso: ${admDx.map((code) => lookupDx(code, p)).join("; ")}.` : "De ingreso: sin diagnósticos consignados.",
+      ...(sumSys.length ? ["Durante la internación, por sistema:", ...sumSys.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`)] : ["Durante la internación: sin diagnósticos agregados."])
+    ] : [];
+    const legend = cutDate ? `Paciente internado al ${fmtDate(cutDate)}. Este resumen no constituye epicrisis ni alta.` : "";
+    // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
+    const pastCut = cutDate && cutDate < REF_DATE
+      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
+      : "";
+
     return compactLines([
-      "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+      cutDate ? "RESUMEN DE INTERNACIÓN · UNIDAD DE NEONATOLOGÍA" : "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+      ...(cutDate ? [legend] : []),
+      ...(pastCut ? [pastCut] : []),
       "================================================================",
       "1. DATOS DEL PACIENTE Y DE LA HOSPITALIZACIÓN",
       `Paciente: ${p.fullName} | ID: ${p.id} | HC: ${valOrMissing(p.hc)} | Sexo: ${sexLabel(p.sex)}`,
-      `EG: ${fmtGa(p.gaWeeks, p.gaDays)}${num(p.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(p.birthWeight)} | Estadía: ${p.admitDate || p.birthDate ? `${stay} días` : "Sin responder (falta fecha de ingreso)"}`,
-      `Ingreso: ${valOrMissing(fmtDate(p.admitDate))} | Egreso: ${valOrMissing(fmtDate(d.date))} | Procedencia: ${fieldText(p, "origin")}`,
+      `EG: ${fmtGa(p.gaWeeks, p.gaDays)}${num(p.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(p.birthWeight)} | ${cutDate ? "Días de internación al corte" : "Estadía"}: ${p.admitDate || p.birthDate ? `${stay} días` : "Sin responder (falta fecha de ingreso)"}`,
+      cutDate
+        ? `Ingreso: ${valOrMissing(fmtDate(p.admitDate))} | Fecha de corte: ${fmtDate(cutDate)} | Procedencia: ${fieldText(p, "origin")}`
+        : `Ingreso: ${valOrMissing(fmtDate(p.admitDate))} | Egreso: ${valOrMissing(fmtDate(d.date))} | Procedencia: ${fieldText(p, "origin")}`,
       "",
       "2. ANTECEDENTES PERINATALES",
       perinatal || " Sin antecedentes registrados.",
       "",
-      "3. MOTIVO Y DIAGNÓSTICOS DE INGRESO",
-      admDx.length ? `Motivo de ingreso: ${lookupDx(admDx[0], p)}.` : "Motivo de ingreso: Sin responder.",
-      admDx.length > 1 ? `Otros diagnósticos de ingreso: ${admDx.slice(1).map((c) => lookupDx(c, p)).join("; ")}.` : "",
+      "3. MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL",
+      ...admissionNarrative(p).lines,
       "",
       "4. EVOLUCIÓN RESPIRATORIA",
       `Cobertura de cronología: ${r.complete ? "Completa hasta el corte" : "Incompleta"}.`,
@@ -1307,7 +1525,7 @@
       `DBP Jensen: ${r.jensen} | DBP Bancalari: ${r.bancalari}.`,
       "",
       "5. EVOLUCIÓN CARDIOVASCULAR",
-      `Ecocardiograma: ${fieldText(p, "cardio.echo")}${h.cardio.echo === "Sí" ? ` | Cardiopatía congénita: ${fieldText(p, "cardio.chd")} | DAP: ${fieldText(p, "cardio.dap")}` : ""}${h.cardio.dap === "Sí" ? ` (tratamiento: ${fieldText(p, "cardio.dapMed")}; cierre invasivo: ${fieldText(p, "cardio.dapInvasive")})` : ""}.`,
+      `Cardiopatía congénita: ${fieldText(p, "cardio.chd")}${(p.hosp.cardio || {}).chd === "Sí" && (p.hosp.cardio || {}).chdDetail ? ` (${p.hosp.cardio.chdDetail})` : ""}. ${cardioTxt}.`,
       "",
       "6. EVOLUCIÓN INFECCIOSA",
       `Sepsis precoz: ${fieldText(p, "earlySepsis")}${h.earlySepsis === "Sí" ? ` (${fieldText(p, "earlySepsisCulture")}${h.earlySepsisGerm ? ", " + h.earlySepsisGerm : ""})` : ""}.`,
@@ -1319,24 +1537,28 @@
       `Peso mínimo: ${valOrMissing(h.minWeight, "g")}${h.minWeightDay !== "" && h.minWeightDay !== undefined ? ` (DDV ${h.minWeightDay})` : ""}. NEC: ${fieldText(p, "nec")}${h.nec === "Sí" ? ` (Bell ${fieldText(p, "necStage")}; cirugía: ${fieldText(p, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(p, "sip")}.`,
       "",
       "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(p, "neuro.therapeuticHypothermia")} | Ecografía cerebral: ${fieldText(p, "neuro.cranialUs")} | RMN: ${fieldText(p, "neuro.mri")}.`,
+      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(p, "neuro.therapeuticHypothermia")}.`,
+      `Neuroimagen: ${neuroTxt}.`,
       `Hidrocefalia: ${fieldText(p, "neuro.hydrocephalus")}${h.neuro.hydrocephalus === "Sí" ? ` (${fieldText(p, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
       "",
       "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
       `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${(h.transfusions || []).length || "sin registros"}.`,
       `Procedimientos quirúrgicos: ${surgTxt}`,
+      `Alteraciones metabólicas: ${metab.count ? `${metab.summary}${metab.hypoEver === "Sí" ? `; hipoglucemia con tratamiento EV: ${metab.hypoIvTreated || "sin responder"}` : ""}${metab.byAlteration.Hiperglucemia ? `; hiperglucemia con insulina: ${metab.hyperInsulin || "sin responder"}` : ""}` : (p.hosp || {}).hypoglycemia ? `sin eventos (registro anterior: hipoglucemia ${p.hosp.hypoglycemia})` : "sin registros"}.`,
       "",
-      ...outcome,
-      "",
-      "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
-      (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
-      "",
-      deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
-      deceased ? `${valOrMissing(d.indications)}` : `Medicación: ${valOrMissing(d.medications)}`,
-      deceased ? "" : `Indicaciones: ${valOrMissing(d.indications)}`,
+      ...(cutDate ? summaryDx : [
+        ...outcome,
+        "",
+        "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
+        (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
+        "",
+        deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
+        deceased ? `${valOrMissing(d.indications)}` : `Medicación: ${valOrMissing(d.medications)}`,
+        deceased ? "" : `Indicaciones: ${valOrMissing(d.indications)}`
+      ]),
       "",
       "----------------------------------------------------------------",
-      "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha."
+      cutDate ? `Resumen generado por la aplicación al ${fmtDate(cutDate)}, sin validación médica. ${legend}` : "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha."
     ]);
   }
 
@@ -1416,20 +1638,22 @@
     });
     // Ecografía cerebral: si hay resultado, cuenta; si no, el RN ≥ 34 sem queda fuera de riesgo
     // y el resto (o sin EG) es deuda de registro.
-    function cranialUsOutcome(p, pattern) {
-      const us = p.hosp.neuro.cranialUs;
-      if (us && us !== "No realizada") return pattern.test(us);
+    // Sobre todas las ecografías de la cronología (D18), no sobre el peor hallazgo.
+    function cranialUsOutcome(p, key) {
+      const v = deriveNeuroImaging(p)[key];
+      if (v) return v === "Sí";
       const ga = num(p.gaWeeks);
       if (ga !== null && ga >= 34) return "na";
       return null;
     }
-    const hivAny = tally((p) => cranialUsOutcome(p, /HIV/i));
-    // Ojo: /III|IV/ coincidiría con la «IV» de «HIV»; se busca el grado explícito.
-    const hivSevere = tally((p) => cranialUsOutcome(p, /grado\s*(III|IV)\b/i));
+    const hivAny = tally((p) => cranialUsOutcome(p, "hiv"));
+    const hivSevere = tally((p) => cranialUsOutcome(p, "hivSevere"));
     // NEC: solo una respuesta explícita es dato; vacío es deuda de registro.
     const nec = tally((p) => (p.hosp.nec === "Sí" ? true : p.hosp.nec === "No" ? false : null));
+    // DAP: entre los que tuvieron al menos un ecocardiograma en la cronología.
     const dap = tally((p) => {
-      if (p.hosp.cardio.echo === "Sí") return p.hosp.cardio.dap === "Sí";
+      const cv = deriveCardio(p);
+      if (cv.echoCount) return cv.dap === "Sí" ? true : cv.dap === "No" ? false : null;
       const ga = num(p.gaWeeks);
       if (ga !== null && ga >= 35) return "na";
       return null;
@@ -1535,6 +1759,9 @@
     getPatientStayDays,
     deriveRespiratory,
     deriveNutrition,
+    deriveMetabolic,
+    deriveNeuroImaging,
+    deriveCardio,
     deriveCatheters,
     deriveRopWorst,
     admissionSnapshot,
@@ -1544,6 +1771,9 @@
     carryOverCompletedFields,
     generateAdmissionDraft,
     generateEpicrisisDraft,
+    admissionNarrative,
+    generateInternmentSummary,
+    patientAtCut,
     computeStatistics,
     filterCohort,
     statisticsFor,

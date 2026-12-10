@@ -5,6 +5,7 @@ import {
   fieldVisible,
   HOSPITALIZATION_SECTIONS,
   isEmpty,
+  type FieldValue,
   type Section,
 } from "@/clinical-schema";
 import { DIAGNOSES } from "@/reference-data/diagnoses";
@@ -24,7 +25,8 @@ import {
   type StayInput,
 } from "./hospitalization";
 import { calcKaiser } from "./kaiser";
-import { clinicalContext } from "./context";
+import { deriveCardio, deriveMetabolic, deriveNeuroImaging, priorAnswer } from "./event-systems";
+import { clinicalContext, timelineContext } from "./context";
 import { dec, fieldIs, fieldText, sexLabel, valOrMissing, type ClinicalRecord } from "./record";
 import { birthSizeLines, calcCrib2, calcNeocosur, hypertensiveDisorders } from "./scores";
 
@@ -71,6 +73,11 @@ export function hasRespiratorySupport(rec: ClinicalRecord): boolean {
  * plantilla, no un dato clínico), más los complementos elegidos. «Respiratorio» se excluye sin soporte
  * respiratorio. Portado de maqueta/engine.js resolveIndications.
  */
+/** Plantillas que se eligen como complemento del ingreso: no los modelos base, ni los bloques de
+ * «Respiratorio», ni la plantilla de indicaciones al alta (PED-18, kind «discharge»). */
+export const isAddonKind = (kind: string | undefined) =>
+  kind !== "base" && kind !== "resp-block" && kind !== "discharge";
+
 export function resolveIndications(rec: ClinicalRecord, templates: readonly IndicationTemplate[]) {
   const tpls = templates.filter((t) => t.active !== false);
   const bases = tpls.filter((t) => t.kind === "base");
@@ -81,7 +88,7 @@ export function resolveIndications(rec: ClinicalRecord, templates: readonly Indi
   const modality = currentRespModality(rec);
   const chosenAddons = rec.indicationAddons ?? [];
   const addons = tpls
-    .filter((t) => t.kind !== "base" && t.kind !== "resp-block" && chosenAddons.includes(t.id))
+    .filter((t) => isAddonKind(t.kind) && chosenAddons.includes(t.id))
     .filter((t) => t.requires !== "respSupport" || respSupport)
     .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
   return { base, fromLevel: !chosen && !!byLevel, addons, respSupport, modality };
@@ -184,7 +191,16 @@ function schemaPairs(rec: ClinicalRecord, sections: readonly Section[]): [string
   const pairs: [string, string][] = [];
   for (const sec of sections)
     for (const f of sec.fields) {
-      if (!fieldVisible(rec.values, f, { kaiser: true, neocosur: true, lt36: true, preterm: true })) continue;
+      if (
+        !fieldVisible(rec.values, f, {
+          kaiser: true,
+          neocosur: true,
+          lt36: true,
+          preterm: true,
+          ...timelineContext(rec.timelines),
+        })
+      )
+        continue;
       if (isEmpty(rec.values[f.key]) && !f.core) continue;
       pairs.push([f.label, fieldText(rec, f.key)]);
     }
@@ -508,7 +524,138 @@ export function generateAdmissionDraft(
 // ---------------------------------------------------------------------------------------------
 // Epicrisis
 
-export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): string {
+// Títulos de las secciones 1 a 5 del ingreso: solo esas líneas se renumeran como 3.1…3.5.
+const ADMISSION_TITLES = [
+  "ANTECEDENTES MATERNOS",
+  "PARTO Y RECEPCIÓN",
+  "ANAMNESIS",
+  "EXAMEN FÍSICO DE INGRESO",
+  "DIAGNÓSTICOS DE INGRESO",
+];
+
+/**
+ * Punto 3 de la epicrisis (docs/12 PED-17, portado de admissionNarrative). Con ingreso firmado, su
+ * texto de las secciones 1 a 5 tal cual (sin «6. INDICACIONES»); sin ingreso firmado, o si el texto
+ * perdió los títulos, un párrafo de frases fijas (ADR-001): lo no registrado dice «sin responder».
+ */
+export function admissionNarrative(rec: ClinicalRecord): { source: "ingreso" | "datos"; lines: string[] } {
+  const signed = rec.signedAdmission;
+  if (signed?.text) {
+    const lines = signed.text.split("\n");
+    const titleAt = (l: string) =>
+      ADMISSION_TITLES.findIndex((t, i) => l === `${i + 1}. ${t}` || l.startsWith(`${i + 1}. ${t} `));
+    const start = lines.findIndex((l) => titleAt(l) === 0);
+    const end = lines.findIndex((l) => /^6\.\s*INDICACIONES/.test(l));
+    if (start >= 0 && end > start) {
+      const body = lines
+        .slice(start, end)
+        .map((l) => (titleAt(l) >= 0 ? l.replace(/^([1-5])\.\s+/, "3.$1 ") : l));
+      while (body.length && !body[body.length - 1]!.trim()) body.pop();
+      const at = signed.signedAt ? ` el ${fmtDate(signed.signedAt)}` : "";
+      const by = signed.signedBy ? ` por ${signed.signedBy}` : "";
+      return { source: "ingreso", lines: [`Tomado del ingreso firmado${at}${by}.`, "", ...body] };
+    }
+  }
+  const v = rec.values;
+  const has = (x: FieldValue | undefined) => !isEmpty(x);
+  const lower = (x: unknown) => String(x).charAt(0).toLowerCase() + String(x).slice(1);
+  const sex = has(v.sex) ? `de sexo ${sexLabel(v.sex).toLowerCase()}` : "de sexo sin responder";
+  const birth = has(v.deliveryType)
+    ? `nace por ${lower(v.deliveryType)}`
+    : "nace por parto de tipo sin responder";
+  const gaTxt =
+    num(v.gaWeeks) === null
+      ? "con edad gestacional sin responder"
+      : `a las ${fmtGa(v.gaWeeks, v.gaDays)} semanas`;
+  const bw =
+    num(v.birthWeight) === null ? "peso al nacer sin responder" : `peso de ${fmtWeight(v.birthWeight)}`;
+  const out = [`Paciente ${sex} que ${birth} ${gaTxt}, con ${bw}.`];
+  if (v.resuscitation === "Sí") {
+    const done = (
+      [
+        ["vppi", "VPP"],
+        ["drCpap", "CPAP"],
+        ["intubation", "intubación endotraqueal"],
+        ["chestCompressions", "masaje cardíaco"],
+        [
+          "adrenaline",
+          `adrenalina${num(v.adrenalineDoses) !== null ? ` (${String(v.adrenalineDoses)} dosis)` : ""}`,
+        ],
+        ["drSurfactant", "surfactante"],
+      ] as const
+    )
+      .filter(([k]) => v[k] === "Sí")
+      .map(([, t]) => t);
+    out.push(
+      `Requiere reanimación en sala de partos${done.length ? ` con ${done.join(", ")}` : " (maniobras sin responder)"}.`,
+    );
+  } else if (v.resuscitation === "No") out.push("No requiere reanimación en sala de partos.");
+  else out.push("Reanimación en sala de partos: sin responder.");
+  const ap1 = num(v.apgar1);
+  const ap5 = num(v.apgar5);
+  out.push(
+    ap1 === null && ap5 === null
+      ? "Apgar: sin responder."
+      : `Apgar ${ap1 === null ? "sin responder" : ap1}/${ap5 === null ? "sin responder" : ap5}.`,
+  );
+  const admDx = rec.diagnoses;
+  out.push(
+    admDx.length
+      ? `Ingresa a la unidad por ${lookupDx(rec, admDx[0]!)}${
+          admDx.length > 1
+            ? `; otros diagnósticos de ingreso: ${admDx
+                .slice(1)
+                .map((c) => lookupDx(rec, c))
+                .join("; ")}`
+            : ""
+        }.`
+      : "Motivo de ingreso: sin responder.",
+  );
+  return { source: "datos", lines: [out.join(" ")] };
+}
+
+/**
+ * El paciente tal como estaba a la fecha de corte (docs/12 PED-19, portado de patientAtCut): sin los
+ * registros con fecha posterior (los migrados sin fecha se conservan), con los catéteres retirados
+ * después todavía colocados y sin los datos del egreso. No modifica el registro recibido.
+ */
+export function recordAtCut(rec: ClinicalRecord, cutDate: string): ClinicalRecord {
+  const after = (d: unknown) => typeof d === "string" && d !== "" && d.slice(0, 10) > cutDate;
+  const timelines = Object.fromEntries(
+    Object.entries(rec.timelines).map(([id, list]) => [
+      id,
+      list
+        .filter((r) => !after(r.date) && !after(r.insertDate))
+        .map((r) => (after(r.removeDate) ? { ...r, removeDate: "", removeDay: null } : r)),
+    ]),
+  ) as unknown as ClinicalRecord["timelines"];
+  const discharge = new Set(DISCHARGE_SECTIONS.flatMap((sec) => sec.fields.map((f) => f.key)));
+  const values = Object.fromEntries(Object.entries(rec.values).filter(([k]) => !discharge.has(k)));
+  return {
+    ...rec,
+    timelines,
+    values,
+    dischargeDiagnoses: [],
+    dischargeDate: cutDate,
+  };
+}
+
+/**
+ * Resumen de internación sin alta (docs/12 PED-19, D13): el armado de la epicrisis a la fecha de corte,
+ * sin condición al egreso ni indicaciones al alta. `today` decide si avisar que las respuestas sin
+ * fecha muestran lo último cargado.
+ */
+export function generateInternmentSummary(rec: ClinicalRecord, cutDate: string, today: string): string {
+  return generateEpicrisisDraft(rec, cutDate, { cutDate, today });
+}
+
+export function generateEpicrisisDraft(
+  rec0: ClinicalRecord,
+  asOf: string,
+  summary?: { cutDate: string; today: string },
+): string {
+  const cutDate = summary?.cutDate;
+  const rec = cutDate ? recordAtCut(rec0, cutDate) : rec0;
   const v = rec.values;
   const t = rec.timelines;
   const s = stayInput(rec, asOf);
@@ -554,6 +701,58 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
       ];
 
   const ddv = (x: number | null) => (x !== null ? "DDV " + x : "Sin dato");
+
+  // MEC-B (docs/12 corte 3): cardiovascular, neuroimagen y metabólico salen de sus cronologías; una
+  // respuesta anterior que no pasó a evento se muestra como «registro anterior» (D14).
+  const cv = deriveCardio(rec);
+  const priorEcho = priorAnswer(rec, "cardio.echo");
+  const cardioTxt = cv.count
+    ? [
+        `Ecocardiogramas: ${cv.echoCount}`,
+        `DAP: ${cv.dap || "sin responder"}${
+          cv.dap === "Sí"
+            ? ` (tratamiento: ${cv.drugs.length ? cv.drugs.join(", ").toLowerCase() : "sin tratamiento farmacológico registrado"}${
+                cv.cyclesKnown
+                  ? `; ${cv.cycles} ${cv.cycles === 1 ? "ciclo" : "ciclos"}`
+                  : cv.uncycled
+                    ? "; tratamiento farmacológico sin n.º de ciclo"
+                    : "; tratamiento sin responder en algún evento"
+              }; cierre invasivo: ${cv.invasive || "sin responder"})`
+            : ""
+        }`,
+        `Alteración de la función ventricular: ${cv.ventDysf || "sin responder"}`,
+        `HTP: ${cv.htp || "sin responder"}`,
+        `DVA: ${cv.dva || "sin responder"}${cv.dvaDrugs.length ? ` (${cv.dvaDrugs.join(", ")})` : ""}`,
+      ].join(" | ")
+    : priorEcho
+      ? `Sin evaluaciones (registro anterior: ecocardiograma realizado ${priorEcho})`
+      : "Sin evaluaciones registradas";
+  const ni = deriveNeuroImaging(rec);
+  const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const priorUs = priorAnswer(rec, "neuro.usDone");
+  const priorMri = priorAnswer(rec, "neuro.mriDone");
+  const neuroTxt = ni.count
+    ? [
+        ni.usCount
+          ? `${plural(ni.usCount, "ecografía cerebral", "ecografías cerebrales")} (peor hallazgo: ${ni.worstUs || "sin informar"})`
+          : "",
+        ni.mriCount
+          ? `${plural(ni.mriCount, "RMN", "RMN")} (peor hallazgo: ${ni.worstMri || "sin informar"})`
+          : "",
+        ni.ctCount ? plural(ni.ctCount, "TAC de cráneo", "TAC de cráneo") : "",
+      ]
+        .filter(Boolean)
+        .join("; ")
+    : priorUs || priorMri
+      ? `sin estudios (registro anterior: ecografía cerebral realizada ${priorUs || "sin responder"}; RMN realizada ${priorMri || "sin responder"})`
+      : "sin estudios registrados";
+  const metab = deriveMetabolic(rec);
+  const priorHypo = priorAnswer(rec, "hypoglycemia");
+  const metabTxt = metab.count
+    ? `${metab.summary}${metab.hypoEver === "Sí" ? `; hipoglucemia con tratamiento EV: ${metab.hypoIvTreated || "sin responder"}` : ""}${metab.byAlteration.Hiperglucemia ? `; hiperglucemia con insulina: ${metab.hyperInsulin || "sin responder"}` : ""}`
+    : priorHypo
+      ? `sin eventos (registro anterior: hipoglucemia ${priorHypo})`
+      : "sin registros";
   const nutrLine = t.nutr.length
     ? `Días de NPT: ${n.nptDays} d | Inicio enteral: ${ddv(n.enteralStartDay)} | 100 cc/kg/d: ${ddv(n.day100cc)} | Fortificación: ${ddv(n.fortificationDay)}${n.probioticsDay !== null ? ` | Probióticos: DDV ${n.probioticsDay}` : ""}.`
     : "Sin eventos nutricionales registrados.";
@@ -604,25 +803,55 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
         `Vacunas: BCG ${fieldText(rec, "vacBcg")} · Hepatitis B ${fieldText(rec, "vacHbv")}.`,
       ];
 
+  // Resumen sin alta: diagnósticos de ingreso más los agregados por sistema; sin egreso ni indicaciones.
+  const sumSys = cutDate
+    ? systemDiagnoses(
+        rec,
+        admDx.map((code) => dxInfo(rec, code).cie),
+      )
+    : [];
+  const summaryDx = cutDate
+    ? [
+        "10. DIAGNÓSTICOS AL CORTE",
+        admDx.length
+          ? `De ingreso: ${admDx.map((code) => lookupDx(rec, code)).join("; ")}.`
+          : "De ingreso: sin diagnósticos consignados.",
+        ...(sumSys.length
+          ? [
+              "Durante la internación, por sistema:",
+              ...sumSys.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`),
+            ]
+          : ["Durante la internación: sin diagnósticos agregados."]),
+      ]
+    : [];
+  const legend = cutDate
+    ? `Paciente internado al ${fmtDate(cutDate)}. Este resumen no constituye epicrisis ni alta.`
+    : "";
+  // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
+  const pastCut =
+    cutDate && summary && cutDate < summary.today
+      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
+      : "";
+
   return compactLines([
-    "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+    cutDate
+      ? "RESUMEN DE INTERNACIÓN · UNIDAD DE NEONATOLOGÍA"
+      : "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+    ...(cutDate ? [legend] : []),
+    ...(pastCut ? [pastCut] : []),
     "================================================================",
     "1. DATOS DEL PACIENTE Y DE LA HOSPITALIZACIÓN",
     `Paciente: ${rec.fullName} | ID: ${rec.code} | HC: ${valOrMissing(v.hc)} | Sexo: ${sexLabel(v.sex)}`,
-    `EG: ${fmtGa(v.gaWeeks, v.gaDays)}${num(v.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(v.birthWeight)} | Estadía: ${v.admitDate || birthDate ? `${stay} días` : "Sin responder (falta fecha de ingreso)"}`,
-    `Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))} | Egreso: ${valOrMissing(fmtDate(v.date as string))} | Procedencia: ${fieldText(rec, "origin")}`,
+    `EG: ${fmtGa(v.gaWeeks, v.gaDays)}${num(v.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(v.birthWeight)} | ${cutDate ? "Días de internación al corte" : "Estadía"}: ${v.admitDate || birthDate ? `${stay} días` : "Sin responder (falta fecha de ingreso)"}`,
+    cutDate
+      ? `Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))} | Fecha de corte: ${fmtDate(cutDate)} | Procedencia: ${fieldText(rec, "origin")}`
+      : `Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))} | Egreso: ${valOrMissing(fmtDate(v.date as string))} | Procedencia: ${fieldText(rec, "origin")}`,
     "",
     "2. ANTECEDENTES PERINATALES",
     perinatal || " Sin antecedentes registrados.",
     "",
-    "3. MOTIVO Y DIAGNÓSTICOS DE INGRESO",
-    admDx.length ? `Motivo de ingreso: ${lookupDx(rec, admDx[0]!)}.` : "Motivo de ingreso: Sin responder.",
-    admDx.length > 1
-      ? `Otros diagnósticos de ingreso: ${admDx
-          .slice(1)
-          .map((x) => lookupDx(rec, x))
-          .join("; ")}.`
-      : "",
+    "3. MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL",
+    ...admissionNarrative(rec).lines,
     "",
     "4. EVOLUCIÓN RESPIRATORIA",
     `Cobertura de cronología: ${r.complete ? "Completa hasta el corte" : "Incompleta"}.`,
@@ -631,7 +860,7 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     `DBP Jensen: ${r.jensen} | DBP Bancalari: ${r.bancalari}.`,
     "",
     "5. EVOLUCIÓN CARDIOVASCULAR",
-    `Ecocardiograma: ${fieldText(rec, "cardio.echo")}${v["cardio.echo"] === "Sí" ? ` | Cardiopatía congénita: ${fieldText(rec, "cardio.chd")} | DAP: ${fieldText(rec, "cardio.dap")}` : ""}${v["cardio.dap"] === "Sí" ? ` (tratamiento: ${fieldText(rec, "cardio.dapMed")}; cierre invasivo: ${fieldText(rec, "cardio.dapInvasive")})` : ""}.`,
+    `Cardiopatía congénita: ${fieldText(rec, "cardio.chd")}${v["cardio.chd"] === "Sí" && !isEmpty(v["cardio.chdDetail"]) ? ` (${String(v["cardio.chdDetail"])})` : ""}. ${cardioTxt}.`,
     "",
     "6. EVOLUCIÓN INFECCIOSA",
     `Sepsis precoz: ${fieldText(rec, "earlySepsis")}${v.earlySepsis === "Sí" ? ` (${fieldText(rec, "earlySepsisCulture")}${v.earlySepsisGerm ? ", " + String(v.earlySepsisGerm) : ""})` : ""}.`,
@@ -643,24 +872,32 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     `Peso mínimo: ${valOrMissing(v.minWeight, "g")}${!isEmpty(v.minWeightDay) ? ` (DDV ${String(v.minWeightDay)})` : ""}. NEC: ${fieldText(rec, "nec")}${v.nec === "Sí" ? ` (Bell ${fieldText(rec, "necStage")}; cirugía: ${fieldText(rec, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(rec, "sip")}.`,
     "",
     "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-    `Apneas: ${fieldText(rec, "neuro.apnea")} | Convulsiones: ${fieldText(rec, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(rec, "neuro.therapeuticHypothermia")} | Ecografía cerebral: ${fieldText(rec, "neuro.cranialUs")} | RMN: ${fieldText(rec, "neuro.mri")}.`,
+    `Apneas: ${fieldText(rec, "neuro.apnea")} | Convulsiones: ${fieldText(rec, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(rec, "neuro.therapeuticHypothermia")}.`,
+    `Neuroimagen: ${neuroTxt}.`,
     `Hidrocefalia: ${fieldText(rec, "neuro.hydrocephalus")}${v["neuro.hydrocephalus"] === "Sí" ? ` (${fieldText(rec, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
     "",
     "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
     `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${t.tx.length || "sin registros"}.`,
     `Procedimientos quirúrgicos: ${surgTxt}`,
+    `Alteraciones metabólicas: ${metabTxt}.`,
     "",
-    ...outcome,
-    "",
-    "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
-    (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
-    "",
-    deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
-    deceased ? valOrMissing(v.indications) : `Medicación: ${valOrMissing(v.medications)}`,
-    deceased ? "" : `Indicaciones: ${valOrMissing(v.indications)}`,
+    ...(cutDate
+      ? summaryDx
+      : [
+          ...outcome,
+          "",
+          "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
+          (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
+          "",
+          deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
+          deceased ? valOrMissing(v.indications) : `Medicación: ${valOrMissing(v.medications)}`,
+          deceased ? "" : `Indicaciones: ${valOrMissing(v.indications)}`,
+        ]),
     "",
     "----------------------------------------------------------------",
-    "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha.",
+    cutDate
+      ? `Resumen generado por la aplicación al ${fmtDate(cutDate)}, sin validación médica. ${legend}`
+      : "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha.",
   ]);
 }
 
@@ -680,12 +917,20 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   iaasEpisodes: "Episodios infecciosos",
   catheters: "Catéteres",
   ropExams: "Controles de ROP",
+  metabEvents: "Alteraciones metabólicas",
+  neuroImaging: "Neuroimagen",
+  cardioEvents: "Evaluación cardiovascular",
   jensen: "Clasificación DBP Jensen",
   nptDays: "Días de NPT",
+  admissionNarrative: "Punto 3 (motivo de ingreso)",
 };
 
 const asText = (x: unknown) =>
   x === null || x === undefined ? "" : Array.isArray(x) ? x.join(",") : String(x);
+
+/** Contenido de una cronología para el desfasaje: un cambio en cualquier evento cuenta (no solo cuántos). */
+const eventSnapshot = (list: readonly NormalizedRecord[], keys: readonly string[]) =>
+  JSON.stringify(list.map((r) => keys.map((k) => (isEmpty(r[k]) ? "" : r[k]))));
 
 export function admissionSnapshot(rec: ClinicalRecord): Snapshot {
   const snap: Snapshot = {};
@@ -709,9 +954,45 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
     iaasEpisodes: String(rec.timelines.iaas.length),
     catheters: String(rec.timelines.cath.length),
     ropExams: String(rec.timelines.rop.length),
+    metabEvents: eventSnapshot(rec.timelines.metab, [
+      "date",
+      "alteration",
+      "bolus",
+      "flowUp",
+      "glucagon",
+      "insulin",
+      "labValue",
+    ]),
+    cardioEvents: eventSnapshot(rec.timelines.cardio, [
+      "date",
+      "echo",
+      "dap",
+      "dapTx",
+      "dapCycle",
+      "dapInvasive",
+      "ventDysf",
+      "htp",
+      "dva",
+      "dvaDrugs",
+    ]),
+    neuroImaging: eventSnapshot(rec.timelines.neuroimg, [
+      "date",
+      "type",
+      "usFinding",
+      "mriFinding",
+      "ctFinding",
+    ]),
     sysDiagnoses: systemDiagnoses(rec)
       .map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`)
       .join(" | "),
+    // Punto 3: avisa si se firmó o enmendó el ingreso, o si cambiaron los datos del párrafo.
+    admissionNarrative: (() => {
+      const nar = admissionNarrative(rec);
+      const sa = rec.signedAdmission;
+      return nar.source === "ingreso"
+        ? `copiado del ingreso firmado el ${fmtDate(sa?.signedAt)}`
+        : nar.lines.join(" ");
+    })(),
   };
   for (const sec of [...HOSPITALIZATION_SECTIONS, ...DISCHARGE_SECTIONS])
     for (const f of sec.fields) snap[f.key] = asText(rec.values[f.key]);
@@ -723,14 +1004,19 @@ export type DraftDiff = { field: string; label: string; prev: string; curr: stri
 /** Campos cuyo valor cambió desde el snapshot del borrador. */
 export function computeDraftDiff(previous: Snapshot | null, current: Snapshot): DraftDiff[] {
   if (!previous) return [];
-  return Object.keys(current)
-    .filter((k) => (previous[k] ?? "") !== (current[k] ?? ""))
-    .map((k) => ({
-      field: k,
-      label: SNAPSHOT_LABELS[k] ?? FIELD_BY_KEY.get(k)?.label ?? k,
-      prev: previous[k] || MISSING,
-      curr: current[k] || MISSING,
-    }));
+  return (
+    Object.keys(current)
+      // Un dato que la foto del borrador no tenía (p. ej. una cronología del corte 3) no es un cambio:
+      // un documento firmado antes no queda desfasado por un cambio de formato.
+      .filter((k) => k in previous)
+      .filter((k) => (previous[k] ?? "") !== (current[k] ?? ""))
+      .map((k) => ({
+        field: k,
+        label: SNAPSHOT_LABELS[k] ?? FIELD_BY_KEY.get(k)?.label ?? k,
+        prev: previous[k] || MISSING,
+        curr: current[k] || MISSING,
+      }))
+  );
 }
 
 /** Al regenerar, conserva las líneas «Etiqueta: valor» que el profesional ya completó. */
@@ -791,7 +1077,7 @@ export function epicrisisMissingItems(rec: ClinicalRecord, text: string): string
  */
 export function epicrisisUnanswered(rec: ClinicalRecord): { key: string; label: string }[] {
   if (rec.status === "hospitalizado" || rec.status === "ingreso_incompleto") return [];
-  const ctx = clinicalContext(rec.values);
+  const ctx = { ...clinicalContext(rec.values), ...timelineContext(rec.timelines) };
   return DISCHARGE_SECTIONS.flatMap((sec) => sec.fields)
     .filter(
       (f) =>

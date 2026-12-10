@@ -21,6 +21,7 @@ const ACTION_LABEL: Record<string, string> = {
   "admission.isolation_set": "Indicación de aislamiento",
   "admission.isolation_ended": "Suspensión de aislamiento",
   "record.section_saved": "Cambio en la ficha",
+  "record.branch_discarded": "Descarte de rama por cambio de cronología",
   "admission.seed_demo": "Carga de datos de demostración",
 };
 

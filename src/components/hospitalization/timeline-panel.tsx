@@ -3,7 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { ClinicalRecord } from "@/clinical-engine/record";
-import { sortedTimeline, TIMELINE_COLUMNS, timelineDerived } from "@/clinical-engine/timeline-view";
+import {
+  sortedTimeline,
+  TIMELINE_COLUMNS,
+  timelineDerived,
+  timelineLegacyNote,
+} from "@/clinical-engine/timeline-view";
 import { timelineIssues, type NormalizedRecord } from "@/clinical-engine/timelines";
 import {
   recordConditionMet,
@@ -49,6 +54,7 @@ export function TimelinePanel({
   const list = sortedTimeline(rec.timelines[kind]);
   const issues = timelineIssues(kind, rec.timelines[kind], { dischargeDate: rec.dischargeDate });
   const withIssue = new Set(issues.map((i) => i.recordId));
+  const legacy = timelineLegacyNote(kind, rec);
   const covKey = COVERAGE_KEY[kind];
   const complete = covKey ? rec.coverage[covKey] === "completa" : false;
   const ctx = { birthDate: (rec.values.birthDate as string) || null, dischargeDate: rec.dischargeDate, asOf };
@@ -126,6 +132,11 @@ export function TimelinePanel({
               Cronología <strong>incompleta</strong>: no se deduce un «No» que podría ser falso y cuenta como
               deuda de registro en Estadísticas hasta que confirmes el corte.
             </div>
+          </div>
+        )}
+        {legacy && (
+          <div className="banner banner-info">
+            <div>{legacy}</div>
           </div>
         )}
         {issues.length > 0 && (
@@ -273,6 +284,9 @@ function TimelineEditor({
   const [pending, start] = useTransition();
   const dialog = useRef<HTMLDivElement>(null);
   const fields = cfg.fields.filter((f) => recordConditionMet(draft, f.showIf));
+  // Un evento migrado de una pregunta vieja puede seguir sin fecha (docs/12 D15).
+  const migrated = draft.migrated === "Sí";
+  const required = (f: TimelineField) => !!f.required && !(f.legacyOptional && migrated);
 
   useEffect(() => {
     dialog.current?.querySelector<HTMLElement>("input, select, button.tile")?.focus();
@@ -290,7 +304,7 @@ function TimelineEditor({
     });
 
   const save = () => {
-    const missing = fields.filter((f) => f.required && !draft[f.key]);
+    const missing = fields.filter((f) => required(f) && !draft[f.key]);
     if (missing.length) {
       setError({ text: `Falta completar: ${missing.map((f) => f.label).join(", ")}.` });
       document.getElementById(`tlf-${missing[0]!.key}`)?.focus();
@@ -349,7 +363,13 @@ function TimelineEditor({
           )}
           <div className="form-grid tl-form">
             {fields.map((f) => (
-              <EditorField key={f.key} f={f} value={draft[f.key] ?? ""} onChange={(v) => set(f.key, v)} />
+              <EditorField
+                key={f.key}
+                f={f}
+                required={required(f)}
+                value={draft[f.key] ?? ""}
+                onChange={(v) => set(f.key, v)}
+              />
             ))}
           </div>
         </div>
@@ -378,10 +398,12 @@ function TimelineEditor({
 
 function EditorField({
   f,
+  required,
   value,
   onChange,
 }: {
   f: TimelineField;
+  required: boolean;
   value: string;
   onChange: (v: string) => void;
 }) {
@@ -434,7 +456,10 @@ function EditorField({
       </>
     );
   } else if (f.type === "select") {
-    const opts = optionPairs(f).map(([v, l]) => [v, l] as [string, string]);
+    // Opciones discontinuadas («Otro» del ductus): solo si el registro ya las tiene cargadas.
+    const opts = optionPairs(f)
+      .filter(([v]) => !(f.legacy ?? []).includes(v) || value === v)
+      .map(([v, l]) => [v, l] as [string, string]);
     // Un valor viejo que ya no está en la lista se muestra para no perderlo en silencio.
     if (value && !opts.some(([v]) => v === value)) opts.push([value, `${value} (valor cargado)`]);
     control = (
@@ -467,7 +492,7 @@ function EditorField({
     <div className={`field${f.wide || f.type === "tiles" ? " field-wide" : ""}`}>
       <label htmlFor={id} id={`${id}-lab`}>
         {f.label}
-        {f.required && (
+        {required && (
           <>
             {" "}
             <span className="req" aria-label="obligatorio">

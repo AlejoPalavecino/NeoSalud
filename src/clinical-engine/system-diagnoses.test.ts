@@ -37,6 +37,10 @@ const base: ClinicalRecord = {
     dxCardio: [],
     dxInfec: [],
     dxNeuro: [],
+    dxMetab: [],
+    cardio: [],
+    neuroimg: [],
+    metab: [],
   },
   coverage: { resp: null, nutr: null, iaas: null },
 };
@@ -142,8 +146,10 @@ describe("epicrisis: punto 11", () => {
     const now = epicrisisSnapshot(base, "2026-11-20");
     const old = Object.fromEntries(Object.entries(now).filter(([k]) => k !== "sysDiagnoses"));
     expect(computeDraftDiff(old, now)).toEqual([]);
-    // Con un diagnóstico nuevo sí avisa.
+    // Un borrador que ya tenía la clave sí avisa de un diagnóstico nuevo.
     const withDx = epicrisisSnapshot(rec, "2026-11-20");
-    expect(computeDraftDiff(old, withDx).map((d) => d.label)).toContain("Diagnósticos por sistema");
+    expect(computeDraftDiff(now, withDx).map((d) => d.label)).toContain("Diagnósticos por sistema");
+    // Uno sin la clave no (como la maqueta desde el corte 3: un cambio de formato no es un cambio).
+    expect(computeDraftDiff(old, withDx).map((d) => d.label)).not.toContain("Diagnósticos por sistema");
   });
 });

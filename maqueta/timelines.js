@@ -67,6 +67,31 @@
   const ROP_STAGES = [["0", "Sin ROP"], ["1", "Estadio 1"], ["2", "Estadio 2"], ["3", "Estadio 3"], ["4", "Estadio 4"], ["5", "Estadio 5"]];
   const ROP_TX = ["Ninguno · control", "Fotocoagulación láser", "Antiangiogénico intravítreo (anti-VEGF)", "Cirugía"];
 
+  // Alteraciones metabólicas (PED-16, 10/12/2026). La unidad del valor de laboratorio sale de la
+  // alteración; las preguntas de tratamiento solo aparecen en hipo e hiperglucemia.
+  const METAB_ALTERATIONS = ["Hiponatremia", "Hipernatremia", "Hipocalcemia", "Hipercalcemia", "Hipofosfatemia", "Hiperfosfatemia",
+    "Hipomagnesemia", "Hipermagnesemia", "Hipoglucemia", "Hiperglucemia"];
+  const METAB_UNIT = { natremia: "mEq/L", calcemia: "mg/dL", fosfatemia: "mg/dL", magnesemia: "mg/dL", glucemia: "mg/dL" };
+  const metabUnit = (alt) => { const k = Object.keys(METAB_UNIT).find((x) => String(alt || "").toLowerCase().endsWith(x)); return k ? METAB_UNIT[k] : ""; };
+  // Evaluación cardiovascular (PED-11, D9, D17): drogas del ductus con número de ciclo; el cierre
+  // invasivo va aparte. «Otro» ya cargado se conserva como valor cargado.
+  const DAP_DRUGS = ["Ninguno", "Ibuprofeno", "Paracetamol", "Indometacina"];
+  const DAP_INVASIVE = ["No", "Ligadura quirúrgica", "Cierre percutáneo (cateterismo)"];
+  const YN = ["No", "Sí"];
+  const isDrug = (v) => !!v && v !== "Ninguno";
+
+  // Neuroimagen (PED-14, 10/12/2026): un estudio por fila. Los hallazgos de ecografía y RMN son los
+  // de las preguntas anteriores; la TAC se describe como texto.
+  const NEUROIMG_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
+  const US_FINDINGS = ["Sin hallazgos", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV",
+    "Leucomalacia periventricular", "Otro hallazgo", "Pendiente"];
+  const MRI_FINDINGS = ["Sin hallazgos", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa", "Otra lesión", "Pendiente"];
+  const findingOf = (r) => (r.type === "Ecografía cerebral" ? r.usFinding : r.type === "Resonancia magnética" ? r.mriFinding : r.ctFinding) || "";
+  // Respuesta anterior a la cronología que no pasó a evento («No», «Desconocido», «No aplica»…, D14).
+  const prior = (v) => v !== undefined && v !== null && v !== "";
+  // Eventos migrados de una pregunta vieja (MEC-B): sin fecha si no la había (D15).
+  const undatedIssue = (label) => (list) => list.filter((r) => r.migrated && !r.date).map((r) => [r.id, `${label} sin fecha (dato anterior a la cronología): completá la fecha si la conocés`]);
+
   // Diagnósticos por sistema (MEC-A, spec 12). Un solo registro (hosp.sysDiagnoses) con una vista
   // por pestaña; el sistema lo fija la pestaña. Las sugerencias solo precargan el editor: las que
   // están en el catálogo usan su descripción exacta (y toman el código); el resto va como texto
@@ -79,7 +104,10 @@
       "Rubéola congénita", "Herpes neonatal", "Infección por VIH"]],
     ["dxNeuro", "Neurológico", "neuro", ["Traumatismo de cráneo (TEC)", "Hemorragia extradural", "Hemorragia subdural", "Hemorragia subaracnoidea",
       "Hemorragia intraventricular (no traumática) grado II", "Hemorragia intraventricular (no traumática) grado III–IV", "Hidrocefalia congénita",
-      "Encefalopatía hipóxico-isquémica del recién nacido", "Malformación del SNC"]]
+      "Encefalopatía hipóxico-isquémica del recién nacido", "Malformación del SNC"]],
+    // D21: quinto sistema, en la pestaña Metabólico.
+    ["dxMetab", "Metabólico", "metabolico", ["Otras hipoglucemias neonatales", "Síndrome del hijo de madre diabética",
+      "Síndrome del hijo de madre con diabetes gestacional", "Hiperglucemia neonatal"]]
   ];
   const foldText = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
   // Entrada del catálogo que corresponde a lo escrito (descripción exacta, «código · descripción» o código).
@@ -298,6 +326,99 @@
       normalize: (r, p) => { r.day = dayOf(p, r.date); r.stage = r.stage === "" ? "" : String(r.stage); }
     },
 
+    metab: {
+      list: "metabEvents", title: "Alteraciones metabólicas", item: "evento", addLabel: "Agregar evento",
+      sub: "Una fila por alteración; hipoglucemia e hiperglucemia preguntan el tratamiento",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+        { key: "alteration", label: "Alteración", type: "select", options: METAB_ALTERATIONS, required: true },
+        { key: "bolus", label: "Requirió bolo EV de dextrosa", type: "select", options: ["No", "Sí"], showIf: (r) => r.alteration === "Hipoglucemia" },
+        { key: "flowUp", label: "Aumento del flujo de glucosa", type: "select", options: ["No", "Sí"], showIf: (r) => r.alteration === "Hipoglucemia" },
+        { key: "glucagon", label: "Glucagón", type: "select", options: ["No", "Sí"], showIf: (r) => r.alteration === "Hipoglucemia" },
+        { key: "insulin", label: "Requirió insulina", type: "select", options: ["No", "Sí"], showIf: (r) => r.alteration === "Hiperglucemia" },
+        { key: "labValue", label: "Valor de laboratorio (opcional)", type: "number", min: 0, step: "any", showIf: (r) => !!r.alteration },
+        { key: "notes", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Alteración", (r) => dash(r.alteration)],
+        ["Tratamiento", (r) => (r.alteration === "Hipoglucemia"
+          ? [r.bolus === "Sí" ? "bolo EV" : "", r.flowUp === "Sí" ? "aumento del flujo" : "", r.glucagon === "Sí" ? "glucagón" : ""].filter(Boolean).join(" · ")
+            || ([r.bolus, r.flowUp, r.glucagon].every((v) => v === "No") ? "Sin tratamiento EV" : "—")
+          : r.alteration === "Hiperglucemia" ? (r.insulin === "Sí" ? "Insulina" : r.insulin === "No" ? "Sin insulina" : "—") : "—")],
+        ["Valor", (r) => (r.labValue !== "" && r.labValue !== undefined && r.labValue !== null ? `${r.labValue} ${metabUnit(r.alteration)}`.trim() : "—")],
+        ["Observaciones", (r) => dash(r.notes)]
+      ],
+      normalize: (r, p) => { r.day = dayOf(p, r.date); },
+      issues: undatedIssue("Evento"),
+      legacyNote: (p) => (prior(p.hosp.hypoglycemia)
+        ? `Dato anterior a la cronología: «Hipoglucemia: ${p.hosp.hypoglycemia}». Se conserva tal cual y no dice nada de las demás alteraciones.`
+        : "")
+    },
+
+    cardio: {
+      list: "cardioEvents", title: "Evaluación cardiovascular", item: "evento", addLabel: "Agregar evento",
+      sub: "Una fila por evaluación; ecocardiogramas, ciclos de tratamiento del ductus y DVA se calculan solos",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+        { key: "echo", label: "Ecocardiograma", type: "select", options: YN },
+        { key: "dap", label: "Ductus arterioso persistente", type: "select", options: YN },
+        { key: "dapTx", label: "Tratamiento farmacológico del ductus", type: "select", options: DAP_DRUGS, showIf: (r) => r.dap === "Sí" },
+        { key: "dapCycle", label: "N.º de ciclo", type: "number", min: 1, max: 5, showIf: (r) => r.dap === "Sí" && isDrug(r.dapTx) },
+        { key: "dapInvasive", label: "Cierre invasivo", type: "select", options: DAP_INVASIVE, showIf: (r) => r.dap === "Sí" },
+        { key: "ventDysf", label: "Alteración de la función ventricular", type: "select", options: YN },
+        { key: "htp", label: "Hipertensión pulmonar (HTP)", type: "select", options: YN },
+        { key: "dva", label: "Requiere drogas vasoactivas (DVA)", type: "select", options: YN },
+        { key: "dvaDrugs", label: "¿Cuáles?", type: "text", showIf: (r) => r.dva === "Sí" },
+        { key: "notes", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Eco", (r) => dash(r.echo)],
+        ["Ductus", (r) => (r.dap === "Sí"
+          ? ["Sí", isDrug(r.dapTx) ? `${r.dapTx}${r.dapCycle ? ` ciclo ${r.dapCycle}` : " (sin n.º de ciclo)"}` : "", r.dapInvasive && r.dapInvasive !== "No" ? r.dapInvasive : ""].filter(Boolean).join(" · ")
+          : dash(r.dap))],
+        ["Función ventricular / HTP", (r) => `${r.ventDysf === "Sí" ? "Alterada" : r.ventDysf === "No" ? "Normal" : "—"} / ${dash(r.htp)}`],
+        ["DVA", (r) => (r.dva === "Sí" ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}` : dash(r.dva))],
+        ["Observaciones", (r) => dash(r.notes)]
+      ],
+      normalize: (r, p) => { r.day = dayOf(p, r.date); },
+      issues: (list) => undatedIssue("Evento")(list)
+        .concat(list.filter((r) => r.dap === "Sí" && isDrug(r.dapTx) && !r.dapCycle && !r.migrated).map((r) => [r.id, `Día ${dash(r.day)}: tratamiento del ductus sin n.º de ciclo`])),
+      legacyNote: (p) => (prior((p.hosp.cardio || {}).echo)
+        ? `Dato anterior a la cronología: «Ecocardiograma realizado: ${p.hosp.cardio.echo}». Se conserva tal cual; si se hizo después, agregá el evento.`
+        : "")
+    },
+
+    neuroimg: {
+      list: "neuroImaging", title: "Neuroimagen", item: "estudio", addLabel: "Agregar estudio",
+      sub: "Una fila por estudio; el peor hallazgo y los totales por tipo se calculan solos",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+        { key: "type", label: "Tipo de estudio", type: "select", options: NEUROIMG_TYPES, required: true },
+        { key: "usFinding", label: "Hallazgo", type: "select", options: US_FINDINGS, showIf: (r) => r.type === "Ecografía cerebral" },
+        { key: "mriFinding", label: "Hallazgo", type: "select", options: MRI_FINDINGS, showIf: (r) => r.type === "Resonancia magnética" },
+        { key: "ctFinding", label: "Hallazgo", type: "text", showIf: (r) => r.type === "Tomografía de cráneo" },
+        { key: "notes", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Estudio", (r) => dash(r.type)],
+        ["Hallazgo", (r) => dash(findingOf(r))],
+        ["Observaciones", (r) => dash(r.notes)]
+      ],
+      normalize: (r, p) => { r.day = dayOf(p, r.date); },
+      issues: undatedIssue("Estudio"),
+      legacyNote: (p) => {
+        const n = p.hosp.neuro || {};
+        const old = [prior(n.usDone) ? `«Ecografía cerebral realizada: ${n.usDone}»` : "", prior(n.mriDone) ? `«Resonancia magnética realizada: ${n.mriDone}»` : ""].filter(Boolean);
+        return old.length ? `Dato anterior a la cronología: ${old.join(" y ")}. Se conserva tal cual; si se hizo después, agregá el estudio.` : "";
+      }
+    },
+
     surg: {
       list: "surgeries", title: "Procedimientos quirúrgicos", item: "cirugía", addLabel: "Agregar cirugía",
       sub: "El número de cirugías se calcula solo",
@@ -474,5 +595,5 @@
     }
   }
 
-  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
+  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, isDrug, METAB_ALTERATIONS, metabUnit, NEUROIMG_TYPES, findingOf, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
 })(window);

@@ -1,3 +1,5 @@
+import { timelineContext } from "./context";
+import { deriveCardio, deriveMetabolic, deriveNeuroImaging } from "./event-systems";
 import { ALL_SECTIONS, conditionMet, type FieldValue } from "@/clinical-schema";
 import { levelDays, type LevelStep } from "./care-levels";
 import { stayInput, systemDiagnoses, sysDxText } from "./drafts";
@@ -303,6 +305,145 @@ const DERIVED_COLUMNS: Derived[] = [
     rule: "Línea de tiempo nutricional",
     value: ({ nutr }) => nutr.probioticsDay ?? "",
   },
+  // MEC-B (docs/12 corte 3): cardiovascular, neuroimagen y metabólico desde sus cronologías.
+  {
+    key: "hipoglucemia",
+    label: "Hipoglucemia (alguna vez)",
+    rule: "Eventos metabólicos; sin eventos, la respuesta anterior «No» (D14)",
+    value: ({ rec }) => deriveMetabolic(rec).hypoEver,
+  },
+  {
+    key: "hipoglucemia_tratamiento_ev",
+    label: "Hipoglucemia con tratamiento EV",
+    rule: "Algún evento de hipoglucemia con bolo EV de dextrosa o aumento del flujo de glucosa",
+    value: ({ rec }) => deriveMetabolic(rec).hypoIvTreated,
+  },
+  {
+    key: "hiperglucemia_insulina",
+    label: "Hiperglucemia con insulina",
+    rule: "Algún evento de hiperglucemia que requirió insulina",
+    value: ({ rec }) => deriveMetabolic(rec).hyperInsulin,
+  },
+  {
+    key: "alteraciones_metabolicas",
+    label: "Alteraciones metabólicas (recuento)",
+    rule: "Eventos por alteración, «Alteración: n»",
+    value: ({ rec }) =>
+      Object.entries(deriveMetabolic(rec).byAlteration)
+        .map(([k, n]) => `${k}: ${n}`)
+        .join("; "),
+  },
+  {
+    key: "ecocardiogramas",
+    label: "Ecocardiogramas (n)",
+    rule: "Eventos de la evaluación cardiovascular con ecocardiograma",
+    value: ({ rec }) => {
+      const c = deriveCardio(rec);
+      return c.count ? c.echoCount : "";
+    },
+  },
+  {
+    key: "dap",
+    label: "DAP (alguna vez)",
+    rule: "Algún evento con ductus «Sí»; «No» solo si algún evento lo responde y ninguno dice «Sí»",
+    value: ({ rec }) => deriveCardio(rec).dap,
+  },
+  {
+    key: "dap_ciclos",
+    label: "Ciclos de tratamiento del DAP",
+    rule: "Pares droga + n.º de ciclo distintos; un tratamiento sin n.º no se cuenta",
+    value: ({ rec }) => {
+      const c = deriveCardio(rec);
+      return c.dap === "Sí" && c.cyclesKnown ? c.cycles : "";
+    },
+  },
+  {
+    key: "dap_drogas",
+    label: "Drogas usadas para el DAP",
+    rule: "Drogas distintas registradas en los eventos con ductus",
+    value: ({ rec }) => deriveCardio(rec).drugs.join("; "),
+  },
+  {
+    key: "dap_cierre_invasivo",
+    label: "Cierre invasivo del DAP",
+    rule: "Ligadura quirúrgica o cierre percutáneo registrado en algún evento",
+    value: ({ rec }) => deriveCardio(rec).invasive,
+  },
+  {
+    key: "funcion_ventricular_alterada",
+    label: "Alteración de la función ventricular",
+    rule: "Algún evento con función ventricular alterada",
+    value: ({ rec }) => deriveCardio(rec).ventDysf,
+  },
+  {
+    key: "htp",
+    label: "Hipertensión pulmonar (alguna vez)",
+    rule: "Algún evento con HTP",
+    value: ({ rec }) => deriveCardio(rec).htp,
+  },
+  {
+    key: "dva",
+    label: "Drogas vasoactivas (alguna vez)",
+    rule: "Algún evento que requirió DVA (los días no se calculan, D19)",
+    value: ({ rec }) => deriveCardio(rec).dva,
+  },
+  {
+    key: "ecografias_cerebrales",
+    label: "Ecografías cerebrales (n)",
+    rule: "Estudios de neuroimagen de tipo ecografía",
+    value: ({ rec }) => {
+      const n = deriveNeuroImaging(rec);
+      return n.count ? n.usCount : "";
+    },
+  },
+  {
+    key: "rmn_cerebrales",
+    label: "Resonancias magnéticas (n)",
+    rule: "Estudios de neuroimagen de tipo RMN",
+    value: ({ rec }) => {
+      const n = deriveNeuroImaging(rec);
+      return n.count ? n.mriCount : "";
+    },
+  },
+  {
+    key: "tac_craneo",
+    label: "Tomografías de cráneo (n)",
+    rule: "Estudios de neuroimagen de tipo TAC (el hallazgo es texto libre y no se exporta)",
+    value: ({ rec }) => {
+      const n = deriveNeuroImaging(rec);
+      return n.count ? n.ctCount : "";
+    },
+  },
+  {
+    key: "peor_ecografia",
+    label: "Peor hallazgo ecográfico",
+    rule: "Mayor rango entre las ecografías: HIV IV > III > II > I > LPV > otro > sin hallazgos; «Pendiente» no cuenta",
+    value: ({ rec }) => deriveNeuroImaging(rec).worstUs,
+  },
+  {
+    key: "peor_rmn",
+    label: "Peor hallazgo en RMN",
+    rule: "Hemorragia parenquimatosa > LMPV quística > LMPV focal > otra lesión > sin hallazgos; «Pendiente» no cuenta",
+    value: ({ rec }) => deriveNeuroImaging(rec).worstMri,
+  },
+  {
+    key: "hiv",
+    label: "HIV (alguna ecografía)",
+    rule: "Alguna ecografía con HIV; «No» solo con al menos una ecografía informada",
+    value: ({ rec }) => deriveNeuroImaging(rec).hiv,
+  },
+  {
+    key: "hiv_grave",
+    label: "HIV grado III–IV",
+    rule: "Alguna ecografía con HIV grado III o IV",
+    value: ({ rec }) => deriveNeuroImaging(rec).hivSevere,
+  },
+  {
+    key: "lpv",
+    label: "Leucomalacia periventricular",
+    rule: "Alguna ecografía con LPV o RMN con LMPV",
+    value: ({ rec }) => deriveNeuroImaging(rec).lpv,
+  },
   // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
   {
     key: "diagnosticos_por_sistema",
@@ -371,6 +512,7 @@ export function buildExportTable(records: readonly ClinicalRecord[], opts: Expor
       neocosur: true,
       lt36: appliesTo(rec, "lt36", opts.asOf),
       preterm: appliesTo(rec, "preterm", opts.asOf),
+      ...timelineContext(rec.timelines),
     };
     const first: ExportCell[] = anon ? [codeOf(rec, idx)] : [rec.code, rec.fullName || ""];
     const primary = fields.map(({ field, section }): ExportCell => {

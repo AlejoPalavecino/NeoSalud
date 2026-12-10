@@ -99,11 +99,11 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
   {
     id: "h-cardio",
     area: "hospitalization",
-    title: "Ecocardiograma y ductus",
-    sub: "Cada respuesta abre solo lo que corresponde",
+    title: "Cardiopatía congénita",
+    // Una sola vez por paciente (docs/12 D16); ecocardiogramas, ductus y DVA van en la cronología.
+    sub: "Una sola vez por paciente; ecocardiogramas, ductus y DVA van en la cronología de abajo",
     tab: "cardio",
     fields: [
-      { key: "cardio.echo", label: "Ecocardiograma realizado", type: "yesno", core: true, scope: "record" },
       { key: "cardio.chd", label: "Cardiopatía congénita", type: "yesno", core: true, scope: "record" },
       {
         key: "cardio.chdDetail",
@@ -112,32 +112,6 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
         core: false,
         scope: "record",
         showIf: { key: "cardio.chd", eq: "Sí" },
-      },
-      {
-        key: "cardio.dap",
-        label: "Ductus arterioso persistente",
-        type: "yesno",
-        core: true,
-        scope: "record",
-        showIf: { key: "cardio.echo", eq: "Sí" },
-      },
-      {
-        key: "cardio.dapMed",
-        label: "Tratamiento farmacológico",
-        type: "select",
-        core: true,
-        scope: "record",
-        options: ["No", "Ibuprofeno", "Indometacina", "Paracetamol", "Otro"],
-        showIf: { key: "cardio.dap", eq: "Sí" },
-      },
-      {
-        key: "cardio.dapInvasive",
-        label: "Cierre invasivo",
-        type: "select",
-        core: true,
-        scope: "record",
-        options: ["No", "Ligadura quirúrgica", "Cierre percutáneo (cateterismo)"],
-        showIf: { key: "cardio.dap", eq: "Sí" },
       },
     ],
   },
@@ -473,70 +447,19 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
   {
     id: "h-neuroimg",
     area: "hospitalization",
-    title: "Neuroimagen",
-    sub: "Qué estudio se hizo y el mayor compromiso que mostró",
+    title: "Hidrocefalia posthemorrágica",
+    // Los estudios son la cronología «Neuroimagen» (PED-14); la hidrocefalia se pregunta con al menos
+    // un estudio y se descarta, con auditoría, si se borra el último (docs/12 D20).
+    sub: "Se pregunta cuando hay al menos un estudio de neuroimagen (cronología de arriba)",
     tab: "neuro",
     fields: [
-      {
-        key: "neuro.usDone",
-        label: "Ecografía cerebral realizada",
-        type: "yesno",
-        core: true,
-        scope: "record",
-      },
-      {
-        key: "neuro.cranialUs",
-        label: "Mayor compromiso en la ecografía",
-        type: "select",
-        core: true,
-        scope: "record",
-        options: [
-          "Sin hallazgos",
-          "HIV grado I",
-          "HIV grado II",
-          "HIV grado III",
-          "HIV grado IV",
-          "Leucomalacia periventricular",
-          "Otro hallazgo",
-          "Pendiente",
-        ],
-        showIf: { key: "neuro.usDone", eq: "Sí" },
-      },
-      {
-        key: "neuro.mriDone",
-        label: "Resonancia magnética realizada",
-        type: "yesno",
-        core: false,
-        scope: "record",
-      },
-      {
-        key: "neuro.mri",
-        label: "Mayor compromiso en la resonancia",
-        type: "select",
-        core: false,
-        scope: "record",
-        options: [
-          "Sin hallazgos",
-          "LMPV focal",
-          "LMPV quística",
-          "Hemorragia parenquimatosa",
-          "Otra lesión",
-          "Pendiente",
-        ],
-        showIf: { key: "neuro.mriDone", eq: "Sí" },
-      },
       {
         key: "neuro.hydrocephalus",
         label: "Hidrocefalia posthemorrágica",
         type: "yesno",
         core: true,
         scope: "record",
-        showIf: {
-          anyOf: [
-            { key: "neuro.usDone", eq: "Sí" },
-            { key: "neuro.mriDone", eq: "Sí" },
-          ],
-        },
+        showIf: { context: "neuroImaging" },
       },
       {
         key: "neuro.hydroSurgery",
@@ -641,7 +564,7 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
     id: "h-hemato",
     area: "hospitalization",
     title: "Otras alteraciones",
-    sub: "Trombocitopenia e hipoglucemia",
+    sub: "La hipoglucemia pasó a la pestaña Metabólico",
     tab: "hemato",
     fields: [
       {
@@ -651,7 +574,6 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
         core: true,
         scope: "record",
       },
-      { key: "hypoglycemia", label: "Hipoglucemia", type: "yesno", core: true, scope: "record" },
     ],
   },
   {

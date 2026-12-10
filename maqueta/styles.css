@@ -2976,3 +2976,13 @@ input[type="file"] { max-width: 100%; }
 /* Sugerencias de diagnóstico por sistema (MEC-A): atajos que abren el formulario precargado */
 .dx-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
 .dx-suggest .field-hint { flex-basis: 100%; }
+
+/* PED-18: barra «Usar plantilla» de indicaciones al alta. */
+.tpl-use-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: -8px 0 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 13px; }
+.doc-preview { background: #fff; border: 1px solid var(--border-strong); padding: 20px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; max-height: 60vh; overflow: auto; }
+@media print {
+  body.printing-doc * { visibility: hidden; }
+  body.printing-doc .doc-preview, body.printing-doc .doc-preview * { visibility: visible; }
+  body.printing-doc .doc-preview { position: absolute; inset: 0 auto auto 0; width: 100%; max-height: none; overflow: visible; border: 0; }
+  body.printing-doc .modal-backdrop, body.printing-doc .modal-dialog, body.printing-doc .modal-body { position: static; overflow: visible; max-height: none; }
+}

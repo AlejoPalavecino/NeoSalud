@@ -56,6 +56,26 @@ export function toRecord(p: MaquetaPatient): ClinicalRecord {
     neocosurHic: a.neocosurHic || null,
     timelines: tl,
     coverage: { resp: h.respCoverage || null, nutr: h.nutrCoverage || null, iaas: h.iaasCoverage || null },
+    // Respuestas anteriores que la migración no convirtió en evento (docs/12 D14).
+    prior: Object.fromEntries(
+      (
+        [
+          ["hypoglycemia", h.hypoglycemia],
+          ["cardio.echo", h.cardio?.echo],
+          ["neuro.usDone", h.neuro?.usDone],
+          ["neuro.mriDone", h.neuro?.mriDone],
+        ] as [string, unknown][]
+      ).filter(([, v]) => v !== undefined && v !== null && v !== ""),
+    ) as Record<string, string>,
+    // Ingreso firmado (PED-17): el punto 3 de la epicrisis copia su texto.
+    signedAdmission:
+      p.admissionDraft?.validated && p.admissionDraft.text
+        ? {
+            text: p.admissionDraft.text,
+            signedBy: p.admissionDraft.validatedBy || null,
+            signedAt: p.admissionDraft.validatedAt || null,
+          }
+        : undefined,
   };
 }
 
