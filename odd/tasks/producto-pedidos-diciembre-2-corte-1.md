@@ -18,9 +18,9 @@ Pedido del 10/12/2026: «Corregí el CI del corte 1». El PR del corte 1 de la m
 ## Tasks
 
 ### TASK-001 — Producto al día con el corte 1 de la maqueta
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** `tests/contrast` en verde (272/272); unit, tipos, lint, dependency-cruiser y build en verde; migración y seed aplican en Postgres; integración y e2e en verde en CI.
-- **Evidence:** Local, 10/12/2026: `npx vitest run --exclude "tests/integration/**"` → 403/403 (contraste 272/272; antes 93 rojos). `pnpm typecheck` sin errores; `eslint --ignore-pattern ".claude/**" .` exit 0; `depcruise src` sin violaciones; `prettier --check` solo avisa en `.claude/worktrees` (copia vieja fuera del repo); `pnpm build` OK. Cohorte demo regenerada con `scripts/export-demo-cohort.ts` (el aviso de `hydroSurgery` ya existía antes). **Pendiente en CI:** integración con Postgres, `prisma migrate deploy` + seed y Playwright (sin Docker local).
+- **Evidence:** Local, 10/12/2026: `npx vitest run --exclude "tests/integration/**"` → 403/403 (contraste 272/272; antes 93 rojos). `pnpm typecheck` sin errores; `eslint --ignore-pattern ".claude/**" .` exit 0; `depcruise src` sin violaciones; `prettier --check` solo avisa en `.claude/worktrees` (copia vieja fuera del repo); `pnpm build` OK. Cohorte demo regenerada con `scripts/export-demo-cohort.ts` (el aviso de `hydroSurgery` ya existía antes). CI del PR #10 (run 48559371437, 10/12/2026): vitest con Postgres 480/480 (42 archivos), `prisma migrate deploy` aplica `20261210120000_plantillas_servicio_hematologia` y el seed, Playwright 34/34.
 - **Blocker:** none
