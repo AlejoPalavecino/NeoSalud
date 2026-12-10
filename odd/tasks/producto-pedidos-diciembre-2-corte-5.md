@@ -20,7 +20,7 @@ Pedido del 10/12/2026: «Vamos con el corte 5» y, sin los Excel del servicio (M
 ## Tasks
 
 ### TASK-001 — Hoja de indicaciones provisoria en el producto
-- **State:** VERIFYING
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** Para los pacientes ficticios y el ingreso de un internado:
@@ -32,4 +32,5 @@ Pedido del 10/12/2026: «Vamos con el corte 5» y, sin los Excel del servicio (M
   - `npx vitest run --exclude "tests/integration/**"` → 507/507 (29 archivos). Incluye 30 casos nuevos de contraste de la hoja (tres variantes por paciente) y 1 de `pdf.test.ts`.
   - tsc, eslint, depcruise, prettier y `pnpm build` en verde; las `verificar-*.js` de la maqueta, en verde.
   - La pantalla del producto no se abrió localmente (sin Postgres). `tests/integration/downloads.test.ts` (caso nuevo de la hoja) y `tests/e2e/documentos.spec.ts` (descarga de la hoja del borrador y su asiento en la auditoría) corren en la CI del PR.
+  - CI del PR #17, commit b09981e (run 48635405688, 10/12/2026): en verde. Vitest con Postgres 597/597, incluido `tests/integration/downloads.test.ts` (4 casos, uno de la hoja). Playwright 36/36, con la descarga de la hoja en `tests/e2e/documentos.spec.ts`.
 - **Blocker:** none
