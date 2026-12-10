@@ -1,6 +1,7 @@
 import { FIELD_BY_KEY, isEmpty, optionLabel, type FieldValue, type Values } from "@/clinical-schema";
 import type { Isolation, LevelStep } from "./care-levels";
 import { fmtDate, MISSING, num } from "./format";
+import type { TimelineId } from "@/clinical-schema/timelines";
 import type { NormalizedRecord } from "./timelines";
 
 // Registro clínico completo de una internación, tal como lo consume el motor (borradores,
@@ -37,15 +38,8 @@ export type ClinicalRecord = {
   /** Resultados registrados de los predictores oficiales de Neocosur (0 a 1). */
   neocosurMort: string | null;
   neocosurHic: string | null;
-  timelines: {
-    resp: readonly NormalizedRecord[];
-    nutr: readonly NormalizedRecord[];
-    iaas: readonly NormalizedRecord[];
-    cath: readonly NormalizedRecord[];
-    tx: readonly NormalizedRecord[];
-    rop: readonly NormalizedRecord[];
-    surg: readonly NormalizedRecord[];
-  };
+  /** Registros de cada cronología, incluidos los diagnósticos por sistema (dxResp, dxCardio…). */
+  timelines: Readonly<Record<TimelineId, readonly NormalizedRecord[]>>;
   coverage: { resp: string | null; nutr: string | null; iaas: string | null };
 };
 

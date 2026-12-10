@@ -8,6 +8,8 @@ import {
   type Section,
 } from "@/clinical-schema";
 import { DIAGNOSES } from "@/reference-data/diagnoses";
+import { DX_SYSTEMS } from "@/clinical-schema/timelines";
+import type { NormalizedRecord } from "./timelines";
 import type { KaiserVersion } from "@/reference-data/kaiser";
 import { fmtDate, fmtGa, fmtWeight, MISSING, num } from "./format";
 import {
@@ -205,6 +207,38 @@ export function dxInfo(rec: ClinicalRecord, code: string) {
 export function dxMissingSnomed(rec: ClinicalRecord): string[] {
   return rec.diagnoses.filter((c) => !dxInfo(rec, c).snomed);
 }
+
+/**
+ * Diagnósticos por sistema (MEC-A), en el orden de las pestañas y sin repetidos: se omite lo que ya
+ * figura por código en «skipCodes» (los del punto 11) y los textos iguales dentro del mismo sistema.
+ */
+export function systemDiagnoses(
+  rec: ClinicalRecord,
+  skipCodes: readonly (string | null | undefined)[] = [],
+): { system: string; items: NormalizedRecord[] }[] {
+  const fold = (t: unknown) =>
+    String(t ?? "")
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  const skip = new Set(skipCodes.filter(Boolean));
+  return DX_SYSTEMS.map(([id, system]) => {
+    const seen = new Set<string>();
+    const recs = [...rec.timelines[id]].sort((a, b) => (Number(a.day) || 0) - (Number(b.day) || 0));
+    const items = recs.filter((r) => {
+      if (!r.dx) return false;
+      const k = r.cie ? String(r.cie) : `txt:${fold(r.dx)}`;
+      if ((r.cie && skip.has(String(r.cie))) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    return { system, items };
+  }).filter((g) => g.items.length);
+}
+
+export const sysDxText = (r: NormalizedRecord) => `${r.dx}${r.cie ? ` (CIE-10 ${r.cie})` : " (texto libre)"}`;
 
 function lookupDx(rec: ClinicalRecord, code: string) {
   const d = dxInfo(rec, code);
@@ -539,9 +573,21 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     ),
   );
   const admDx = rec.diagnoses;
-  const dxOut = (rec.dischargeDiagnoses.length ? rec.dischargeDiagnoses : admDx)
-    .map((code, i) => `${i + 1}. ${lookupDx(rec, code)}`)
-    .join("\n");
+  const dxCodes = rec.dischargeDiagnoses.length ? rec.dischargeDiagnoses : admDx;
+  const dxOut = dxCodes.map((code, i) => `${i + 1}. ${lookupDx(rec, code)}`).join("\n");
+  // Punto 11 (docs/12 PED-17): suma los diagnósticos de cada pestaña, sin repetir los de arriba.
+  const sysGroups = systemDiagnoses(
+    rec,
+    dxCodes.map((code) => dxInfo(rec, code).cie),
+  );
+  const sysOut = sysGroups.length
+    ? [
+        "",
+        "",
+        "Diagnósticos durante la internación, por sistema:",
+        ...sysGroups.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`),
+      ].join("\n")
+    : "";
 
   const birthDate = (v.birthDate as string) || null;
   const outcome = deceased
@@ -607,7 +653,7 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     ...outcome,
     "",
     "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
-    dxOut || "1. Sin diagnósticos consignados.",
+    (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
     "",
     deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
     deceased ? valOrMissing(v.indications) : `Medicación: ${valOrMissing(v.medications)}`,
@@ -624,6 +670,7 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
 export type Snapshot = Record<string, string>;
 
 const SNAPSHOT_LABELS: Record<string, string> = {
+  sysDiagnoses: "Diagnósticos por sistema",
   diagnoses: "Diagnósticos de ingreso",
   indicationProfile: "Modelo de indicaciones",
   indicationAddons: "Complementos de indicaciones",
@@ -662,6 +709,9 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
     iaasEpisodes: String(rec.timelines.iaas.length),
     catheters: String(rec.timelines.cath.length),
     ropExams: String(rec.timelines.rop.length),
+    sysDiagnoses: systemDiagnoses(rec)
+      .map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`)
+      .join(" | "),
   };
   for (const sec of [...HOSPITALIZATION_SECTIONS, ...DISCHARGE_SECTIONS])
     for (const f of sec.fields) snap[f.key] = asText(rec.values[f.key]);

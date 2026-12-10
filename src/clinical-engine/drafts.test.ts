@@ -24,7 +24,19 @@ const blank: ClinicalRecord = {
   indicationProfile: null,
   neocosurMort: null,
   neocosurHic: null,
-  timelines: { resp: [], nutr: [], iaas: [], cath: [], tx: [], rop: [], surg: [] },
+  timelines: {
+    resp: [],
+    nutr: [],
+    iaas: [],
+    cath: [],
+    tx: [],
+    rop: [],
+    surg: [],
+    dxResp: [],
+    dxCardio: [],
+    dxInfec: [],
+    dxNeuro: [],
+  },
   coverage: { resp: null, nutr: null, iaas: null },
 };
 const opts = { templates: [], institution: { kaiserVersion: "2024" as const, eosIncidence: 0.5 } };

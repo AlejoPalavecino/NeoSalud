@@ -241,3 +241,20 @@ export const DIAGNOSES: readonly DiagnosisEntry[] = [
     snomedTerm: "Congenital syphilis",
   },
 ];
+
+const foldText = (s: string) =>
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/**
+ * Entrada del catálogo que corresponde a lo escrito: la descripción exacta, «código · descripción» o
+ * el código (sin distinguir mayúsculas, tildes ni espacios). Sin coincidencia es texto libre, sin código.
+ */
+export function catalogMatch(text: string | null | undefined): DiagnosisEntry | null {
+  const t = foldText(String(text ?? ""));
+  if (!t) return null;
+  return (
+    DIAGNOSES.find(
+      (d) => foldText(d.label) === t || foldText(`${d.code} · ${d.label}`) === t || foldText(d.code) === t,
+    ) ?? null
+  );
+}

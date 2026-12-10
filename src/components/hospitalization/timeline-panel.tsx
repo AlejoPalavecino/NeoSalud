@@ -14,6 +14,7 @@ import {
 import { deleteEventAction, saveEventAction } from "@/app/(app)/pacientes/[code]/internacion/actions";
 import type { MetaData } from "@/server/clinical/record";
 import { Select } from "@/components/ui/select";
+import { catalogMatch, DIAGNOSES } from "@/reference-data/diagnoses";
 
 // Una cronología en pantalla (maqueta timelineHtml y renderTimelineEditor): tabla, franja calculada,
 // cobertura, avisos con «Ir al registro» y editor para agregar, editar o eliminar.
@@ -52,7 +53,11 @@ export function TimelinePanel({
   const complete = covKey ? rec.coverage[covKey] === "completa" : false;
   const ctx = { birthDate: (rec.values.birthDate as string) || null, dischargeDate: rec.dischargeDate, asOf };
 
-  const open = (id: string | null) => {
+  // Diagnósticos por sistema: atajos que abren el formulario precargado, sin los ya cargados.
+  const taken = new Set(list.map((r) => foldText(String(r.dx ?? ""))));
+  const suggestions = canEdit ? (cfg.suggestions ?? []).filter((sg) => !taken.has(foldText(sg))) : [];
+
+  const open = (id: string | null, preset = "") => {
     if (id) {
       const r = rec.timelines[kind].find((x) => x.id === id);
       if (!r) return;
@@ -69,7 +74,9 @@ export function TimelinePanel({
           }
         : kind === "cath"
           ? { insertDate: today }
-          : { date: today };
+          : cfg.system && preset
+            ? { date: today, dx: preset }
+            : { date: today };
     setEditing({ id: null, draft: fresh });
   };
 
@@ -152,6 +159,16 @@ export function TimelinePanel({
             </div>
           ))}
         </div>
+        {suggestions.length > 0 && (
+          <div className="dx-suggest" role="group" aria-label="Sugerencias de diagnóstico">
+            <span className="field-hint">Sugerencias (abren el formulario; no se agregan solas):</span>
+            {suggestions.map((sg) => (
+              <button key={sg} className="chip" type="button" onClick={() => open(null, sg)}>
+                {sg}
+              </button>
+            ))}
+          </div>
+        )}
         {list.length ? (
           <div className="table-wrap">
             <table className="clinical-table tl-table">
@@ -216,6 +233,22 @@ const optionPairs = (f: TimelineField) =>
   (f.options ?? []).map((o) => (typeof o === "string" ? ([o, o] as const) : o));
 
 const tileCode = (v: string) => v.replace("O2", "O₂");
+
+const foldText = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+
+function dxHintText(v: string) {
+  if (!v.trim()) return "Del catálogo toma CIE-10 y SNOMED CT; si no está, se guarda como texto libre.";
+  const m = catalogMatch(v);
+  return m
+    ? `Del catálogo: CIE-10 ${m.code}${m.snomed ? ` · SNOMED CT ${m.snomed}` : ""}`
+    : "No está en el catálogo: se guarda como texto libre, sin código.";
+}
 
 function TimelineEditor({
   kind,
@@ -291,7 +324,9 @@ function TimelineEditor({
     });
   };
 
-  const title = `${id ? "Editar" : "Agregar"} ${cfg.item} · ${cfg.title.split(" · ")[0]!.toLowerCase()}`;
+  const title = cfg.system
+    ? `${id ? "Editar" : "Agregar"} diagnóstico · ${cfg.system}`
+    : `${id ? "Editar" : "Agregar"} ${cfg.item} · ${cfg.title.split(" · ")[0]!.toLowerCase()}`;
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="tl-title" ref={dialog}>
@@ -372,6 +407,31 @@ function EditorField({
             </button>
           ))}
       </div>
+    );
+  } else if (f.type === "dx") {
+    // Catálogo como lista desplegable; lo que no coincide queda como texto libre, sin código (D10).
+    control = (
+      <>
+        <input
+          className="input"
+          id={id}
+          type="text"
+          list={`${id}-list`}
+          autoComplete="off"
+          placeholder="Escribí para buscar en el catálogo o cargá texto libre"
+          aria-describedby={`${id}-hint`}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+        />
+        <datalist id={`${id}-list`}>
+          {DIAGNOSES.map((d) => (
+            <option key={d.code} value={d.label} label={d.code} />
+          ))}
+        </datalist>
+        <span className="field-hint" id={`${id}-hint`} aria-live="polite">
+          {dxHintText(value)}
+        </span>
+      </>
     );
   } else if (f.type === "select") {
     const opts = optionPairs(f).map(([v, l]) => [v, l] as [string, string]);

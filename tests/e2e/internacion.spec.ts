@@ -132,6 +132,40 @@ const expected = async (panel: import("@playwright/test").Locator, row: string, 
   return new Date(Date.parse(`${y}-${m}-${d}`) + plusDays * 86_400_000).toISOString().slice(0, 10);
 };
 
+test("diagnósticos por sistema: sugerencia precargada, catálogo o texto libre", async ({ page }) => {
+  test.setTimeout(90_000);
+  await login(page, "planta");
+  const url = await quickAdmission(page, "39", "3200");
+  await page.goto(`${url}?tab=neuro`);
+  const panel = page.locator("[data-panel=dxNeuro]");
+  await expect(panel.locator(".empty-state")).toContainText("Sin registros");
+
+  // La sugerencia solo abre el formulario precargado: cancelar no agrega nada.
+  const chip = panel.getByRole("button", { name: "Encefalopatía hipóxico-isquémica del recién nacido" });
+  await chip.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("#tl-title")).toHaveText("Agregar diagnóstico · Neurológico");
+  await expect(dialog.locator("#tlf-dx")).toHaveValue("Encefalopatía hipóxico-isquémica del recién nacido");
+  await expect(dialog.locator("#tlf-dx-hint")).toContainText("Del catálogo: CIE-10 P91.6");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+  await expect(panel.locator(".empty-state")).toBeVisible();
+
+  // Guardado desde la sugerencia: toma el código y la sugerencia deja de ofrecerse.
+  await chip.click();
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(panel.locator("tbody tr")).toHaveCount(1);
+  await expect(panel.locator("tbody")).toContainText("CIE-10 P91.6");
+  await expect(chip).toHaveCount(0);
+
+  // Texto libre: sin código.
+  await panel.getByRole("button", { name: "Agregar diagnóstico" }).click();
+  await dialog.locator("#tlf-dx").fill("Convulsiones neonatales");
+  await expect(dialog.locator("#tlf-dx-hint")).toContainText("texto libre");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await expect(panel.locator("tbody tr")).toHaveCount(2);
+  await expect(panel.locator("tbody")).toContainText("Texto libre, sin código");
+});
+
 test("tablas seriadas: velocidades calculadas y aviso fuera de la ventana", async ({ page }) => {
   test.setTimeout(90_000);
   await login(page, "planta");

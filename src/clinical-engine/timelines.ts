@@ -5,7 +5,9 @@ import {
   type RecordValue,
   type TimelineId,
   type TimelineRecord,
+  TIMELINES,
 } from "@/clinical-schema/timelines";
+import { catalogMatch } from "@/reference-data/diagnoses";
 import { dayOfLife } from "./hospitalization";
 
 // Normalización y avisos de las cronologías (portado de maqueta/timelines.js: normalize, issues).
@@ -46,6 +48,17 @@ export function normalizeRecord(
       break;
     default:
       out.day = day(r.date);
+  }
+  // Diagnóstico por sistema: el sistema lo fija la cronología; los códigos salen del catálogo y lo
+  // que no coincide queda como texto libre, sin códigos (D10). No se guardan: se derivan al leer.
+  const system = TIMELINES[id].system;
+  if (system) {
+    out.system = system;
+    const text = empty(r.dx) ? "" : String(r.dx).trim();
+    const m = catalogMatch(text);
+    out.dx = m ? m.label : text;
+    out.cie = m ? m.code : null;
+    out.snomed = m?.snomed ?? null;
   }
   return out;
 }
