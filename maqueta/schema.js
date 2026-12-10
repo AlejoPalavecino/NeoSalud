@@ -263,17 +263,11 @@
 
     // ---------- Cardiovascular ----------
     {
-      id: "h-cardio", tab: "cardio", title: "Ecocardiograma y ductus",
-      sub: "Cada respuesta abre solo lo que corresponde",
+      id: "h-cardio", tab: "cardio", title: "Cardiopatía congénita",
+      sub: "Una sola vez por paciente; ecocardiogramas, ductus y DVA van en la cronología de abajo",
       fields: [
-        { key: "cardio.echo", scope: "h", label: "Ecocardiograma realizado", type: "yesno", core: true },
         { key: "cardio.chd", scope: "h", label: "Cardiopatía congénita", type: "yesno", core: true },
-        { key: "cardio.chdDetail", scope: "h", label: "Cardiopatía (detalle)", type: "text", core: false, showIf: { key: "cardio.chd", eq: "Sí" } },
-        { key: "cardio.dap", scope: "h", label: "Ductus arterioso persistente", type: "yesno", core: true, showIf: { key: "cardio.echo", eq: "Sí" } },
-        { key: "cardio.dapMed", scope: "h", label: "Tratamiento farmacológico", type: "select", core: true,
-          options: ["No", "Ibuprofeno", "Indometacina", "Paracetamol", "Otro"], showIf: { key: "cardio.dap", eq: "Sí" } },
-        { key: "cardio.dapInvasive", scope: "h", label: "Cierre invasivo", type: "select", core: true,
-          options: ["No", "Ligadura quirúrgica", "Cierre percutáneo (cateterismo)"], showIf: { key: "cardio.dap", eq: "Sí" } }
+        { key: "cardio.chdDetail", scope: "h", label: "Cardiopatía (detalle)", type: "text", core: false, showIf: { key: "cardio.chd", eq: "Sí" } }
       ]
     },
 

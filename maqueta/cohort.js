@@ -504,6 +504,7 @@
     }
     if (!legacy("mriDone", "mri") && empty(h.neuro.mriDone)) h.neuro.mriDone = "No";
     demoNeuroImaging(p, ga);
+    demoCardio(p);
     if ((h.neuroImaging || []).length) set(h.neuro, "hydrocephalus", "No");
     set(h, "otherProcedures", "No");
     if (h.nec === "Sí") { set(h, "necStage", "II (confirmada)"); set(h, "necSurgery", "No"); }
@@ -543,6 +544,39 @@
         return r;
       });
     ["usDone", "cranialUs", "mriDone", "mri"].forEach((k) => delete n[k]);
+  }
+
+  // Evaluación cardiovascular de la demo (PED-11): «Ecocardiograma: Sí» pasa a eventos con fecha ficticia.
+  // Facundo Aguirre es el caso de aceptación: 3 ecocardiogramas y 2 ciclos de ibuprofeno; Alma Ríos
+  // suma HTP con DVA.
+  const CARDIO_DEMO = {
+    "NEO-2026-000014": [
+      [3, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 1, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
+      [6, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 2, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
+      [10, { echo: "Sí", dap: "No", ventDysf: "No", htp: "No", dva: "No", notes: "Ductus cerrado" }]
+    ],
+    "NEO-2026-000001": [
+      [1, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "No", ventDysf: "Sí", htp: "Sí", dva: "Sí", dvaDrugs: "Dopamina, milrinona" }],
+      [4, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 1, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
+      [20, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "Ligadura quirúrgica", ventDysf: "No", htp: "No", dva: "No" }]
+    ]
+  };
+  function demoCardio(p) {
+    const h = p.hosp;
+    const c = h.cardio || (h.cardio = {});
+    if (h.cardioEvents !== undefined) return;
+    const TLS = global.NEOSALUD_TIMELINES;
+    const drug = c.dapMed && c.dapMed !== "No" ? c.dapMed : "";
+    const plan = CARDIO_DEMO[p.id] || (c.echo === "Sí"
+      ? [[3, { echo: "Sí", dap: c.dap || "", ...(c.dap === "Sí" ? { dapTx: drug || "Ninguno", dapCycle: drug ? 1 : "", dapInvasive: c.dapInvasive || "No" } : {}),
+        ventDysf: "No", htp: "No", dva: "No" }]]
+      : []);
+    h.cardioEvents = plan.map(([day, rec], k) => {
+      const r = Object.assign({ id: `cardio-demo-${p.id}-${k}`, date: TLS.isoOf(p, day) }, rec);
+      TLS.TIMELINES.cardio.normalize(r, p);
+      return r;
+    });
+    ["echo", "dap", "dapMed", "dapInvasive"].forEach((k) => delete c[k]);
   }
 
   // Respuestas de la demo ficticia que se deducen de lo cargado (antes las completaba la app al abrir,

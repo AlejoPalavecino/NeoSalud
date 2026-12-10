@@ -73,6 +73,13 @@
     "Hipomagnesemia", "Hipermagnesemia", "Hipoglucemia", "Hiperglucemia"];
   const METAB_UNIT = { natremia: "mEq/L", calcemia: "mg/dL", fosfatemia: "mg/dL", magnesemia: "mg/dL", glucemia: "mg/dL" };
   const metabUnit = (alt) => { const k = Object.keys(METAB_UNIT).find((x) => String(alt || "").toLowerCase().endsWith(x)); return k ? METAB_UNIT[k] : ""; };
+  // Evaluación cardiovascular (PED-11, D9, D17): drogas del ductus con número de ciclo; el cierre
+  // invasivo va aparte. «Otro» ya cargado se conserva como valor cargado.
+  const DAP_DRUGS = ["Ninguno", "Ibuprofeno", "Paracetamol", "Indometacina"];
+  const DAP_INVASIVE = ["No", "Ligadura quirúrgica", "Cierre percutáneo (cateterismo)"];
+  const YN = ["No", "Sí"];
+  const isDrug = (v) => !!v && v !== "Ninguno";
+
   // Neuroimagen (PED-14, 10/12/2026): un estudio por fila. Los hallazgos de ecografía y RMN son los
   // de las preguntas anteriores; la TAC se describe como texto.
   const NEUROIMG_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
@@ -348,6 +355,41 @@
         : "")
     },
 
+    cardio: {
+      list: "cardioEvents", title: "Evaluación cardiovascular", item: "evento", addLabel: "Agregar evento",
+      sub: "Una fila por evaluación; ecocardiogramas, ciclos de tratamiento del ductus y DVA se calculan solos",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
+        { key: "echo", label: "Ecocardiograma", type: "select", options: YN },
+        { key: "dap", label: "Ductus arterioso persistente", type: "select", options: YN },
+        { key: "dapTx", label: "Tratamiento farmacológico del ductus", type: "select", options: DAP_DRUGS, showIf: (r) => r.dap === "Sí" },
+        { key: "dapCycle", label: "N.º de ciclo", type: "number", min: 1, max: 5, showIf: (r) => r.dap === "Sí" && isDrug(r.dapTx) },
+        { key: "dapInvasive", label: "Cierre invasivo", type: "select", options: DAP_INVASIVE, showIf: (r) => r.dap === "Sí" },
+        { key: "ventDysf", label: "Alteración de la función ventricular", type: "select", options: YN },
+        { key: "htp", label: "Hipertensión pulmonar (HTP)", type: "select", options: YN },
+        { key: "dva", label: "Requiere drogas vasoactivas (DVA)", type: "select", options: YN },
+        { key: "dvaDrugs", label: "¿Cuáles?", type: "text", showIf: (r) => r.dva === "Sí" },
+        { key: "notes", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Eco", (r) => dash(r.echo)],
+        ["Ductus", (r) => (r.dap === "Sí"
+          ? ["Sí", isDrug(r.dapTx) ? `${r.dapTx}${r.dapCycle ? ` ciclo ${r.dapCycle}` : " (sin n.º de ciclo)"}` : "", r.dapInvasive && r.dapInvasive !== "No" ? r.dapInvasive : ""].filter(Boolean).join(" · ")
+          : dash(r.dap))],
+        ["Función ventricular / HTP", (r) => `${r.ventDysf === "Sí" ? "Alterada" : r.ventDysf === "No" ? "Normal" : "—"} / ${dash(r.htp)}`],
+        ["DVA", (r) => (r.dva === "Sí" ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}` : dash(r.dva))],
+        ["Observaciones", (r) => dash(r.notes)]
+      ],
+      normalize: (r, p) => { r.day = dayOf(p, r.date); },
+      issues: (list) => undatedIssue("Evento")(list)
+        .concat(list.filter((r) => r.dap === "Sí" && isDrug(r.dapTx) && !r.dapCycle && !r.migrated).map((r) => [r.id, `Día ${dash(r.day)}: tratamiento del ductus sin n.º de ciclo`])),
+      legacyNote: (p) => ((p.hosp.cardio || {}).echo === "No"
+        ? "Dato anterior a la cronología: ecocardiograma «no realizado». Se conserva tal cual; si se hizo después, agregá el evento."
+        : "")
+    },
+
     neuroimg: {
       list: "neuroImaging", title: "Neuroimagen", item: "estudio", addLabel: "Agregar estudio",
       sub: "Una fila por estudio; el peor hallazgo y los totales por tipo se calculan solos",
@@ -551,5 +593,5 @@
     }
   }
 
-  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, METAB_ALTERATIONS, metabUnit, NEUROIMG_TYPES, findingOf, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
+  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, isDrug, METAB_ALTERATIONS, metabUnit, NEUROIMG_TYPES, findingOf, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
 })(window);

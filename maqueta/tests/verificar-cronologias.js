@@ -53,5 +53,18 @@ eq("RMN: rango explícito", ni([MRI("LMPV quística"), MRI("Hemorragia parenquim
 eq("LMPV en RMN cuenta como LPV", ni([US("Sin hallazgos"), MRI("LMPV focal")]).lpv, "Sí");
 eq("TAC: se cuenta, no aporta hallazgo", [ni([{ type: "Tomografía de cráneo", ctFinding: "texto" }]).ctCount, ni([{ type: "Tomografía de cráneo", ctFinding: "texto" }]).hiv], [1, ""]);
 
+// ---- Evaluación cardiovascular (PED-11, D17, D19) ----
+const cv = (list) => ENG.deriveCardio(pt({ cardioEvents: list }));
+const ibu = (dapCycle) => ({ echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle });
+const acept = cv([ibu(1), ibu(2), { echo: "Sí", dap: "No" }]);
+eq("aceptación: 3 ecocardiogramas y 2 ciclos", [acept.echoCount, acept.cycles, acept.dap], [3, 2, "Sí"]);
+eq("el mismo ciclo en dos eventos cuenta una vez", cv([ibu(1), ibu(1)]).cycles, 1);
+eq("misma n.º con otra droga son ciclos distintos", cv([ibu(1), { dap: "Sí", dapTx: "Paracetamol", dapCycle: 1 }]).cycles, 2);
+eq("droga migrada sin n.º: no es ciclo y se avisa", [cv([{ dap: "Sí", dapTx: "Ibuprofeno" }]).cycles, cv([{ dap: "Sí", dapTx: "Ibuprofeno" }]).uncycled], [0, true]);
+eq("«Ninguno» no es tratamiento", cv([{ dap: "Sí", dapTx: "Ninguno" }]).drugs, []);
+eq("sin eventos: DAP, HTP y DVA sin dato", [cv([]).dap, cv([]).htp, cv([]).dva], ["", "", ""]);
+eq("cierre invasivo registrado", cv([{ dap: "Sí", dapInvasive: "No" }, { dap: "Sí", dapInvasive: "Ligadura quirúrgica" }]).invasive, "Ligadura quirúrgica");
+eq("DVA con drogas", [cv([{ dva: "Sí", dvaDrugs: "Dopamina" }, { dva: "No" }]).dva, cv([{ dva: "Sí", dvaDrugs: "Dopamina" }]).dvaDrugs], ["Sí", ["Dopamina"]]);
+
 console.log(`Cronologías: ${total} casos · ${fails ? fails + " diferencias" : "todos coinciden"}`);
 process.exit(fails ? 1 : 0);

@@ -534,6 +534,32 @@
     };
   }
 
+  // Evaluación cardiovascular (PED-11, D17, D19). Los ciclos son pares droga + n.º distintos: un
+  // tratamiento sin número no se cuenta como ciclo. Los días con DVA no se calculan (D19).
+  function deriveCardio(p) {
+    const ev = (p.hosp && p.hosp.cardioEvents) || [];
+    const ever = (key) => (ev.some((r) => r[key] === "Sí") ? "Sí" : ev.some((r) => r[key] === "No") ? "No" : "");
+    const isDrug = (v) => !!v && v !== "Ninguno";
+    const treated = ev.filter((r) => r.dap === "Sí" && isDrug(r.dapTx));
+    const cycles = new Set(treated.filter((r) => r.dapCycle !== "" && r.dapCycle !== undefined && r.dapCycle !== null).map((r) => `${r.dapTx}#${r.dapCycle}`));
+    const drugs = [...new Set(treated.map((r) => r.dapTx))];
+    const invasive = ev.map((r) => r.dapInvasive).filter((v) => v && v !== "No");
+    const dvaDrugs = [...new Set(ev.filter((r) => r.dva === "Sí" && r.dvaDrugs).map((r) => r.dvaDrugs))];
+    return {
+      count: ev.length,
+      echoCount: ev.filter((r) => r.echo === "Sí").length,
+      dap: ever("dap"),
+      cycles: cycles.size,
+      uncycled: treated.some((r) => r.dapCycle === "" || r.dapCycle === undefined || r.dapCycle === null),
+      drugs,
+      invasive: invasive.length ? [...new Set(invasive)].join(", ") : ev.some((r) => r.dapInvasive === "No") ? "No" : "",
+      ventDysf: ever("ventDysf"),
+      htp: ever("htp"),
+      dva: ever("dva"),
+      dvaDrugs
+    };
+  }
+
   // Neuroimagen (PED-14, D18). El peor hallazgo sale de una tabla de rango explícita; «Pendiente»
   // no es hallazgo. HIV, HIV grave y LPV se calculan sobre todos los estudios, no sobre el peor.
   const US_RANK = ["Sin hallazgos", "Otro hallazgo", "Leucomalacia periventricular", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV"];
@@ -738,6 +764,7 @@
       catheters: String((p.hosp.catheters || []).length),
       ropExams: String((p.hosp.ropExams || []).length),
       metabEvents: String((p.hosp.metabEvents || []).length),
+      cardioEvents: JSON.stringify((p.hosp.cardioEvents || []).map((r) => [r.date, r.echo, r.dap, r.dapTx, r.dapCycle, r.dapInvasive, r.ventDysf, r.htp, r.dva, r.dvaDrugs])),
       neuroImaging: JSON.stringify((p.hosp.neuroImaging || []).map((r) => [r.date, r.type, r.usFinding, r.mriFinding, r.ctFinding])),
       sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | ")
     };
@@ -753,6 +780,7 @@
     sysDiagnoses: "Diagnósticos por sistema",
     metabEvents: "Alteraciones metabólicas",
     neuroImaging: "Neuroimagen",
+    cardioEvents: "Evaluación cardiovascular",
     tempC: "Temperatura ingreso (°C)",
     birthWeight: "Peso al nacer (g)",
     gaWeeks: "Edad gestacional (sem)",
@@ -1110,6 +1138,14 @@
     ["hipoglucemia_tratamiento_ev", "Hipoglucemia con tratamiento EV", "Algún evento de hipoglucemia con bolo EV de dextrosa o aumento del flujo de glucosa", (p) => deriveMetabolic(p).hypoIvTreated],
     ["hiperglucemia_insulina", "Hiperglucemia con insulina", "Algún evento de hiperglucemia que requirió insulina", (p) => deriveMetabolic(p).hyperInsulin],
     ["alteraciones_metabolicas", "Alteraciones metabólicas (recuento)", "Eventos por alteración, «Alteración: n»", (p) => Object.entries(deriveMetabolic(p).byAlteration).map(([k, n]) => `${k}: ${n}`).join("; ")],
+    ["ecocardiogramas", "Ecocardiogramas (n)", "Eventos de la evaluación cardiovascular con ecocardiograma", (p) => { const c = deriveCardio(p); return c.count ? c.echoCount : ""; }],
+    ["dap", "DAP (alguna vez)", "Algún evento con ductus «Sí»; «No» solo si algún evento lo responde y ninguno dice «Sí»", (p) => deriveCardio(p).dap],
+    ["dap_ciclos", "Ciclos de tratamiento del DAP", "Pares droga + n.º de ciclo distintos; un tratamiento sin n.º no se cuenta", (p) => { const c = deriveCardio(p); return c.dap === "Sí" ? c.cycles : ""; }],
+    ["dap_drogas", "Drogas usadas para el DAP", "Drogas distintas registradas en los eventos con ductus", (p) => deriveCardio(p).drugs.join("; ")],
+    ["dap_cierre_invasivo", "Cierre invasivo del DAP", "Ligadura quirúrgica o cierre percutáneo registrado en algún evento", (p) => deriveCardio(p).invasive],
+    ["funcion_ventricular_alterada", "Alteración de la función ventricular", "Algún evento con función ventricular alterada", (p) => deriveCardio(p).ventDysf],
+    ["htp", "Hipertensión pulmonar (alguna vez)", "Algún evento con HTP", (p) => deriveCardio(p).htp],
+    ["dva", "Drogas vasoactivas (alguna vez)", "Algún evento que requirió DVA (los días no se calculan, D19)", (p) => deriveCardio(p).dva],
     ["ecografias_cerebrales", "Ecografías cerebrales (n)", "Estudios de neuroimagen de tipo ecografía", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.usCount : ""; }],
     ["rmn_cerebrales", "Resonancias magnéticas (n)", "Estudios de neuroimagen de tipo RMN", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.mriCount : ""; }],
     ["tac_craneo", "Tomografías de cráneo (n)", "Estudios de neuroimagen de tipo TAC (el hallazgo es texto libre y no se exporta)", (p) => { const n = deriveNeuroImaging(p); return n.count ? n.ctCount : ""; }],
@@ -1298,6 +1334,14 @@
     const c = deriveCatheters(p);
     const metab = deriveMetabolic(p);
     const ni = deriveNeuroImaging(p);
+    const cv = deriveCardio(p);
+    const cardioTxt = cv.count
+      ? [`Ecocardiogramas: ${cv.echoCount}`,
+        `DAP: ${cv.dap || "sin responder"}${cv.dap === "Sí" ? ` (tratamiento: ${cv.drugs.length ? cv.drugs.join(", ").toLowerCase() : "sin tratamiento farmacológico registrado"}${cv.cycles ? `; ${cv.cycles} ${cv.cycles === 1 ? "ciclo" : "ciclos"}` : ""}${cv.uncycled ? "; tratamiento farmacológico sin n.º de ciclo" : ""}; cierre invasivo: ${cv.invasive || "sin responder"})` : ""}`,
+        `Alteración de la función ventricular: ${cv.ventDysf || "sin responder"}`,
+        `HTP: ${cv.htp || "sin responder"}`,
+        `DVA: ${cv.dva || "sin responder"}${cv.dvaDrugs.length ? ` (${cv.dvaDrugs.join(", ")})` : ""}`].join(" | ")
+      : ((p.hosp || {}).cardio || {}).echo === "No" ? "Ecocardiograma no realizado (registro anterior)" : "Sin evaluaciones registradas";
     const neuro0 = (p.hosp && p.hosp.neuro) || {};
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     const neuroTxt = ni.count
@@ -1386,7 +1430,7 @@
       `DBP Jensen: ${r.jensen} | DBP Bancalari: ${r.bancalari}.`,
       "",
       "5. EVOLUCIÓN CARDIOVASCULAR",
-      `Ecocardiograma: ${fieldText(p, "cardio.echo")}${h.cardio.echo === "Sí" ? ` | Cardiopatía congénita: ${fieldText(p, "cardio.chd")} | DAP: ${fieldText(p, "cardio.dap")}` : ""}${h.cardio.dap === "Sí" ? ` (tratamiento: ${fieldText(p, "cardio.dapMed")}; cierre invasivo: ${fieldText(p, "cardio.dapInvasive")})` : ""}.`,
+      `Cardiopatía congénita: ${fieldText(p, "cardio.chd")}${(p.hosp.cardio || {}).chd === "Sí" && (p.hosp.cardio || {}).chdDetail ? ` (${p.hosp.cardio.chdDetail})` : ""}. ${cardioTxt}.`,
       "",
       "6. EVOLUCIÓN INFECCIOSA",
       `Sepsis precoz: ${fieldText(p, "earlySepsis")}${h.earlySepsis === "Sí" ? ` (${fieldText(p, "earlySepsisCulture")}${h.earlySepsisGerm ? ", " + h.earlySepsisGerm : ""})` : ""}.`,
@@ -1509,8 +1553,10 @@
     const hivSevere = tally((p) => cranialUsOutcome(p, "hivSevere"));
     // NEC: solo una respuesta explícita es dato; vacío es deuda de registro.
     const nec = tally((p) => (p.hosp.nec === "Sí" ? true : p.hosp.nec === "No" ? false : null));
+    // DAP: entre los que tuvieron al menos un ecocardiograma en la cronología.
     const dap = tally((p) => {
-      if (p.hosp.cardio.echo === "Sí") return p.hosp.cardio.dap === "Sí";
+      const cv = deriveCardio(p);
+      if (cv.echoCount) return cv.dap === "Sí";
       const ga = num(p.gaWeeks);
       if (ga !== null && ga >= 35) return "na";
       return null;
@@ -1618,6 +1664,7 @@
     deriveNutrition,
     deriveMetabolic,
     deriveNeuroImaging,
+    deriveCardio,
     deriveCatheters,
     deriveRopWorst,
     admissionSnapshot,

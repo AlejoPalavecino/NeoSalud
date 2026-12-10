@@ -163,6 +163,20 @@
         });
     }
     if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo") h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
+    // Cardiovascular (PED-11, 10/12/2026): «Ecocardiograma: Sí» pasa a un evento sin fecha con el ductus,
+    // la droga (sin n.º de ciclo: no se inventa, D17) y el cierre invasivo cargados. «No» queda como dato
+    // anterior. La cardiopatía congénita sigue siendo una pregunta por paciente (D16).
+    const c = h.cardio;
+    if (c && c.echo === "Sí") {
+      const ev = h.cardioEvents || (h.cardioEvents = []);
+      const id = `cardio-mig-${p.id}`;
+      if (!ev.some((r) => r.id === id)) {
+        ev.push({ id, date: "", day: "", echo: "Sí", dap: c.dap || "", dapTx: c.dapMed === "No" ? "Ninguno" : c.dapMed || "",
+          dapInvasive: c.dapInvasive || "", migrated: true });
+      }
+      ["echo", "dap", "dapMed", "dapInvasive"].forEach((k) => delete c[k]);
+    }
+    if (c) ["echo", "dap", "dapMed", "dapInvasive"].forEach((k) => { if (c[k] === "") delete c[k]; });
     // Fototerapia pasó a ser rama de «Hiperbilirrubinemia» (10/12/2026). Con fototerapia «Sí» la
     // hiperbilirrubinemia está implícita; con «No» no se deduce nada y queda sin responder.
     if (h.hyperbili === undefined && h.phototherapy === "Sí") h.hyperbili = "Sí";
@@ -1328,7 +1342,7 @@
   const HE_TABS = [
     { id: "resumen", label: "Resumen" },
     { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }, { id: "dxResp" }] },
-    { id: "cardio", label: "Cardiovascular", panels: [{ id: "dxCardio" }] },
+    { id: "cardio", label: "Cardiovascular", panels: [{ id: "cardio" }, { id: "dxCardio" }] },
     { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
     { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries" }] },
     { id: "prematurez", label: "Prematurez", applies: "preterm", panels: [{ id: "labs", when: "biweeklyLabs" }, { id: "rop", when: "ropScreening" }] },
@@ -1481,7 +1495,7 @@
     const val = (v, alt = "sin responder") => (v === "" || v === undefined || v === null ? alt : v);
     const facts = {
       respiratorio: [`Soporte ${isActive(p) ? "actual" : "al egreso"}: ${val(respCurrent(p), "sin registro")}`, `Oxígeno ${resp.totals.o2} d · VMC ${resp.totals.vmc} d`, `DBP (Jensen): ${resp.jensen}`],
-      cardio: [`Ecocardiograma: ${val(h.cardio && h.cardio.echo)}`, `Ductus: ${val(h.cardio && h.cardio.dap)}${h.cardio && h.cardio.dapMed && h.cardio.dapMed !== "No" ? ` · ${h.cardio.dapMed}` : ""}`],
+      cardio: (() => { const cv = ENG.deriveCardio(p); return [`Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo === "No" ? "no realizado" : "0")}`, `Ductus: ${val(cv.dap)}${cv.cycles ? ` · ${cv.cycles} ciclo(s)` : ""}`]; })(),
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
