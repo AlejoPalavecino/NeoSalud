@@ -682,7 +682,8 @@
       nutrEvents: String((p.hosp.nutrEvents || []).length),
       iaasEpisodes: String((p.hosp.iaasEpisodes || []).length),
       catheters: String((p.hosp.catheters || []).length),
-      ropExams: String((p.hosp.ropExams || []).length)
+      ropExams: String((p.hosp.ropExams || []).length),
+      sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | ")
     };
     if (S) {
       for (const sec of [...S.HOSP_SECTIONS, ...S.DISCHARGE_SECTIONS]) {
@@ -693,6 +694,7 @@
   }
 
   const FIELD_LABELS = {
+    sysDiagnoses: "Diagnósticos por sistema",
     tempC: "Temperatura ingreso (°C)",
     birthWeight: "Peso al nacer (g)",
     gaWeeks: "Edad gestacional (sem)",
@@ -816,6 +818,28 @@
   function dxMissingSnomed(p) {
     return ((p.admission || {}).diagnoses || []).filter((c) => !dxInfo(p, c).snomed);
   }
+
+  // Diagnósticos por sistema (MEC-A), en el orden de las pestañas y sin repetidos: se omite lo que
+  // ya figura por código en «skipCodes» y los textos iguales dentro del mismo sistema.
+  function systemDiagnoses(p, skipCodes) {
+    const TLS = global.NEOSALUD_TIMELINES;
+    const systems = TLS && TLS.DX_SYSTEMS ? TLS.DX_SYSTEMS.map((d) => d[1]) : [];
+    const fold = (t) => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
+    const skip = new Set((skipCodes || []).filter(Boolean));
+    const recs = [...((p.hosp && p.hosp.sysDiagnoses) || [])].sort((a, b) => (Number(a.day) || 0) - (Number(b.day) || 0));
+    return systems.map((system) => {
+      const seen = new Set();
+      const items = recs.filter((r) => r.system === system && r.dx).filter((r) => {
+        const k = r.cie || `txt:${fold(r.dx)}`;
+        if (skip.has(r.cie) || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
+      return { system, items };
+    }).filter((g) => g.items.length);
+  }
+
+  const sysDxText = (r) => `${r.dx}${r.cie ? ` (CIE-10 ${r.cie})` : " (texto libre)"}`;
 
   function lookupDx(code, p) {
     const d = dxInfo(p, code);
@@ -1024,6 +1048,9 @@
     ["dia_inicio_enteral", "Día de inicio enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.enteralStartDay === null ? "" : n.enteralStartDay; }],
     ["dia_100cc_kg", "Día de 100 cc/kg/día enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.day100cc === null ? "" : n.day100cc; }],
     ["dia_inicio_probioticos", "Día de inicio de probióticos", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.probioticsDay === null ? "" : n.probioticsDay; }],
+    // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
+    ["diagnosticos_por_sistema", "Diagnósticos por sistema (internación)", "Diagnósticos agregados en las pestañas de hospitalización",
+      (p) => systemDiagnoses(p).map((g) => g.items.map((r) => `${g.system}: ${sysDxText(r)}`).join("; ")).join("; ")],
     ["estadia_dias", "Días de internación", "Ingreso a egreso (o a la fecha de corte)", (p) => getPatientStayDays(p)],
     ["estado", "Estado", "Internado, egresado o fallecido", (p) => p.status || ""]
   ];
@@ -1236,7 +1263,13 @@
 
     const perinatal = S ? twoColumnTable(schemaPairs(p, S.ADMISSION_SECTIONS.filter((sec) => ["embarazo", "serologias", "parto"].includes(sec.id)))) : "";
     const admDx = p.admission.diagnoses || [];
-    const dxOut = (d.diagnoses && d.diagnoses.length ? d.diagnoses : admDx).map((code, i) => `${i + 1}. ${lookupDx(code, p)}`).join("\n");
+    const dxCodes = d.diagnoses && d.diagnoses.length ? d.diagnoses : admDx;
+    const dxOut = dxCodes.map((code, i) => `${i + 1}. ${lookupDx(code, p)}`).join("\n");
+    // Punto 11 (spec 12, PED-17): suma los diagnósticos agregados en cada pestaña, sin repetir los de arriba.
+    const sysGroups = systemDiagnoses(p, dxCodes.map((code) => dxInfo(p, code).cie));
+    const sysOut = sysGroups.length
+      ? ["", "", "Diagnósticos durante la internación, por sistema:", ...sysGroups.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`)].join("\n")
+      : "";
 
     const outcome = deceased
       ? [
@@ -1296,7 +1329,7 @@
       ...outcome,
       "",
       "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
-      dxOut || "1. Sin diagnósticos consignados.",
+      (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
       "",
       deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",
       deceased ? `${valOrMissing(d.indications)}` : `Medicación: ${valOrMissing(d.medications)}`,
@@ -1466,6 +1499,7 @@
   }
 
   global.NEOSALUD_ENGINE = {
+    systemDiagnoses,
     deriveLevelDays,
     deriveAntibioticDays,
     buildExportTable,

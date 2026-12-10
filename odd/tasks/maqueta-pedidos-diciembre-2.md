@@ -62,9 +62,9 @@ Devolución del 10/12/2026. El usuario aprobó D8–D13 el mismo día y pidió a
 
 ### TASK-006 — Punto 11 de la epicrisis y exportación con los diagnósticos por sistema (PED-17 parcial)
 
-- **State:** PLANNED
+- **State:** DONE
 - **Depends on:** TASK-005
 - **Owner:** orchestrator
 - **Acceptance:** El punto 11 conserva los diagnósticos de egreso (o de ingreso) y suma debajo los de MEC-A agrupados por sistema, sin repetir un código ya listado ni un texto libre repetido. Agregar o quitar uno marca la epicrisis como desactualizada. La exportación suma una columna derivada con sistema y diagnóstico (sin observaciones, que son texto libre).
-- **Evidence:** —
+- **Evidence:** Navegador (localhost:5180), motor sobre la demo. Punto 11 de Agustina Medina: egreso P21.0 y P91.6, y debajo «Diagnósticos durante la internación, por sistema»: Respiratorio P29.3 y Neurológico «Convulsiones neonatales (texto libre)»; la EHI no se repite porque ya figura arriba por código. Mateo Cabrera, tras quitar la neumonía libre: solo P24.0 respiratorio y Chagas congénito infeccioso. Alma Ríos sin diagnósticos por sistema → punto 11 sin cambios. Juan Cruz Martínez: «Generar epicrisis» y luego un diagnóstico cardiovascular → banner «Epicrisis desfasada: cambió Diagnósticos por sistema…» (`epicrisisSnapshot.sysDiagnoses`). Exportación anonimizada: columna `diagnosticos_por_sistema` con sistema, diagnóstico y código o «texto libre», sin observaciones. Guía de la maqueta actualizada (§3.4). Consola sin errores; `verificar-calculadoras.js` verde; contraste 93/272 (sin cambios de conteo).
 - **Blocker:** none
