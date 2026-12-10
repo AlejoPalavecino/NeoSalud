@@ -41,6 +41,12 @@ export type ClinicalRecord = {
   /** Registros de cada cronología, incluidos los diagnósticos por sistema (dxResp, dxCardio…). */
   timelines: Readonly<Record<TimelineId, readonly NormalizedRecord[]>>;
   coverage: { resp: string | null; nutr: string | null; iaas: string | null };
+  /**
+   * Respuestas a preguntas que pasaron a cronología (MEC-B) y no se convirtieron en evento: «No»,
+   * «Desconocido», «No aplica»… Se conservan tal cual (docs/12 D14). Claves: hypoglycemia,
+   * cardio.echo, neuro.usDone, neuro.mriDone.
+   */
+  prior?: Readonly<Record<string, string>>;
 };
 
 export function val(rec: ClinicalRecord, key: string): FieldValue {

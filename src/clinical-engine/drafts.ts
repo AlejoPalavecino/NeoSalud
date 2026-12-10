@@ -24,7 +24,8 @@ import {
   type StayInput,
 } from "./hospitalization";
 import { calcKaiser } from "./kaiser";
-import { clinicalContext } from "./context";
+import { deriveCardio, deriveMetabolic, deriveNeuroImaging, priorAnswer } from "./event-systems";
+import { clinicalContext, timelineContext } from "./context";
 import { dec, fieldIs, fieldText, sexLabel, valOrMissing, type ClinicalRecord } from "./record";
 import { birthSizeLines, calcCrib2, calcNeocosur, hypertensiveDisorders } from "./scores";
 
@@ -184,7 +185,16 @@ function schemaPairs(rec: ClinicalRecord, sections: readonly Section[]): [string
   const pairs: [string, string][] = [];
   for (const sec of sections)
     for (const f of sec.fields) {
-      if (!fieldVisible(rec.values, f, { kaiser: true, neocosur: true, lt36: true, preterm: true })) continue;
+      if (
+        !fieldVisible(rec.values, f, {
+          kaiser: true,
+          neocosur: true,
+          lt36: true,
+          preterm: true,
+          ...timelineContext(rec.timelines),
+        })
+      )
+        continue;
       if (isEmpty(rec.values[f.key]) && !f.core) continue;
       pairs.push([f.label, fieldText(rec, f.key)]);
     }
@@ -554,6 +564,58 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
       ];
 
   const ddv = (x: number | null) => (x !== null ? "DDV " + x : "Sin dato");
+
+  // MEC-B (docs/12 corte 3): cardiovascular, neuroimagen y metabólico salen de sus cronologías; una
+  // respuesta anterior que no pasó a evento se muestra como «registro anterior» (D14).
+  const cv = deriveCardio(rec);
+  const priorEcho = priorAnswer(rec, "cardio.echo");
+  const cardioTxt = cv.count
+    ? [
+        `Ecocardiogramas: ${cv.echoCount}`,
+        `DAP: ${cv.dap || "sin responder"}${
+          cv.dap === "Sí"
+            ? ` (tratamiento: ${cv.drugs.length ? cv.drugs.join(", ").toLowerCase() : "sin tratamiento farmacológico registrado"}${
+                cv.cyclesKnown
+                  ? `; ${cv.cycles} ${cv.cycles === 1 ? "ciclo" : "ciclos"}`
+                  : cv.uncycled
+                    ? "; tratamiento farmacológico sin n.º de ciclo"
+                    : "; tratamiento sin responder en algún evento"
+              }; cierre invasivo: ${cv.invasive || "sin responder"})`
+            : ""
+        }`,
+        `Alteración de la función ventricular: ${cv.ventDysf || "sin responder"}`,
+        `HTP: ${cv.htp || "sin responder"}`,
+        `DVA: ${cv.dva || "sin responder"}${cv.dvaDrugs.length ? ` (${cv.dvaDrugs.join(", ")})` : ""}`,
+      ].join(" | ")
+    : priorEcho
+      ? `Sin evaluaciones (registro anterior: ecocardiograma realizado ${priorEcho})`
+      : "Sin evaluaciones registradas";
+  const ni = deriveNeuroImaging(rec);
+  const plural = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  const priorUs = priorAnswer(rec, "neuro.usDone");
+  const priorMri = priorAnswer(rec, "neuro.mriDone");
+  const neuroTxt = ni.count
+    ? [
+        ni.usCount
+          ? `${plural(ni.usCount, "ecografía cerebral", "ecografías cerebrales")} (peor hallazgo: ${ni.worstUs || "sin informar"})`
+          : "",
+        ni.mriCount
+          ? `${plural(ni.mriCount, "RMN", "RMN")} (peor hallazgo: ${ni.worstMri || "sin informar"})`
+          : "",
+        ni.ctCount ? plural(ni.ctCount, "TAC de cráneo", "TAC de cráneo") : "",
+      ]
+        .filter(Boolean)
+        .join("; ")
+    : priorUs || priorMri
+      ? `sin estudios (registro anterior: ecografía cerebral realizada ${priorUs || "sin responder"}; RMN realizada ${priorMri || "sin responder"})`
+      : "sin estudios registrados";
+  const metab = deriveMetabolic(rec);
+  const priorHypo = priorAnswer(rec, "hypoglycemia");
+  const metabTxt = metab.count
+    ? `${metab.summary}${metab.hypoEver === "Sí" ? `; hipoglucemia con tratamiento EV: ${metab.hypoIvTreated || "sin responder"}` : ""}${metab.byAlteration.Hiperglucemia ? `; hiperglucemia con insulina: ${metab.hyperInsulin || "sin responder"}` : ""}`
+    : priorHypo
+      ? `sin eventos (registro anterior: hipoglucemia ${priorHypo})`
+      : "sin registros";
   const nutrLine = t.nutr.length
     ? `Días de NPT: ${n.nptDays} d | Inicio enteral: ${ddv(n.enteralStartDay)} | 100 cc/kg/d: ${ddv(n.day100cc)} | Fortificación: ${ddv(n.fortificationDay)}${n.probioticsDay !== null ? ` | Probióticos: DDV ${n.probioticsDay}` : ""}.`
     : "Sin eventos nutricionales registrados.";
@@ -631,7 +693,7 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     `DBP Jensen: ${r.jensen} | DBP Bancalari: ${r.bancalari}.`,
     "",
     "5. EVOLUCIÓN CARDIOVASCULAR",
-    `Ecocardiograma: ${fieldText(rec, "cardio.echo")}${v["cardio.echo"] === "Sí" ? ` | Cardiopatía congénita: ${fieldText(rec, "cardio.chd")} | DAP: ${fieldText(rec, "cardio.dap")}` : ""}${v["cardio.dap"] === "Sí" ? ` (tratamiento: ${fieldText(rec, "cardio.dapMed")}; cierre invasivo: ${fieldText(rec, "cardio.dapInvasive")})` : ""}.`,
+    `Cardiopatía congénita: ${fieldText(rec, "cardio.chd")}${v["cardio.chd"] === "Sí" && !isEmpty(v["cardio.chdDetail"]) ? ` (${String(v["cardio.chdDetail"])})` : ""}. ${cardioTxt}.`,
     "",
     "6. EVOLUCIÓN INFECCIOSA",
     `Sepsis precoz: ${fieldText(rec, "earlySepsis")}${v.earlySepsis === "Sí" ? ` (${fieldText(rec, "earlySepsisCulture")}${v.earlySepsisGerm ? ", " + String(v.earlySepsisGerm) : ""})` : ""}.`,
@@ -643,12 +705,14 @@ export function generateEpicrisisDraft(rec: ClinicalRecord, asOf: string): strin
     `Peso mínimo: ${valOrMissing(v.minWeight, "g")}${!isEmpty(v.minWeightDay) ? ` (DDV ${String(v.minWeightDay)})` : ""}. NEC: ${fieldText(rec, "nec")}${v.nec === "Sí" ? ` (Bell ${fieldText(rec, "necStage")}; cirugía: ${fieldText(rec, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(rec, "sip")}.`,
     "",
     "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-    `Apneas: ${fieldText(rec, "neuro.apnea")} | Convulsiones: ${fieldText(rec, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(rec, "neuro.therapeuticHypothermia")} | Ecografía cerebral: ${fieldText(rec, "neuro.cranialUs")} | RMN: ${fieldText(rec, "neuro.mri")}.`,
+    `Apneas: ${fieldText(rec, "neuro.apnea")} | Convulsiones: ${fieldText(rec, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(rec, "neuro.therapeuticHypothermia")}.`,
+    `Neuroimagen: ${neuroTxt}.`,
     `Hidrocefalia: ${fieldText(rec, "neuro.hydrocephalus")}${v["neuro.hydrocephalus"] === "Sí" ? ` (${fieldText(rec, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
     "",
     "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
     `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${t.tx.length || "sin registros"}.`,
     `Procedimientos quirúrgicos: ${surgTxt}`,
+    `Alteraciones metabólicas: ${metabTxt}.`,
     "",
     ...outcome,
     "",
@@ -680,12 +744,19 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   iaasEpisodes: "Episodios infecciosos",
   catheters: "Catéteres",
   ropExams: "Controles de ROP",
+  metabEvents: "Alteraciones metabólicas",
+  neuroImaging: "Neuroimagen",
+  cardioEvents: "Evaluación cardiovascular",
   jensen: "Clasificación DBP Jensen",
   nptDays: "Días de NPT",
 };
 
 const asText = (x: unknown) =>
   x === null || x === undefined ? "" : Array.isArray(x) ? x.join(",") : String(x);
+
+/** Contenido de una cronología para el desfasaje: un cambio en cualquier evento cuenta (no solo cuántos). */
+const eventSnapshot = (list: readonly NormalizedRecord[], keys: readonly string[]) =>
+  JSON.stringify(list.map((r) => keys.map((k) => (isEmpty(r[k]) ? "" : r[k]))));
 
 export function admissionSnapshot(rec: ClinicalRecord): Snapshot {
   const snap: Snapshot = {};
@@ -709,6 +780,34 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
     iaasEpisodes: String(rec.timelines.iaas.length),
     catheters: String(rec.timelines.cath.length),
     ropExams: String(rec.timelines.rop.length),
+    metabEvents: eventSnapshot(rec.timelines.metab, [
+      "date",
+      "alteration",
+      "bolus",
+      "flowUp",
+      "glucagon",
+      "insulin",
+      "labValue",
+    ]),
+    cardioEvents: eventSnapshot(rec.timelines.cardio, [
+      "date",
+      "echo",
+      "dap",
+      "dapTx",
+      "dapCycle",
+      "dapInvasive",
+      "ventDysf",
+      "htp",
+      "dva",
+      "dvaDrugs",
+    ]),
+    neuroImaging: eventSnapshot(rec.timelines.neuroimg, [
+      "date",
+      "type",
+      "usFinding",
+      "mriFinding",
+      "ctFinding",
+    ]),
     sysDiagnoses: systemDiagnoses(rec)
       .map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`)
       .join(" | "),
@@ -723,14 +822,19 @@ export type DraftDiff = { field: string; label: string; prev: string; curr: stri
 /** Campos cuyo valor cambió desde el snapshot del borrador. */
 export function computeDraftDiff(previous: Snapshot | null, current: Snapshot): DraftDiff[] {
   if (!previous) return [];
-  return Object.keys(current)
-    .filter((k) => (previous[k] ?? "") !== (current[k] ?? ""))
-    .map((k) => ({
-      field: k,
-      label: SNAPSHOT_LABELS[k] ?? FIELD_BY_KEY.get(k)?.label ?? k,
-      prev: previous[k] || MISSING,
-      curr: current[k] || MISSING,
-    }));
+  return (
+    Object.keys(current)
+      // Un dato que la foto del borrador no tenía (p. ej. una cronología del corte 3) no es un cambio:
+      // un documento firmado antes no queda desfasado por un cambio de formato.
+      .filter((k) => k in previous)
+      .filter((k) => (previous[k] ?? "") !== (current[k] ?? ""))
+      .map((k) => ({
+        field: k,
+        label: SNAPSHOT_LABELS[k] ?? FIELD_BY_KEY.get(k)?.label ?? k,
+        prev: previous[k] || MISSING,
+        curr: current[k] || MISSING,
+      }))
+  );
 }
 
 /** Al regenerar, conserva las líneas «Etiqueta: valor» que el profesional ya completó. */
@@ -791,7 +895,7 @@ export function epicrisisMissingItems(rec: ClinicalRecord, text: string): string
  */
 export function epicrisisUnanswered(rec: ClinicalRecord): { key: string; label: string }[] {
   if (rec.status === "hospitalizado" || rec.status === "ingreso_incompleto") return [];
-  const ctx = clinicalContext(rec.values);
+  const ctx = { ...clinicalContext(rec.values), ...timelineContext(rec.timelines) };
   return DISCHARGE_SECTIONS.flatMap((sec) => sec.fields)
     .filter(
       (f) =>

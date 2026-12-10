@@ -154,11 +154,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Ibuprofeno",
-     "cardio.dapInvasive": "Ligadura quirúrgica"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -198,10 +194,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "HIV grado III",
-     "neuro.mriDone": "Sí",
-     "neuro.mri": "LMPV focal",
      "neuro.hydrocephalus": "Sí"
     },
     "h-blood": {
@@ -220,8 +212,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "Sí",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -607,6 +598,100 @@
       "outcome": "Funcionante",
       "date": "2026-10-08"
      }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-07-29",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ninguno",
+      "dapInvasive": "No",
+      "ventDysf": "Sí",
+      "htp": "Sí",
+      "dva": "Sí",
+      "dvaDrugs": "Dopamina, milrinona"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-08-01",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ibuprofeno",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-08-17",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ninguno",
+      "dapInvasive": "Ligadura quirúrgica",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-07-31",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado III"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-08-25",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado III"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-17",
+      "type": "Resonancia magnética",
+      "mriFinding": "LMPV focal"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-07-29",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-01",
+      "alteration": "Hiperglucemia",
+      "insulin": "Sí",
+      "labValue": 245
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-03",
+      "alteration": "Hiponatremia",
+      "labValue": 128,
+      "notes": "Corrección con aporte de sodio"
+     }
     }
    ],
    "series": {
@@ -788,7 +873,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -821,10 +905,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (+)",
      "motherBloodGroup": "0 Rh (+)",
@@ -837,8 +917,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1056,11 +1135,7 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Paracetamol",
-     "cardio.dapInvasive": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -1095,9 +1170,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "HIV grado I",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -1116,8 +1188,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1207,6 +1278,39 @@
       "complication": "Ninguna",
       "insertDate": "2026-11-04",
       "removeDate": "2026-11-17"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-11-06",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Paracetamol",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-06",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado I"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-11-04",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -1317,7 +1421,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -1347,8 +1450,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1520,9 +1622,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -1560,10 +1660,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "Sí",
-     "neuro.mri": "Sin hallazgos",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -1582,8 +1678,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1744,6 +1839,70 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-09-29"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-08-28",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-08-28",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-09-22",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-07",
+      "type": "Resonancia magnética",
+      "mriFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-26",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-29",
+      "alteration": "Hiperglucemia",
+      "insulin": "Sí",
+      "labValue": 245
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-31",
+      "alteration": "Hiponatremia",
+      "labValue": 128,
+      "notes": "Corrección con aporte de sodio"
      }
     }
    ],
@@ -1930,11 +2089,7 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Ibuprofeno",
-     "cardio.dapInvasive": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -1972,9 +2127,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -1993,8 +2145,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -2114,6 +2265,47 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-11-20"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-10-28",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ibuprofeno",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-28",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-22",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-26",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -2270,7 +2462,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -2301,10 +2492,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "AB Rh (+)",
      "motherBloodGroup": "0 Rh (+)",
@@ -2317,8 +2504,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -2530,11 +2716,7 @@
      "dbpEval36": "No evaluable"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Ibuprofeno",
-     "cardio.dapInvasive": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "Sí",
@@ -2569,9 +2751,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "HIV grado IV",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -2590,8 +2769,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -2718,6 +2896,57 @@
       "reaction": "No",
       "date": "2026-10-10",
       "indicationOther": "Shock séptico"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-10-11",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ibuprofeno",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-11",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado IV"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-09",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-12",
+      "alteration": "Hiperglucemia",
+      "insulin": "Sí",
+      "labValue": 245
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-14",
+      "alteration": "Hiponatremia",
+      "labValue": 128,
+      "notes": "Corrección con aporte de sodio"
      }
     }
    ],
@@ -2882,11 +3111,7 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Paracetamol",
-     "cardio.dapInvasive": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -2924,9 +3149,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "HIV grado III",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -2945,8 +3167,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -3124,6 +3345,65 @@
       "treatment": "Ninguno · control",
       "date": "2026-11-20"
      }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-10-24",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Paracetamol",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-24",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado III"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-18",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado III"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-22",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-25",
+      "alteration": "Hiperglucemia",
+      "insulin": "Sí",
+      "labValue": 245
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-27",
+      "alteration": "Hiponatremia",
+      "labValue": 128,
+      "notes": "Corrección con aporte de sodio"
+     }
     }
    ],
    "series": {
@@ -3282,9 +3562,7 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -3323,9 +3601,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -3344,8 +3619,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -3508,6 +3782,36 @@
       "treatment": "Ninguno · control",
       "date": "2026-11-20"
      }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-11-09",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-09",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-11-07",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
     }
    ],
    "series": {
@@ -3642,7 +3946,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -3676,10 +3979,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (+)",
      "motherBloodGroup": "B Rh (+)",
@@ -3692,8 +3991,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -3849,7 +4147,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -3880,10 +4177,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (−)",
      "motherBloodGroup": "A Rh (+)",
@@ -3900,8 +4193,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -4066,8 +4358,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -4277,11 +4568,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Ibuprofeno",
-     "cardio.dapInvasive": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -4319,9 +4606,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "HIV grado II",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -4340,8 +4624,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -4591,6 +4874,115 @@
       "treatment": "Ninguno · control",
       "date": "2026-10-07"
      }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-07-18",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ibuprofeno",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-07-21",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ibuprofeno",
+      "dapCycle": 2,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-07-25",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No",
+      "notes": "Ductus cerrado"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-07-18",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado I"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-07-22",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado II"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-07-29",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado I"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-08-12",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-02",
+      "type": "Resonancia magnética",
+      "mriFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-07-16",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-07-19",
+      "alteration": "Hiperglucemia",
+      "insulin": "Sí",
+      "labValue": 245
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-07-21",
+      "alteration": "Hiponatremia",
+      "labValue": 128,
+      "notes": "Corrección con aporte de sodio"
+     }
     }
    ],
    "series": {
@@ -4792,9 +5184,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -4834,9 +5224,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -4855,8 +5242,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -5017,6 +5403,44 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-09-09"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-08-23",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-08-23",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-09-17",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-21",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -5215,9 +5639,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -5255,9 +5677,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -5276,8 +5695,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -5436,6 +5854,44 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-09-25"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-09-04",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-09-04",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-09-29",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-09-02",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -5627,9 +6083,7 @@
      "dbpEval36": "No evaluable"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -5667,9 +6121,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -5688,8 +6139,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -5825,6 +6275,44 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-10-29"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-10-04",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-04",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-29",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-10-02",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -6004,9 +6492,7 @@
      "dbpEval36": "No evaluable"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -6038,9 +6524,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -6059,8 +6542,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6175,6 +6657,25 @@
      "data": {
       "date": "2026-10-17",
       "event": "Suspensión de nutrición parenteral"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-10-13",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-13",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
      }
     }
    ],
@@ -6335,7 +6836,6 @@
      "dbpEval36": "No evaluable"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -6370,9 +6870,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -6391,8 +6888,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6458,6 +6954,14 @@
       "event": "Inicio de alimentación enteral",
       "milk": "Calostro / leche materna",
       "ccKg": 60
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-10-28",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
      }
     }
    ],
@@ -6604,7 +7108,6 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -6635,10 +7138,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (−)",
      "motherBloodGroup": "A Rh (+)",
@@ -6651,8 +7150,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6841,7 +7339,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -6872,10 +7369,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (+)",
      "motherBloodGroup": "0 Rh (−)",
@@ -6888,8 +7381,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -7077,7 +7569,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -7109,10 +7600,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "B Rh (+)",
      "motherBloodGroup": "AB Rh (+)",
@@ -7125,8 +7612,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -7325,7 +7811,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -7356,10 +7841,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "AB Rh (+)",
      "motherBloodGroup": "0 Rh (+)",
@@ -7372,8 +7853,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -7605,9 +8085,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -7645,9 +8123,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -7666,8 +8141,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -7895,6 +8369,62 @@
       "treatment": "Ninguno · control",
       "date": "2026-08-11"
      }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-06-05",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-06-05",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-06-30",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-06-03",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-06-06",
+      "alteration": "Hiperglucemia",
+      "insulin": "Sí",
+      "labValue": 245
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-06-08",
+      "alteration": "Hiponatremia",
+      "labValue": 128,
+      "notes": "Corrección con aporte de sodio"
+     }
     }
    ],
    "series": {
@@ -8083,11 +8613,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "Sí",
-     "cardio.dapMed": "Ibuprofeno",
-     "cardio.dapInvasive": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -8125,9 +8651,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "HIV grado I",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -8146,8 +8669,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -8296,6 +8818,47 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-08-07"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-07-13",
+      "echo": "Sí",
+      "dap": "Sí",
+      "dapTx": "Ibuprofeno",
+      "dapCycle": 1,
+      "dapInvasive": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-07-13",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado I"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-08-07",
+      "type": "Ecografía cerebral",
+      "usFinding": "HIV grado I"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-07-11",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -8487,9 +9050,7 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "Sí",
-     "cardio.chd": "No",
-     "cardio.dap": "No"
+     "cardio.chd": "No"
     },
     "h-inf": {
      "earlySepsis": "No",
@@ -8527,9 +9088,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -8548,8 +9106,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "Sí"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -8685,6 +9242,44 @@
       "plus": "No",
       "treatment": "Ninguno · control",
       "date": "2026-09-11"
+     }
+    },
+    {
+     "kind": "cardio",
+     "data": {
+      "date": "2026-08-17",
+      "echo": "Sí",
+      "dap": "No",
+      "ventDysf": "No",
+      "htp": "No",
+      "dva": "No"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-08-17",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-09-11",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
+     }
+    },
+    {
+     "kind": "metab",
+     "data": {
+      "date": "2026-08-15",
+      "alteration": "Hipoglucemia",
+      "bolus": "No",
+      "flowUp": "Sí",
+      "glucagon": "No",
+      "labValue": 38
      }
     }
    ],
@@ -8866,7 +9461,6 @@
      "dbpEval36": "Sí"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -8898,9 +9492,6 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.usDone": "Sí",
-     "neuro.cranialUs": "Sin hallazgos",
-     "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
     "h-blood": {
@@ -8919,8 +9510,7 @@
      "ivig": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -8986,6 +9576,14 @@
       "event": "Inicio de alimentación enteral",
       "milk": "Calostro / leche materna",
       "ccKg": 60
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-09-06",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
      }
     }
    ],
@@ -9138,7 +9736,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -9169,10 +9766,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (−)",
      "motherBloodGroup": "A Rh (+)",
@@ -9185,8 +9778,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -9369,7 +9961,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -9400,10 +9991,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "0 Rh (+)",
      "motherBloodGroup": "0 Rh (−)",
@@ -9416,8 +10003,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -9624,7 +10210,6 @@
      "pneumothorax": "No"
     },
     "h-cardio": {
-     "cardio.echo": "No",
      "cardio.chd": "No"
     },
     "h-inf": {
@@ -9655,10 +10240,6 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-neuroimg": {
-     "neuro.usDone": "No",
-     "neuro.mriDone": "No"
-    },
     "h-blood": {
      "rnBloodGroup": "B Rh (+)",
      "motherBloodGroup": "AB Rh (+)",
@@ -9671,8 +10252,7 @@
      "hyperbili": "No"
     },
     "h-hemato": {
-     "thrombocytopenia": "No",
-     "hypoglycemia": "No"
+     "thrombocytopenia": "No"
     },
     "h-access": {
      "access.cvu": "No",

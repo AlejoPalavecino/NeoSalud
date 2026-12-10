@@ -48,7 +48,10 @@ describe("contraste con la maqueta: poda de ramas", () => {
           const fromMaqueta = (maqueta.schema.discardClosedBranches(p) as { key: string }[])
             .map((d) => d.key)
             .sort();
-          const fromProduct = pruneClosedBranches(before)
+          // Como el servidor: la hidrocefalia depende de que haya estudios de neuroimagen (D20).
+          const fromProduct = pruneClosedBranches(before, {
+            neuroImaging: (p.hosp?.neuroImaging ?? []).length > 0,
+          })
             .discarded.map((d) => d.key)
             .sort();
           expect(fromProduct, `${original.id} · ${key} = ${JSON.stringify(value)}`).toEqual(fromMaqueta);

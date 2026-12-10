@@ -19,10 +19,11 @@ const field = (k: string) => {
 };
 
 describe("estructura del esquema (igual a maqueta/schema.js)", () => {
-  it("30 secciones y 181 campos, con claves únicas", () => {
+  // Corte 3 (MEC-B): hipoglucemia, ecocardiograma/ductus y neuroimagen pasaron a cronologías (−9).
+  it("30 secciones y 172 campos, con claves únicas", () => {
     expect(ALL_SECTIONS).toHaveLength(30);
-    expect(ALL_FIELDS).toHaveLength(181);
-    expect(FIELD_BY_KEY.size).toBe(181);
+    expect(ALL_FIELDS).toHaveLength(172);
+    expect(FIELD_BY_KEY.size).toBe(172);
   });
   it("toda condición apunta a un campo existente", () => {
     const refs = (c: unknown): string[] =>
@@ -77,6 +78,14 @@ describe("ramas condicionales", () => {
     expect(fieldVisible({}, field("ropScreening"), { preterm: true })).toBe(true);
     expect(fieldVisible({}, field("examStatus"), { kaiser: true })).toBe(true);
     expect(fieldVisible({}, field("examStatus"), { kaiser: false })).toBe(false);
+    // Hidrocefalia: solo con al menos un estudio de neuroimagen (docs/12 D20).
+    expect(fieldVisible({}, field("neuro.hydrocephalus"))).toBe(false);
+    expect(fieldVisible({}, field("neuro.hydrocephalus"), { neuroImaging: true })).toBe(true);
+    expect(
+      pruneClosedBranches({ "neuro.hydrocephalus": "No" }, { neuroImaging: false }).discarded,
+    ).toHaveLength(1);
+    // Sin el dato (contexto sin definir) no se descarta.
+    expect(pruneClosedBranches({ "neuro.hydrocephalus": "No" }).discarded).toEqual([]);
   });
 });
 
@@ -154,7 +163,10 @@ describe("completitud y diccionario", () => {
   });
   it("el diccionario tiene una fila por campo con su condición en palabras", () => {
     const d = dataDictionary();
-    expect(d).toHaveLength(181);
+    expect(d).toHaveLength(172);
+    expect(d.find((e) => e.key === "neuro.hydrocephalus")?.condition).toBe(
+      "hay al menos un estudio de neuroimagen",
+    );
     expect(d.find((e) => e.key === "adrenalineDoses")?.condition).toBe("Adrenalina = «Sí»");
     expect(d.find((e) => e.key === "earlySepsisGerm")?.options).toBe("catálogo: microorganisms");
   });

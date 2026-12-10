@@ -156,6 +156,10 @@ describe("contraste con la maqueta: exportación con todas las variables", () =>
         dxCardio: [],
         dxInfec: [],
         dxNeuro: [],
+        dxMetab: [],
+        cardio: [],
+        neuroimg: [],
+        metab: [],
       },
       coverage: { resp: null, nutr: null, iaas: null },
     };

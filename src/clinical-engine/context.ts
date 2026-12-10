@@ -21,3 +21,11 @@ export function clinicalContext(values: Values): Context {
   else if (ga !== null && bw !== null) ctx.preterm = false;
   return ctx;
 }
+
+/**
+ * Contexto que sale de las cronologías: la hidrocefalia se pregunta con al menos un estudio de
+ * neuroimagen (docs/12 D20). Sin esto, la condición no se cumple y la pregunta queda oculta.
+ */
+export function timelineContext(timelines: { neuroimg: readonly unknown[] }): Context {
+  return { neuroImaging: timelines.neuroimg.length > 0 };
+}

@@ -289,7 +289,12 @@ export async function saveSection(
       if (v === null || v === undefined) delete merged[f.key];
       else merged[f.key] = v;
     }
-    const { values, discarded } = pruneClosedBranches(merged, clinicalContext(merged));
+    // La hidrocefalia depende de que haya estudios de neuroimagen (docs/12 D20).
+    const studies = await tx.clinicalEvent.count({ where: { admissionId, kind: "neuroimg" } });
+    const { values, discarded } = pruneClosedBranches(merged, {
+      ...clinicalContext(merged),
+      neuroImaging: studies > 0,
+    });
 
     // Dato único: lo tomado de Recepciones se carga una sola vez y no se edita en la ficha.
     const meta = rows.find((r) => r.section === META_SECTION)?.data as

@@ -36,6 +36,10 @@ const blank: ClinicalRecord = {
     dxCardio: [],
     dxInfec: [],
     dxNeuro: [],
+    dxMetab: [],
+    cardio: [],
+    neuroimg: [],
+    metab: [],
   },
   coverage: { resp: null, nutr: null, iaas: null },
 };
