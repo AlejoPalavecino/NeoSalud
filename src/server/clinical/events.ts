@@ -1,9 +1,17 @@
 import { GROWTH_SERIES, LABS_SERIES, type SeriesData } from "@/clinical-engine/series";
 import { z } from "zod";
-import { pruneRecord, recordSchema, TIMELINES, type TimelineId } from "@/clinical-schema/timelines";
+import { clinicalContext } from "@/clinical-engine/context";
+import { pruneClosedBranches, type FieldValue } from "@/clinical-schema";
+import {
+  pruneRecord,
+  recordSchema,
+  TIMELINES,
+  type TimelineField,
+  type TimelineId,
+} from "@/clinical-schema/timelines";
 import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
-import type { Db } from "@/server/db/client";
+import type { Db, Tx } from "@/server/db/client";
 import { VersionConflictError, type Actor } from "./census";
 
 // Registros de las cronologías (clinical_events) y tablas seriadas (sección «_series»).
@@ -23,6 +31,10 @@ const DATE_FIELD: Record<TimelineId, string> = {
   dxCardio: "date",
   dxInfec: "date",
   dxNeuro: "date",
+  cardio: "date",
+  neuroimg: "date",
+  metab: "date",
+  dxMetab: "date",
 };
 
 /** Limpia el formulario: vacíos a ausentes, números como número. */
@@ -39,10 +51,65 @@ function clean(id: TimelineId, input: Record<string, unknown>) {
   return out;
 }
 
-function missingRequired(id: TimelineId, data: Record<string, unknown>) {
+/** Obligatorio para este registro: un evento migrado sin fecha no obliga a inventarla (D15). */
+const requiredFor = (f: TimelineField, migrated: boolean) => !!f.required && !(f.legacyOptional && migrated);
+
+function missingRequired(id: TimelineId, data: Record<string, unknown>, migrated: boolean) {
   return TIMELINES[id].fields
-    .filter((f) => f.required && (data[f.key] === undefined || data[f.key] === ""))
+    .filter((f) => requiredFor(f, migrated) && (data[f.key] === undefined || data[f.key] === ""))
     .map((f) => f.label);
+}
+
+/** Marca de procedencia de un evento convertido desde una pregunta vieja (MEC-B, docs/12 D22). */
+export const MIGRATED_KEY = "migrated";
+const isMigrated = (data: unknown) =>
+  !!data && typeof data === "object" && (data as Record<string, unknown>)[MIGRATED_KEY] === "Sí";
+
+/**
+ * Preguntas que dependen de una cronología (la hidrocefalia, con al menos un estudio de neuroimagen):
+ * si la cronología cambió y la rama se cerró, se descartan y se auditan (docs/12 D20).
+ */
+async function pruneAfterTimelineChange(
+  tx: Tx,
+  actor: Actor,
+  admissionId: string,
+  code: string,
+  client: Client,
+) {
+  const studies = await tx.clinicalEvent.count({ where: { admissionId, kind: "neuroimg" } });
+  const rows = await tx.recordSection.findMany({ where: { admissionId } });
+  const values: Record<string, FieldValue> = {};
+  for (const r of rows)
+    if (!r.section.startsWith("_")) Object.assign(values, r.data as Record<string, FieldValue>);
+  const { values: kept, discarded } = pruneClosedBranches(values, {
+    ...clinicalContext(values),
+    neuroImaging: studies > 0,
+  });
+  if (!discarded.length) return;
+  const gone = new Set(discarded.map((d) => d.key));
+  for (const r of rows) {
+    if (r.section.startsWith("_")) continue;
+    const data = r.data as Record<string, FieldValue>;
+    if (!Object.keys(data).some((k) => gone.has(k))) continue;
+    const next = Object.fromEntries(Object.entries(data).filter(([k]) => k in kept));
+    const { count } = await tx.recordSection.updateMany({
+      where: { admissionId, section: r.section, version: r.version },
+      data: { data: next, version: r.version + 1, updatedById: actor.userId },
+    });
+    if (!count) throw new VersionConflictError(r.section, r.version + 1);
+  }
+  await writeAudit(tx, {
+    userId: actor.userId,
+    role: actor.role,
+    action: "record.branch_discarded",
+    entity: "admission",
+    entityId: code,
+    ip: client.ip,
+    diff: {
+      reason: "Descarte de rama por cambio de cronología",
+      discarded: discarded.map((d) => ({ key: d.key, value: d.value })),
+    },
+  });
 }
 
 export async function saveEvent(
@@ -55,10 +122,16 @@ export async function saveEvent(
   client: Client,
 ) {
   if (!(kind in TIMELINES)) throw new EventRuleError("Cronología inexistente");
+  // La procedencia sale del registro guardado, nunca del formulario: editar no la borra.
+  const stored = target
+    ? await db.clinicalEvent.findFirst({ where: { id: target.id, admissionId, kind } })
+    : null;
+  const migrated = isMigrated(stored?.data);
   const { record, discarded } = pruneRecord(TIMELINES[kind], clean(kind, input));
-  const missing = missingRequired(kind, record);
+  const missing = missingRequired(kind, record, migrated);
   if (missing.length) throw new EventRuleError(`Falta completar: ${missing.join(", ")}.`);
-  const data = recordSchema(TIMELINES[kind]).parse(record) as Record<string, string | number>;
+  const parsed = recordSchema(TIMELINES[kind], { migrated }).parse(record) as Record<string, string | number>;
+  const data: Record<string, string | number> = migrated ? { ...parsed, [MIGRATED_KEY]: "Sí" } : parsed;
   const dateKey = DATE_FIELD[kind];
   const occurredOn = typeof data[dateKey] === "string" ? new Date(`${data[dateKey]}T00:00:00Z`) : null;
   if (
@@ -91,8 +164,14 @@ export async function saveEvent(
       entity: "admission",
       entityId: a.code,
       ip: client.ip,
-      diff: { kind, event: saved.id, data, discarded: discarded.map((d) => d.key) },
+      diff: {
+        kind,
+        event: saved.id,
+        data,
+        discarded: discarded.map((d) => ({ key: d.key, value: d.value })),
+      },
     });
+    if (kind === "neuroimg") await pruneAfterTimelineChange(tx, actor, admissionId, a.code, client);
     return saved;
   });
 }
@@ -119,6 +198,7 @@ export async function deleteEvent(
       // Se guarda el contenido borrado: la auditoría permite reconstruirlo.
       diff: { kind: e.kind, event: e.id, data: e.data as object },
     });
+    if (e.kind === "neuroimg") await pruneAfterTimelineChange(tx, actor, admissionId, a.code, client);
   });
 }
 

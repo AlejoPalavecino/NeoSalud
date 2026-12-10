@@ -35,7 +35,6 @@ const NUTR_EVENT_MAP: Record<string, { event: string; supplement?: string; milk?
 const SECTION_VALUE_MAP: Record<string, Record<string, string>> = {
   screenOximetry: { Negativa: "Normal" },
   screenRedReflex: { Presente: "Normal", "Presente (post láser)": "Normal" },
-  "cardio.dapInvasive": { Quirúrgico: "Ligadura quirúrgica" },
   // TET = tubo endotraqueal. «neuro.hydroSurgery: Sí» no dice cuál cirugía: queda sin dato.
   surfactantRoute: { TET: "Por tubo en ventilación mecánica" },
 };

@@ -95,7 +95,6 @@ export function prepareLikeApp(m: ReturnType<typeof loadMaqueta>, p: MaquetaPati
   set(h, "transfusionNeeded", yn((h.transfusions || []).length));
   set(h, "surgeryDuring", yn((h.surgeries || []).length));
   set(h, "phototherapy", ga ? yn(ga < 35) : "");
-  set(h, "hypoglycemia", bw ? yn(bw < 1800) : "");
   set(h, "thrombocytopenia", yn((h.transfusions || []).some((t: any) => /plaqueta/i.test(t.component))));
   set(h, "coombs", "Negativo");
   if (ga < 32 || bw < 1500) set(h, "ropScreening", (h.ropExams || []).length ? "Sí" : "");
@@ -107,19 +106,8 @@ export function prepareLikeApp(m: ReturnType<typeof loadMaqueta>, p: MaquetaPati
     ["cvc", "CVC"],
   ] as const)
     set(h.access, k, yn(caths.includes(t)));
-  h.neuro = h.neuro || {};
-  const n = h.neuro;
-  if (n.usDone === undefined && n.cranialUs) {
-    n.usDone = n.cranialUs === "No realizada" ? "No" : "Sí";
-    n.cranialUs =
-      n.cranialUs === "No realizada" ? "" : n.cranialUs === "Normal" ? "Sin hallazgos" : n.cranialUs;
-  }
-  if (n.mriDone === undefined && n.mri) {
-    n.mriDone = n.mri === "No realizada" ? "No" : "Sí";
-    n.mri = n.mri === "No realizada" ? "" : n.mri === "Normal" ? "Sin hallazgos" : n.mri;
-  }
-  if (h.cardio && h.cardio.dapInvasive === "Cierre percutáneo")
-    h.cardio.dapInvasive = "Cierre percutáneo (cateterismo)";
+  // Hipoglucemia, neuroimagen y ecocardiograma ya no son preguntas (corte 3): cohort.js crea sus
+  // cronologías y borra las claves viejas; la migración de datos guardados la cubren sus tests.
   if (ga && ga < 36 && h.dbpEval36 === undefined) {
     const pma = ga + m.engine.getPatientStayDays(p) / 7;
     h.dbpEval36 = pma >= 36 ? "Sí" : isActive ? "" : "No evaluable";

@@ -10,6 +10,7 @@ import {
 import { fieldText, type ClinicalRecord } from "./record";
 import { stayInput } from "./drafts";
 import { num } from "./format";
+import { deriveCardio, deriveMetabolic, deriveNeuroImaging, priorAnswer } from "./event-systems";
 import { appliesTo, HOSPITALIZATION_TABS, isActive, tabProgress } from "./unit";
 
 // Resumen de la internación (maqueta/app.js heSummaryHtml): una tarjeta por sistema con su estado y
@@ -45,7 +46,11 @@ export function hospitalizationSummary(
   const rop = deriveRopWorst(t.rop as never, v.gaWeeks, v.birthWeight);
   const active = isActive(rec);
   const ans = (key: string) => fieldText(rec, key, "sin responder");
-  const dapMed = v["cardio.dapMed"];
+  const cv = deriveCardio(rec);
+  const ni = deriveNeuroImaging(rec);
+  const metab = deriveMetabolic(rec);
+  const priorEcho = priorAnswer(rec, "cardio.echo");
+  const priorUs = priorAnswer(rec, "neuro.usDone");
 
   const facts: Record<string, string[]> = {
     respiratorio: [
@@ -54,8 +59,8 @@ export function hospitalizationSummary(
       `DBP (Jensen): ${resp.jensen}`,
     ],
     cardio: [
-      `Ecocardiograma: ${ans("cardio.echo")}`,
-      `Ductus: ${ans("cardio.dap")}${typeof dapMed === "string" && dapMed && dapMed !== "No" ? ` · ${fieldText(rec, "cardio.dapMed")}` : ""}`,
+      `Ecocardiogramas: ${cv.echoCount || (priorEcho ? `0 (antes: realizado ${priorEcho})` : "0")}`,
+      `Ductus: ${cv.dap || "sin responder"}${cv.dap === "Sí" && cv.cyclesKnown ? ` · ${cv.cycles} ciclo(s)` : ""}`,
     ],
     infeccioso: [`Sepsis precoz: ${ans("earlySepsis")}`, `IAAS: ${t.iaas.length} episodio(s)`],
     nutricion: [
@@ -65,8 +70,18 @@ export function hospitalizationSummary(
     ],
     prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${ans("biweeklyLabs")}`],
     neuro: [
-      `Ecografía: ${fieldText(rec, "neuro.cranialUs", v["neuro.usDone"] === "No" ? "no realizada" : "sin responder")}`,
+      `Neuroimagen: ${
+        ni.count
+          ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}`
+          : priorUs
+            ? `sin estudios (antes: ecografía realizada ${priorUs})`
+            : "sin estudios"
+      }`,
       `Apneas: ${ans("neuro.apnea")}`,
+    ],
+    metabolico: [
+      `Eventos: ${metab.count}${metab.count ? ` (${metab.summary})` : ""}`,
+      `Hipoglucemia: ${metab.hypoEver || "sin responder"}`,
     ],
     hemato: [
       `Grupo RN / madre: ${ans("rnBloodGroup")} / ${ans("motherBloodGroup")}`,

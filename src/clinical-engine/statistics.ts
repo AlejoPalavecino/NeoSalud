@@ -1,4 +1,5 @@
 import { num } from "./format";
+import { deriveCardio, deriveNeuroImaging } from "./event-systems";
 import {
   deriveCatheters,
   deriveRespiratory,
@@ -122,10 +123,10 @@ export function computeStatistics(records: readonly ClinicalRecord[], filters: S
   };
 
   // Ecografía cerebral: si hay resultado cuenta; si no, ≥ 34 semanas queda fuera de riesgo y el resto
-  // (o sin EG) es deuda de registro.
-  const cranialUs = (r: ClinicalRecord, pattern: RegExp): Outcome => {
-    const us = r.values["neuro.cranialUs"];
-    if (us && us !== "No realizada") return pattern.test(String(us));
+  // (o sin EG) es deuda de registro. Sobre todas las ecografías de la cronología (D18), no la peor.
+  const cranialUs = (r: ClinicalRecord, key: "hiv" | "hivSevere"): Outcome => {
+    const v = deriveNeuroImaging(r)[key];
+    if (v) return v === "Sí";
     const ga = num(r.values.gaWeeks);
     return ga !== null && ga >= 34 ? "na" : null;
   };
@@ -159,12 +160,13 @@ export function computeStatistics(records: readonly ClinicalRecord[], filters: S
     dbp: tally(filtered, (r) => resp(r).hasDbp),
     ropAny: tally(filtered, (r) => ropOutcome(r, false)),
     ropSevere: tally(filtered, (r) => ropOutcome(r, true)),
-    hivAny: tally(filtered, (r) => cranialUs(r, /HIV/i)),
-    // /III|IV/ coincidiría con la «IV» de «HIV»: se busca el grado explícito.
-    hivSevere: tally(filtered, (r) => cranialUs(r, /grado\s*(III|IV)\b/i)),
+    hivAny: tally(filtered, (r) => cranialUs(r, "hiv")),
+    hivSevere: tally(filtered, (r) => cranialUs(r, "hivSevere")),
     nec: tally(filtered, (r) => yesNo(r.values.nec)),
+    // DAP: entre los que tuvieron al menos un ecocardiograma en la cronología.
     dap: tally(filtered, (r) => {
-      if (r.values["cardio.echo"] === "Sí") return r.values["cardio.dap"] === "Sí";
+      const cv = deriveCardio(r);
+      if (cv.echoCount) return cv.dap === "Sí" ? true : cv.dap === "No" ? false : null;
       const ga = num(r.values.gaWeeks);
       return ga !== null && ga >= 35 ? "na" : null;
     }),

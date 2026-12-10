@@ -15,7 +15,8 @@ export type FieldType =
 export type Option = string | readonly [string, string];
 
 /** Contexto calculado por el motor que algunas secciones o campos necesitan (no es un dato cargado). */
-export type ContextFlag = "kaiser" | "neocosur" | "lt36" | "preterm";
+/** «neuroImaging»: hay al menos un estudio en la cronología de neuroimagen (docs/12 D20). */
+export type ContextFlag = "kaiser" | "neocosur" | "lt36" | "preterm" | "neuroImaging";
 
 /** Condición para que un campo exista. Si deja de cumplirse, su valor se descarta (cero huérfanos). */
 export type Condition =

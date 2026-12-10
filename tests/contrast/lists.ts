@@ -15,6 +15,10 @@ export const MAQUETA_LIST: Record<TimelineId, string> = {
   dxCardio: "sysDiagnoses",
   dxInfec: "sysDiagnoses",
   dxNeuro: "sysDiagnoses",
+  dxMetab: "sysDiagnoses",
+  cardio: "cardioEvents",
+  neuroimg: "neuroImaging",
+  metab: "metabEvents",
 };
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

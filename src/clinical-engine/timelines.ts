@@ -17,6 +17,10 @@ export type NormalizedRecord = Record<string, RecordValue> & { id: string };
 const empty = (v: RecordValue | undefined) => v === null || v === undefined || v === "";
 const dash = (v: RecordValue | undefined) => (empty(v) ? "—" : String(v));
 
+/** Evento convertido desde una pregunta vieja (MEC-B): la marca la pone la migración (docs/12 D22). */
+export const isMigrated = (r: Readonly<Record<string, RecordValue | undefined>>) =>
+  r.migrated === "Sí" || (r.migrated as unknown) === true;
+
 /** Completa los campos que usan los cálculos: día de vida, vía nutricional, días del catéter… */
 export function normalizeRecord(
   id: TimelineId,
@@ -112,6 +116,26 @@ export function timelineIssues(
         )
           push(r, `${catheterLabel(r.type)}: el retiro es anterior a la instalación`);
       break;
+    case "metab":
+    case "neuroimg":
+    case "cardio": {
+      // Eventos migrados de una pregunta vieja: sin fecha hasta que alguien la complete (D15).
+      const label = id === "neuroimg" ? "Estudio" : "Evento";
+      for (const r of list)
+        if (isMigrated(r) && empty(r.date))
+          push(r, `${label} sin fecha (dato anterior a la cronología): completá la fecha si la conocés`);
+      if (id === "cardio")
+        for (const r of list)
+          if (
+            r.dap === "Sí" &&
+            !empty(r.dapTx) &&
+            r.dapTx !== "Ninguno" &&
+            empty(r.dapCycle) &&
+            !isMigrated(r)
+          )
+            push(r, `Día ${dash(r.day)}: tratamiento del ductus sin n.º de ciclo`);
+      break;
+    }
   }
   return out;
 }

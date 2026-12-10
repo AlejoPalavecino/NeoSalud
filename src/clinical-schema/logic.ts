@@ -91,6 +91,7 @@ export function pruneClosedBranches(
     neocosur: ctx?.neocosur ?? true,
     lt36: ctx?.lt36 ?? true,
     preterm: ctx?.preterm ?? true,
+    neuroImaging: ctx?.neuroImaging ?? true,
   };
   // Varias pasadas: descartar un padre puede cerrar a sus hijos.
   let changed = true;
@@ -197,7 +198,8 @@ export type DictionaryEntry = {
 function describeCondition(c: Condition | undefined): string {
   if (!c) return "";
   if ("anyOf" in c) return c.anyOf.map(describeCondition).join(" o ");
-  if ("context" in c) return `aplica ${c.context}`;
+  if ("context" in c)
+    return c.context === "neuroImaging" ? "hay al menos un estudio de neuroimagen" : `aplica ${c.context}`;
   const label = FIELD_BY_KEY.get(c.key)?.label ?? c.key;
   if ("has" in c) return `${label} incluye «${c.has}»`;
   if ("notEq" in c) return `${label} distinto de «${c.notEq}»`;
