@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveIndications, type IndicationTemplate } from "@/clinical-engine/drafts";
+import { isAddonKind, resolveIndications, type IndicationTemplate } from "@/clinical-engine/drafts";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 
 // Indicaciones al final del ingreso (maqueta indicationProfileHtml, docs/11 PED-04): un modelo base
@@ -22,8 +22,9 @@ export function IndicationPicker({
 }) {
   const active = templates.filter((t) => t.active !== false);
   const bases = active.filter((t) => t.kind === "base");
-  // Los bloques de «Respiratorio» no se eligen: los suma «Respiratorio» según la modalidad actual.
-  const addons = active.filter((t) => t.kind !== "base" && t.kind !== "resp-block");
+  // Los bloques de «Respiratorio» no se eligen (los suma «Respiratorio» según la modalidad actual) y la
+  // plantilla de indicaciones al alta es del egreso.
+  const addons = active.filter((t) => isAddonKind(t.kind));
   const plan = resolveIndications(rec, templates);
   const chosen = rec.indicationAddons ?? [];
   const examples = [plan.base, ...addons].filter((t) => t?.example).map((t) => t!.name);

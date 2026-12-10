@@ -209,6 +209,11 @@ export function DraftPanel({
               Vista impresión (PDF)
             </a>
           )}
+          {current && (
+            <a className="btn btn-secondary" href={`/api/documentos/${current.id}/docx`}>
+              Descargar Word
+            </a>
+          )}
           {signed ? (
             canSign ? (
               <button className="btn btn-primary" type="button" onClick={() => setModal("amend")}>

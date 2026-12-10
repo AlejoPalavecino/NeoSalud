@@ -2979,3 +2979,7 @@ input[type="file"] { max-width: 100%; }
 /* Sugerencias de diagnóstico por sistema (MEC-A): atajos que abren el formulario precargado */
 .dx-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
 .dx-suggest .field-hint { flex-basis: 100%; }
+
+/* Plantilla de indicaciones al alta y resumen de internación (docs/12 PED-18, PED-19) */
+.tpl-use-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 13px; }
+.summary-preview { margin: 8px 0 0; padding: 12px 14px; max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-subtle); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }

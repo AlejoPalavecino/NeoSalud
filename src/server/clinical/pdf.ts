@@ -11,7 +11,8 @@ export type PdfInput = {
   title: string;
   patient: { fullName: string; code: string; hc: string | null };
   body: string;
-  status: "draft" | "validated" | "amended";
+  /** «summary»: resumen de internación sin alta (PED-19), sin circuito de firma (D13). */
+  status: "draft" | "validated" | "amended" | "summary";
   signer: { fullName: string; license: string | null } | null;
   validatedAt: Date | null;
   sha256: string | null;
@@ -32,6 +33,38 @@ const dateTime = (d: Date) =>
     .format(d)
     .replace(",", "");
 
+const SUMMARY_NOTE =
+  "Resumen generado por la aplicación, sin validación médica. No constituye epicrisis ni alta.";
+
+/**
+ * El mismo documento que el PDF, como texto (para Word, PED-20): encabezado, marca de borrador o de
+ * versión reemplazada, paciente, motivo de enmienda, cuerpo y bloque de firma.
+ */
+export function documentPlainText(d: PdfInput): string {
+  const signature =
+    d.status === "summary"
+      ? [SUMMARY_NOTE]
+      : d.status === "draft"
+        ? ["Documento sin validar. Requiere revisión y firma médica."]
+        : [
+            `Firmado por: ${d.signer?.fullName ?? "—"}${d.signer?.license ? ` · ${d.signer.license}` : ""}`,
+            `Fecha y hora: ${d.validatedAt ? dateTime(d.validatedAt) : "—"}`,
+            `Huella del texto (SHA-256): ${d.sha256 ?? "—"}`,
+          ];
+  return [
+    `${d.institution} · Emitido ${dateTime(d.generatedAt)} · NeoSalud`,
+    ...(d.status === "draft" ? ["BORRADOR — sin validez"] : []),
+    ...(d.status === "amended" ? ["VERSIÓN REEMPLAZADA POR UNA ENMIENDA"] : []),
+    d.title.toUpperCase(),
+    `${d.patient.fullName} · ID ${d.patient.code}${d.patient.hc ? ` · HC ${d.patient.hc}` : ""}`,
+    ...(d.amendReason ? [`Enmienda. Motivo: ${d.amendReason}`] : []),
+    "",
+    d.body,
+    "",
+    ...signature,
+  ].join("\n");
+}
+
 export function documentHtml(d: PdfInput): string {
   const watermark =
     d.status === "draft"
@@ -40,9 +73,11 @@ export function documentHtml(d: PdfInput): string {
         ? `<div class="watermark">VERSIÓN REEMPLAZADA POR UNA ENMIENDA</div>`
         : "";
   const signature =
-    d.status === "draft"
-      ? `<p class="unsigned">Documento sin validar. Requiere revisión y firma médica.</p>`
-      : `<table class="sign">
+    d.status === "summary"
+      ? `<p class="unsigned">${SUMMARY_NOTE}</p>`
+      : d.status === "draft"
+        ? `<p class="unsigned">Documento sin validar. Requiere revisión y firma médica.</p>`
+        : `<table class="sign">
           <tr><th>Firmado por</th><td>${esc(d.signer?.fullName ?? "—")}${d.signer?.license ? ` · ${esc(d.signer.license)}` : ""}</td></tr>
           <tr><th>Fecha y hora</th><td>${d.validatedAt ? dateTime(d.validatedAt) : "—"}</td></tr>
           <tr><th>Huella del texto (SHA-256)</th><td class="mono">${esc(d.sha256 ?? "—")}</td></tr>

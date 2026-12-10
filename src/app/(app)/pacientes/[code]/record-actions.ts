@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import type { FieldValue } from "@/clinical-schema";
 import { requirePermission } from "@/server/access";
+import { writeAudit } from "@/server/audit/audit";
 import { currentClient } from "@/server/auth";
 import { userMessage } from "@/server/clinical/actions-support";
 import { saveMeta, saveSection, VersionConflictError, type metaPatchSchema } from "@/server/clinical/census";
@@ -85,4 +86,29 @@ export async function saveMetaAction(
   } catch (e) {
     return { ok: false, conflict: e instanceof VersionConflictError, error: userMessage(e) };
   }
+}
+
+/**
+ * Deja en la auditoría que se usó la plantilla de indicaciones al alta (docs/12 PED-18). El texto se
+ * guarda por el guardado automático de la sección (con su propia auditoría y validación).
+ */
+export async function auditDischargeTemplateAction(code: string, templateId: string): Promise<void> {
+  const session = await requirePermission("editClinical");
+  const [a, tpl] = await Promise.all([
+    prisma.admission.findUnique({ where: { code } }),
+    prisma.indicationTemplate.findUnique({ where: { id: templateId } }),
+  ]);
+  if (!a || !tpl || tpl.kind !== "discharge") return;
+  const client = await currentClient();
+  await prisma.$transaction((tx) =>
+    writeAudit(tx, {
+      userId: session.user.id,
+      role: session.user.role,
+      action: "record.discharge_template",
+      entity: "admission",
+      entityId: code,
+      ip: client.ip,
+      diff: { template: tpl.id, name: tpl.name },
+    }),
+  );
 }
