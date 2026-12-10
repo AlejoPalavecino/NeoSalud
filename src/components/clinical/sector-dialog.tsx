@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { changeCareLevelAction } from "@/app/(app)/pacientes/[code]/actions";
 import { levelLabel, type CareLevel, type LevelStep } from "@/clinical-engine/care-levels";
-import { LevelProtocolHint } from "./level-protocol-hint";
+import { LevelProtocolDetails, LevelProtocolHint } from "./level-protocol-hint";
 import { LevelTrail } from "./level-trail";
 import { Select } from "@/components/ui/select";
 
@@ -66,6 +66,7 @@ export function CareLevelDialog({
                   Hoy está en <strong>{currentName}</strong>. El cambio queda en el recorrido del paciente con
                   fecha y motivo. Lo decide el médico <LevelProtocolHint url={protocolUrl} inline />
                 </p>
+                <LevelProtocolDetails url={protocolUrl} />
                 <div className="form-grid">
                   <div className="field">
                     <label htmlFor="tr-sec">Nuevo nivel de cuidados</label>

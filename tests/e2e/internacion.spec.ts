@@ -46,12 +46,16 @@ test("pestañas por sistema: avance, no aplica, ramas y registros habilitados", 
   // Hematología: responder baja el contador de la pestaña y guarda solo.
   await tab(page, "hemato").click();
   const before = Number(await tab(page, "hemato").locator(".tab-pend").innerText());
-  await yn(page, "phototherapy", "No").click();
+  await yn(page, "hyperbili", "No").click();
+  // Fototerapia es rama de «Hiperbilirrubinemia»: con «No» no se pregunta.
+  await expect(yn(page, "phototherapy", "No")).toHaveCount(0);
   await expect(tab(page, "hemato").locator(".tab-pend")).toHaveText(String(before - 1));
   await expect(page.locator("[data-panel=tx]")).toHaveCount(0);
   await yn(page, "transfusionNeeded", "Sí").click();
   await expect(page.locator("[data-panel=tx]")).toBeVisible();
-  await expect(page.locator("[data-section=h-hemato] .status-pill[role=status]")).toHaveText("Guardado");
+  // El registro de transfusiones va justo después de su pregunta, no al final de la pestaña.
+  await expect(page.locator("[data-section=h-transfusion] + [data-panel=tx]")).toBeVisible();
+  await expect(page.locator("[data-section=h-transfusion] .status-pill[role=status]")).toHaveText("Guardado");
 
   // Respiratorio: la cronología va antes de las preguntas.
   await tab(page, "respiratorio").click();
@@ -61,7 +65,7 @@ test("pestañas por sistema: avance, no aplica, ramas y registros habilitados", 
 
   // Persistido: al recargar la pestaña de hematología sigue respondida.
   await page.goto(`${url}?tab=hemato`);
-  await expect(yn(page, "phototherapy", "No")).toHaveAttribute("aria-pressed", "true");
+  await expect(yn(page, "hyperbili", "No")).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("[data-panel=tx]")).toBeVisible();
 });
 

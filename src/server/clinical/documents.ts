@@ -54,6 +54,7 @@ async function engineDraft(db: Db, kind: DocumentKind, rec: ClinicalRecord, toda
         kind: t.kind,
         levels: t.levels,
         requires: t.requires,
+        modalities: t.modalities,
       })),
       institution: { kaiserVersion: settings.kaiserVersion, eosIncidence: settings.eosIncidence },
     }),
@@ -202,7 +203,13 @@ export async function signChecks(
 
   if (kind === "admission") {
     const noSnomed = rec ? dxMissingSnomed(rec) : [];
-    add("Sin espacios _____ en el examen físico", hasText && !pending.length, blanks);
+    add(
+      "Sin espacios _____ por completar",
+      hasText && !pending.length,
+      hasText
+        ? `Completá los espacios _____ de: ${pending.slice(0, 5).join(", ")}${pending.length > 5 ? ` y ${pending.length - 5} más` : ""} (o borrá las líneas de indicaciones que no correspondan).`
+        : noDraft,
+    );
     add("Borrador al día con los datos", !stale, staleMsg);
     add(
       "Diagnósticos con código SNOMED CT",

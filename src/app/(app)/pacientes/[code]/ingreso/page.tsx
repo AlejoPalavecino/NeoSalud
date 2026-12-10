@@ -52,6 +52,7 @@ export default async function IngresoPage({ params }: { params: Promise<{ code: 
             kind: t.kind,
             levels: t.levels,
             requires: t.requires,
+            modalities: t.modalities,
             active: t.active,
             example: t.example,
           })),

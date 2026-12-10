@@ -2,6 +2,17 @@
 // Generado el 02/12/2026 desde maqueta/schema.js (mismo contenido, tipado). Desde ahora se mantiene acá.
 import type { Section } from "../types";
 
+const BLOOD_GROUPS = [
+  "0 Rh (+)",
+  "0 Rh (−)",
+  "A Rh (+)",
+  "A Rh (−)",
+  "B Rh (+)",
+  "B Rh (−)",
+  "AB Rh (+)",
+  "AB Rh (−)",
+];
+
 export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
   {
     id: "h-resp",
@@ -538,16 +549,101 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
       },
     ],
   },
+  // Orden pedido por el servicio (10/12/2026): grupo y Coombs, transfusiones, hiperbilirrubinemia.
+  // El grupo materno no se registra en otra sección: se carga acá una sola vez (D11).
   {
-    id: "h-hemato",
+    id: "h-blood",
     area: "hospitalization",
-    title: "Hematología y otras terapias",
+    title: "Grupo sanguíneo y Coombs",
+    sub: "Grupo y factor del recién nacido y de la madre",
+    tab: "hemato",
+    fields: [
+      {
+        key: "rnBloodGroup",
+        label: "Grupo y factor del RN",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: BLOOD_GROUPS,
+      },
+      {
+        key: "motherBloodGroup",
+        label: "Grupo y factor de la madre",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: BLOOD_GROUPS,
+      },
+      {
+        key: "coombs",
+        label: "Coombs directo",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: ["Negativo", "Positivo", "No realizado"],
+      },
+    ],
+  },
+  {
+    id: "h-transfusion",
+    area: "hospitalization",
+    title: "Transfusiones",
     sub: "Con «Requirió transfusión» se registran los episodios abajo",
     tab: "hemato",
     fields: [
-      { key: "phototherapy", label: "Fototerapia", type: "yesno", core: true, scope: "record" },
       { key: "transfusionNeeded", label: "Requirió transfusión", type: "yesno", core: true, scope: "record" },
-      { key: "hypoglycemia", label: "Hipoglucemia", type: "yesno", core: true, scope: "record" },
+    ],
+  },
+  {
+    id: "h-bili",
+    area: "hospitalization",
+    title: "Hiperbilirrubinemia",
+    sub: "Tratamientos de la hiperbilirrubinemia",
+    tab: "hemato",
+    fields: [
+      { key: "hyperbili", label: "Hiperbilirrubinemia", type: "yesno", core: true, scope: "record" },
+      {
+        key: "phototherapy",
+        label: "Fototerapia",
+        type: "yesno",
+        core: true,
+        scope: "record",
+        showIf: { key: "hyperbili", eq: "Sí" },
+      },
+      {
+        key: "phototherapyType",
+        label: "Tipo de fototerapia",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: ["Simple", "Intensiva"],
+        showIf: { key: "phototherapy", eq: "Sí" },
+      },
+      {
+        key: "exchangeTransfusion",
+        label: "Exanguinotransfusión",
+        type: "yesno",
+        core: true,
+        scope: "record",
+        showIf: { key: "hyperbili", eq: "Sí" },
+      },
+      {
+        key: "ivig",
+        label: "Gammaglobulina EV",
+        type: "yesno",
+        core: true,
+        scope: "record",
+        showIf: { key: "hyperbili", eq: "Sí" },
+      },
+    ],
+  },
+  {
+    id: "h-hemato",
+    area: "hospitalization",
+    title: "Otras alteraciones",
+    sub: "Trombocitopenia e hipoglucemia",
+    tab: "hemato",
+    fields: [
       {
         key: "thrombocytopenia",
         label: "Trombocitopenia significativa",
@@ -555,14 +651,7 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
         core: true,
         scope: "record",
       },
-      {
-        key: "coombs",
-        label: "Coombs directo",
-        type: "select",
-        core: false,
-        scope: "record",
-        options: ["Negativo", "Positivo", "No realizado"],
-      },
+      { key: "hypoglycemia", label: "Hipoglucemia", type: "yesno", core: true, scope: "record" },
     ],
   },
   {

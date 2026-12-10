@@ -68,7 +68,15 @@ export function hospitalizationSummary(
       `Ecografía: ${fieldText(rec, "neuro.cranialUs", v["neuro.usDone"] === "No" ? "no realizada" : "sin responder")}`,
       `Apneas: ${ans("neuro.apnea")}`,
     ],
-    hemato: [`Transfusiones: ${t.tx.length}`, `Fototerapia: ${ans("phototherapy")}`],
+    hemato: [
+      `Grupo RN / madre: ${ans("rnBloodGroup")} / ${ans("motherBloodGroup")}`,
+      `Transfusiones: ${t.tx.length}`,
+      `Hiperbilirrubinemia: ${ans("hyperbili")}${
+        v.hyperbili === "Sí" && v.phototherapy === "Sí"
+          ? ` · fototerapia${v.phototherapyType ? " " + String(v.phototherapyType).toLowerCase() : ""}`
+          : ""
+      }`,
+    ],
     accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
     procedimientos: [`Cirugías: ${t.surg.length}`],
     epicrisis: [

@@ -22,10 +22,19 @@ export function IndicationPicker({
 }) {
   const active = templates.filter((t) => t.active !== false);
   const bases = active.filter((t) => t.kind === "base");
-  const addons = active.filter((t) => t.kind !== "base");
+  // Los bloques de «Respiratorio» no se eligen: los suma «Respiratorio» según la modalidad actual.
+  const addons = active.filter((t) => t.kind !== "base" && t.kind !== "resp-block");
   const plan = resolveIndications(rec, templates);
   const chosen = rec.indicationAddons ?? [];
-  const anyExample = [plan.base, ...addons].some((t) => t?.example);
+  const examples = [plan.base, ...addons].filter((t) => t?.example).map((t) => t!.name);
+  const respAdded = plan.addons.find((t) => t.requires === "respSupport") as
+    (IndicationTemplate & { block?: string | null }) | undefined;
+  const block = respAdded?.block ? active.find((t) => t.id === respAdded.block) : null;
+  const respNote = !plan.respSupport
+    ? "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."
+    : block
+      ? `«Respiratorio» suma el bloque «${block.name.replace(/^Respiratorio · /, "")}» por la modalidad actual.`
+      : "Tiene soporte respiratorio: se puede sumar «Respiratorio» (agrega el bloque de la modalidad actual).";
   return (
     <section className="ind-section" aria-labelledby="ind-title">
       <h3 className="modal-subtitle" id="ind-title">
@@ -84,14 +93,12 @@ export function IndicationPicker({
         {plan.base && plan.fromLevel
           ? `Modelo propuesto por el nivel actual (${rec.sectorName ?? rec.sector}); tocá otro para cambiarlo. `
           : ""}
-        {plan.respSupport
-          ? "Tiene soporte respiratorio: se puede sumar «Respiratorio»."
-          : "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."}
+        {respNote}
       </p>
-      {anyExample && (
+      {examples.length > 0 && (
         <p className="field-hint">
-          <span className="badge-confirm">A confirmar · texto pendiente del servicio</span> Los textos son de
-          ejemplo y se editan en Configuración.
+          <span className="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo
+          en: {examples.join(", ")}. Se edita en Configuración.
         </p>
       )}
       <span className="field-hint">

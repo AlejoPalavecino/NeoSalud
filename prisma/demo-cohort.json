@@ -204,12 +204,24 @@
      "neuro.mri": "LMPV focal",
      "neuro.hydrocephalus": "Sí"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "Sí",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "Sí",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "Sí"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "Sí",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -813,12 +825,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1080,12 +1100,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "B Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1303,12 +1335,20 @@
      "neuro.seizures": "No",
      "neuro.therapeuticHypothermia": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (−)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1526,12 +1566,24 @@
      "neuro.mri": "Sin hallazgos",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (−)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "No",
@@ -1925,12 +1977,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "B Rh (+)",
+     "motherBloodGroup": "AB Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "No",
@@ -2241,12 +2305,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "AB Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -2502,12 +2574,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "Sí",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "Sí"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -2845,12 +2929,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "Sí",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "Sí"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -2893,6 +2989,7 @@
       "modality": "VMC",
       "fio2": 50,
       "peep": 5,
+      "ino": "No",
       "precision": "Solo fecha"
      }
     },
@@ -3231,12 +3328,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "Sí",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "Sí"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "No",
@@ -3571,12 +3680,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "B Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -3759,12 +3876,24 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (−)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Intensiva",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -3917,12 +4046,20 @@
     "h-neuro": {
      "neuro.therapeuticHypothermia": "Sí"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (−)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -3962,6 +4099,8 @@
       "modality": "VMC",
       "fio2": 40,
       "peep": 5,
+      "ino": "Sí",
+      "inoPpm": 20,
       "precision": "Solo fecha"
      }
     },
@@ -4153,12 +4292,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "Sí",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "B Rh (+)",
+     "motherBloodGroup": "AB Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "Sí"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -4233,6 +4384,7 @@
       "modality": "VMC",
       "fio2": 55,
       "peep": 5,
+      "ino": "No",
       "precision": "Solo fecha"
      }
     },
@@ -4655,12 +4807,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "AB Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -5064,12 +5228,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -5464,12 +5640,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "No",
@@ -5823,12 +6011,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6143,12 +6343,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "B Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6395,12 +6607,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (−)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6624,12 +6844,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (−)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -6853,12 +7081,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "B Rh (+)",
+     "motherBloodGroup": "AB Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -7092,12 +7328,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "AB Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -7374,12 +7618,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "Sí",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "Sí"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -7454,6 +7710,7 @@
       "modality": "VMC",
       "fio2": 50,
       "peep": 6,
+      "ino": "No",
       "precision": "Solo fecha"
      }
     },
@@ -7841,12 +8098,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "A Rh (+)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "Sí",
@@ -8231,12 +8500,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "Sí",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "Sí"
     },
     "h-access": {
      "access.cvu": "No",
@@ -8590,12 +8871,24 @@
      "neuro.mriDone": "No",
      "neuro.hydrocephalus": "No"
     },
-    "h-hemato": {
-     "phototherapy": "Sí",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "B Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Simple",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -8848,12 +9141,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (−)",
+     "motherBloodGroup": "A Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -9071,12 +9372,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "0 Rh (+)",
+     "motherBloodGroup": "0 Rh (−)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
@@ -9318,12 +9627,20 @@
      "neuro.usDone": "No",
      "neuro.mriDone": "No"
     },
-    "h-hemato": {
-     "phototherapy": "No",
-     "transfusionNeeded": "No",
-     "hypoglycemia": "No",
-     "thrombocytopenia": "No",
+    "h-blood": {
+     "rnBloodGroup": "B Rh (+)",
+     "motherBloodGroup": "AB Rh (+)",
      "coombs": "Negativo"
+    },
+    "h-transfusion": {
+     "transfusionNeeded": "No"
+    },
+    "h-bili": {
+     "hyperbili": "No"
+    },
+    "h-hemato": {
+     "thrombocytopenia": "No",
+     "hypoglycemia": "No"
     },
     "h-access": {
      "access.cvu": "No",
