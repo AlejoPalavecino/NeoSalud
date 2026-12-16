@@ -1,5 +1,6 @@
-// Verifica el corte 1 de la tercera tanda (docs/13): fecha de corte (PED-32), EG corregida (PED-31),
-// método de EG (PED-22) y suplementos (PED-25), con casos ficticios.
+// Verifica los cortes 1 y 2 de la tercera tanda (docs/13): fecha de corte (PED-32), EG corregida
+// (PED-31), método de EG (PED-22), suplementos (PED-25), Respiratorio sin habilitación (PED-23) y
+// sección 6 con bloques 6.1… y guiones (PED-24), con casos ficticios.
 // Uso: node maqueta/tests/verificar-pedidos-3.js
 const path = require("path");
 global.window = global;
@@ -64,5 +65,48 @@ ok("epicrisis: calcio vacío no aparece como 0", !/calcio/.test(epi.split("Suple
 const none = D.createBlankPatient({ id: "FICT-SUP2", fullName: "Ficticio", birthDate: "2026-11-01", admitDate: "2026-11-01" });
 ok("epicrisis sin suplementos: lo dice", E.generateEpicrisisDraft(none).includes("Suplementos: sin inicio registrado."));
 
-console.log(fails ? `Pedidos 3 · corte 1: ${fails} de ${total} fallan` : `Pedidos 3 · corte 1: ${total} casos · todos coinciden`);
+// ---- Corte 2 · PED-23 (Respiratorio sin habilitación, D25) y PED-24 (6.1–6.5 y guiones, D26) ----
+const TPLS = D.createSeedState().indicationTemplates;
+const sec6 = (p) => {
+  const lines = E.generateAdmissionDraft(p, TPLS).split("\n");
+  const i = lines.findIndex((l) => /^6\. INDICACIONES/.test(l));
+  const j = lines.findIndex((l, k) => k > i && (l === "" || /^-{10,}/.test(l)));
+  return lines.slice(i + 1, j);
+};
+const ind = (extra) => {
+  const p = D.createBlankPatient({ id: "FICT-IND", fullName: "Ficticio", birthDate: "2026-11-01", admitDate: "2026-11-01", sector: "UCI", gaWeeks: 29, gaDays: 0 });
+  p.hosp = p.hosp || {};
+  Object.assign(p.admission, { indicationProfile: "tpl-uci" }, extra || {});
+  return p;
+};
+const noResp = ind();
+eq("sin soporte registrado, el paciente no tiene soporte", E.resolveIndications(noResp, TPLS).respSupport, false);
+const base6 = sec6(noResp);
+eq("cuatro encabezados 6.1–6.4 en el modelo UCI", base6.filter((l) => /^6\.\d /.test(l)).map((l) => l.slice(0, 4)), ["6.1 ", "6.2 ", "6.3 ", "6.4 "]);
+ok("cada indicación lleva guion", base6.filter((l) => !/^6\.\d /.test(l)).every((l) => l.startsWith("- ")));
+ok("ninguna indicación lleva número", !base6.some((l) => /^\d+\. /.test(l)));
+
+const respNone = ind({ indicationAddons: ["tpl-resp"] });
+const plan = E.resolveIndications(respNone, TPLS);
+eq("Respiratorio se suma sin soporte registrado", plan.addons.map((t) => t.id), ["tpl-resp"]);
+const r6 = sec6(respNone);
+ok("sin bloque elegido: 6.5 «Soporte respiratorio:» y modalidad a completar", r6.includes("6.5 Soporte respiratorio:") && r6.some((l) => /^- Modalidad a indicar \(sin soporte registrado\): _____/.test(l)));
+
+const respCnaf = ind({ indicationAddons: ["tpl-resp"], indicationRespBlock: "tpl-resp-cnaf" });
+const c6 = sec6(respCnaf);
+ok("bloque CNAF elegido a mano: 6.5 Soporte respiratorio · CNAF", c6.includes("6.5 Soporte respiratorio · CNAF:"));
+ok("sin los bloques de VMI ni VNI", !c6.some((l) => /VMI|VNI/.test(l)));
+eq("elegir el bloque no crea eventos respiratorios", (respCnaf.hosp.respEvents || []).length, 0);
+
+const withVmc = ind({ indicationAddons: ["tpl-icter", "tpl-resp"] });
+withVmc.hosp.respEvents = [{ id: "r1", day: 0, date: "2026-11-01", modality: "VMC" }];
+const v6 = sec6(withVmc);
+const heads = v6.filter((l) => /^6\.\d /.test(l));
+eq("Respiratorio va 6.5 antes de Ictericia (6.6, con su nombre como encabezado)", heads.slice(4), ["6.5 Soporte respiratorio · VMI:", "6.6 Ictericia:"]);
+const elegido = ind({ indicationAddons: ["tpl-resp"], indicationRespBlock: "tpl-resp-cn" });
+elegido.hosp.respEvents = [{ id: "r1", day: 0, date: "2026-11-01", modality: "VMC" }];
+ok("el bloque elegido manda sobre la modalidad registrada", sec6(elegido).includes("6.5 Soporte respiratorio · Naricera de bajo flujo:"));
+ok("la modalidad sin elegir queda como «_____» (pendiente para firmar)", r6.some((l) => l.includes("_____")) && !c6.some((l) => /Modalidad a indicar/.test(l)));
+
+console.log(fails ? `Pedidos 3 · cortes 1 y 2: ${fails} de ${total} fallan` : `Pedidos 3 · cortes 1 y 2: ${total} casos · todos coinciden`);
 process.exit(fails ? 1 : 0);

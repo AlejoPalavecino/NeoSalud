@@ -845,19 +845,30 @@
       return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-base="${esc(t.id)}" aria-pressed="${sel}" ${on ? "" : "disabled"}>${esc(t.name.replace(/^Modelo /, ""))}</button>`;
     };
     const addonBtn = (t) => {
-      const needsResp = t.requires === "respSupport" && !plan.respSupport;
-      const sel = addonsChosen.includes(t.id) && !needsResp;
-      return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-addon="${esc(t.id)}" aria-pressed="${sel}" ${on && !needsResp ? "" : "disabled"} ${needsResp ? `aria-describedby="ind-resp-why"` : ""}>+ ${esc(t.name)}</button>${t.confirm ? ` <span class="badge-confirm">A confirmar</span>` : ""}`;
+      const sel = addonsChosen.includes(t.id);
+      return `<button class="yn-btn${sel ? " is-on" : ""}" type="button" data-ind-addon="${esc(t.id)}" aria-pressed="${sel}" ${on ? "" : "disabled"}>+ ${esc(t.name)}</button>${t.confirm ? ` <span class="badge-confirm">A confirmar</span>` : ""}`;
     };
     const addonTpls = tpls.filter((t) => t.kind === "addon");
     const examples = [plan.base, ...addonTpls].filter((t) => t && t.example).map((t) => t.name);
-    const respNote = !plan.respSupport
-      ? "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."
-      : (() => {
-        const add = plan.addons.find((t) => t.requires === "respSupport");
-        const blk = add && add.block ? tpls.find((t) => t.id === add.block) : null;
-        return blk ? `«Respiratorio» suma el bloque «${blk.name.replace(/^Respiratorio · /, "")}» por la modalidad actual.` : "Tiene soporte respiratorio: se puede sumar «Respiratorio» (agrega el bloque de la modalidad actual).";
-      })();
+    // «Respiratorio» se elige siempre (docs/13 PED-23). El bloque sale de la modalidad registrada o
+    // del selector «Soporte a indicar» (D25), que solo arma el texto: no carga la cronología.
+    const respAdd = plan.addons.find((t) => t.requires === "respSupport");
+    const blocks = tpls.filter((t) => t.kind === "resp-block");
+    const blockName = (b) => b.name.replace(/^Respiratorio · /, "");
+    const autoBlock = blocks.find((b) => (b.modalities || []).includes(plan.modality));
+    const respPicker = respAdd ? `
+        <div class="ind-row" role="group" aria-label="Soporte a indicar">
+          <label class="ind-label" for="ind-resp-block">Soporte a indicar</label>
+          <select class="select" id="ind-resp-block" data-ind-resp-block ${on ? "" : "disabled"} style="max-width:340px">
+            <option value="">${esc(autoBlock ? `Según la modalidad registrada (${blockName(autoBlock)})` : "Sin elegir (queda «_____» para completar)")}</option>
+            ${blocks.map((b) => `<option value="${esc(b.id)}" ${p.admission.indicationRespBlock === b.id ? "selected" : ""}>${esc(blockName(b))}</option>`).join("")}
+          </select>
+        </div>` : "";
+    const respNote = !respAdd
+      ? (plan.respSupport ? "Tiene soporte respiratorio registrado: «Respiratorio» suma el bloque de la modalidad actual." : "«Respiratorio» se puede sumar aunque todavía no haya soporte registrado; el bloque se elige abajo.")
+      : respAdd.block
+        ? `«Respiratorio» suma el bloque «${blockName(tpls.find((t) => t.id === respAdd.block))}»${respAdd.chosenBlock ? " (elegido acá; la cronología respiratoria no cambia)" : " por la modalidad registrada"}.`
+        : "Sin modalidad registrada ni elegida: «Respiratorio» deja la modalidad para completar.";
     return `
       <section class="ind-section" aria-labelledby="ind-title">
         <h3 class="modal-subtitle" id="ind-title">Indicaciones</h3>
@@ -868,7 +879,7 @@
         <div class="ind-row" role="group" aria-label="Complementos de indicaciones">
           <span class="ind-label">Sumar</span>
           ${addonTpls.map(addonBtn).join("")}
-        </div>
+        </div>${respPicker}
         <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${esc(respNote)}</p>
         ${examples.length ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo en: ${esc(examples.join(", "))}. Se edita en Configuración.</p>` : ""}
         <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
@@ -3458,7 +3469,7 @@
               <div class="tpl-card${t.active === false ? " is-off" : ""}">
                 <div class="tpl-head">
                   <input class="input" aria-label="Nombre de la plantilla" data-tpl="${esc(t.id)}:name" value="${esc(t.name)}" ${canAdmin ? "" : "disabled"} />
-                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.kind === "resp-block" ? `Bloque de «Respiratorio» · ${esc((t.modalities || []).join(", "))}` : t.kind === "discharge" ? "Indicaciones al alta · precarga el egreso" : t.requires === "respSupport" ? "Complemento · suma el bloque de la modalidad actual" : "Complemento"}</span>
+                  <span class="tpl-kind">${t.kind === "base" ? `Modelo · ${esc((t.levels || []).map(sectorName).join(", "))}` : t.kind === "resp-block" ? `Bloque de «Respiratorio» · ${esc((t.modalities || []).join(", "))}` : t.kind === "discharge" ? "Indicaciones al alta · precarga el egreso" : t.requires === "respSupport" ? "Complemento · suma el bloque de la modalidad actual o el elegido" : "Complemento"}</span>
                   ${t.example ? `<span class="badge-confirm">ejemplo</span>` : ""}
                   <label class="tpl-active"><input type="checkbox" data-tpl="${esc(t.id)}:active" ${t.active === false ? "" : "checked"} ${canAdmin ? "" : "disabled"} /> Activa</label>
                 </div>
@@ -4725,6 +4736,9 @@
         const list = p.admission.indicationAddons || (p.admission.indicationAddons = []);
         const has = list.includes(id);
         p.admission.indicationAddons = has ? list.filter((x) => x !== id) : list.concat(id);
+        // Sin «Respiratorio», el bloque elegido para él no tiene sentido (docs/13 D25).
+        const tpl = state.indicationTemplates.find((x) => x.id === id);
+        if (has && tpl && tpl.requires === "respSupport") p.admission.indicationRespBlock = "";
         logAudit(has ? "Complemento de indicaciones quitado" : "Complemento de indicaciones sumado", `${p.id} (${p.fullName})`, tname(id));
       }
       saveState();
@@ -5111,6 +5125,22 @@
   });
 
   // Campos del editor de cronologías: los desplegables pueden abrir o cerrar otros campos.
+  // Bloque de «Respiratorio» elegido a mano (docs/13 D25): es parte de la indicación, no de la ficha.
+  document.addEventListener("change", (e) => {
+    const sel = e.target.closest && e.target.closest("[data-ind-resp-block]");
+    if (!sel) return;
+    const p = activePatient();
+    if (!p || p.admissionDraft.validated) return;
+    const prev = p.admission.indicationRespBlock || "";
+    if (prev === sel.value) return;
+    const tname = (id) => (id ? (state.indicationTemplates.find((x) => x.id === id) || { name: id }).name : "Sin elegir (según la modalidad registrada)");
+    p.admission.indicationRespBlock = sel.value;
+    logAudit("Bloque respiratorio de las indicaciones", `${p.id} (${p.fullName})`, `${tname(prev)} → ${tname(sel.value)}`);
+    saveState();
+    toast(p.admissionDraft.text ? "Indicaciones cambiadas: regenerá el borrador para aplicarlas." : "Se aplica al generar el borrador.");
+    render();
+  });
+
   document.addEventListener("change", (e) => {
     const f = e.target.closest && e.target.closest("[data-tlf]");
     if (!f || !ui.tlEdit) return;

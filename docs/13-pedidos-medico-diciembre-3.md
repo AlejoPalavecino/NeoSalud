@@ -4,7 +4,7 @@ Devolución del jefe de Neonatología del 15/12/2026: **dos audios** (43 s y 1 m
 
 Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maqueta/`) para que el médico lo valide; el producto (`src/`) se actualiza después, en otra tarea.
 
-> **Estado:** el corte 1 se implementó en la maqueta el 16/12/2026, con D24 y D31 aprobadas por el usuario (ver `odd/tasks/maqueta-pedidos-diciembre-3.md`). D25–D30 siguen como propuestas.
+> **Estado:** corte 1 en la maqueta y el producto (16/12/2026, D24 y D31 aprobadas). Corte 2 en la maqueta (16/12/2026): el usuario eligió la numeración 6.1–6.5 (D26) y pidió arrancar con D25 como está. D27–D30 siguen como propuestas. Ver `odd/tasks/maqueta-pedidos-diciembre-3.md`.
 
 ---
 
@@ -80,7 +80,7 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 **Cambio:**
 - El botón **«+ Respiratorio» siempre se puede elegir**, tenga o no soporte registrado.
 - Si hay modalidad registrada (cronología respiratoria o recepción), se propone su bloque como hoy.
-- Si no hay, aparece un selector **«Soporte a indicar»: VMI / VNI / CNAF / Naricera de bajo flujo** (D25). Nada se elige solo: sin elección se agrega la línea «Soporte respiratorio: _____», que queda pendiente para firmar.
+- Con «Respiratorio» sumado aparece el selector **«Soporte a indicar»: VMI / VNI / CNAF / Naricera de bajo flujo** (D25). Sin elegir, vale el bloque de la modalidad registrada; si no hay modalidad, se agrega «Modalidad a indicar (…): _____», pendiente para firmar. Lo elegido a mano manda sobre la modalidad registrada y queda en la auditoría; al quitar «Respiratorio» se borra.
 - La elección es de la **indicación**, no de la ficha: **no** crea un evento en la cronología respiratoria (dato único: la modalidad se registra en Respiratorio).
 - **Corrección del texto «como lo mandé en el archivo» (M9):** el archivo no llegó con este mensaje. Se aplica lo que el mensaje describe (guiones y 5.º ítem) y se pide el archivo para revisar el texto de los bloques.
 
@@ -90,11 +90,11 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 
 **Cambio:**
 - Las líneas de indicación dejan de numerarse y llevan **guion** («- Monitoreo cardiorrespiratorio…»). Una línea que el médico pegó con número no se renumera.
-- Los encabezados de bloque llevan el número del documento del médico (D26): **«1. FEN…», «2. Cuidados de enfermería…», «3. Indicaciones farmacológicas», «4. Exámenes, interconsultas y pendientes»** y, si se suma, **«5. Cuidados respiratorios»** (siempre al final de los bloques base, antes de otros complementos como Ictericia).
+- Los encabezados de bloque se numeran como subítems de la sección 6 (D26, elegido por el usuario el 16/12/2026): **«6.1 FEN…», «6.2 Cuidados de enfermería…», «6.3 Indicaciones farmacológicas», «6.4 Exámenes, interconsultas y pendientes»** y, si se suma, **«6.5 Soporte respiratorio · …»** (siempre después de los bloques base, antes de otros complementos). Un complemento sin encabezado propio (Ictericia) lleva su nombre como encabezado (6.6 Ictericia).
 - La hoja de indicaciones provisoria (D23) lo copia tal cual.
 - Las **firmas ya validadas no cambian** (un ingreso firmado no se modifica).
 
-**Aceptación:** un borrador nuevo no tiene ninguna línea «N. » dentro de la sección 6 salvo los cinco encabezados de bloque; borrar una línea no deja huecos; un ingreso firmado antes del cambio se ve igual que antes.
+**Aceptación:** un borrador nuevo no tiene ninguna línea «N. » dentro de la sección 6: los encabezados son «6.N» y las indicaciones «- »; borrar una línea no deja huecos; un ingreso firmado antes del cambio se ve igual que antes.
 
 ### PED-25 · Nutrición: vitaminas ACD, fosfato y calcio
 
@@ -197,8 +197,8 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 | # | Punto | Propuesta |
 | :--- | :--- | :--- |
 | D24 ✔ | EG «< 20 sem» ya cargada | Se conserva como «opción anterior», visible y exportable, no elegible en cargas nuevas. |
-| D25 | Respiratorio sin modalidad | Selector VMI / VNI / CNAF / Naricera solo para la indicación; sin elección, línea pendiente «_____». |
-| D26 | Numeración de bloques | Bloques numerados 1–5 como en el documento del médico; líneas con guion. *(Alternativa: «6.1 … 6.5» para que no choque con las secciones del ingreso; preguntarle cuál prefiere.)* |
+| D25 ✔ | Respiratorio sin modalidad | Selector VMI / VNI / CNAF / Naricera solo para la indicación; sin elección, línea pendiente «_____». |
+| D26 ✔ | Numeración de bloques | **6.1 a 6.5** (elegido por el usuario el 16/12/2026), para que no choque con las secciones del ingreso; líneas con guion. |
 | D27 | Detalle de hipotermia | Duración (completa / interrumpida + motivo) y recalentamiento (sin complicaciones / con convulsiones / con otras + detalle). |
 | D28 | Resultado de EEG / EEGa / VideoEEG | Normal / Alterado sin crisis eléctricas / Con crisis eléctricas / Pendiente + observaciones. **A confirmar con el médico.** |
 | D29 | «Qué fármaco queda» | Campo «Anticonvulsivante al corte/egreso» con los fármacos usados u «otro», o «ninguno». |

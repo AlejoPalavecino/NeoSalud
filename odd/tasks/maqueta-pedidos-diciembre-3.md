@@ -35,3 +35,23 @@ Devolución del 15/12/2026 (dos audios y un mensaje). El 16/12/2026 el usuario p
 - **Blocker:** none
 - **Fuera de alcance:** la EG corregida no se agregó a la tarjeta de la cuna en la unidad (falta espacio; queda para validar con el médico). La cohorte demo pasa a usar las opciones nuevas del método de EG.
 - **Para el producto:** `gaMethod` en `src/clinical-schema/sections/admission.ts` y `prisma/demo-cohort.json`, sin migrar los valores «< 20 sem». Los tres suplementos en `src/clinical-schema/sections/hospitalization.ts`, con la línea de la epicrisis en `src/clinical-engine/drafts.ts`. La EG corregida como función pura del motor, con tests, en las cabeceras. En el producto el corte ya usa `todayAR()`: falta solo un e2e que elija un corte distinto de hoy.
+
+### TASK-002 — Corte 2: «+ Respiratorio» sin habilitación y sección 6 con 6.1–6.5 y guiones (PED-23, PED-24)
+- **State:** DONE
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** «+ Respiratorio» se elige siempre. El selector «Soporte a indicar» (VMI / VNI / CNAF / naricera) arma el bloque sin tocar la cronología; sin elegir, vale la modalidad registrada, y sin modalidad queda «_____». Los bloques del borrador van 6.1–6.4, Respiratorio es 6.5 (antes que Ictericia, 6.6) y cada indicación lleva guion, sin número.
+- **Decisiones:** el 16/12/2026 el usuario eligió la numeración 6.1–6.5 (D26) y pidió arrancar con D25 como está en la spec.
+- **Evidence:** Local, 16/12/2026.
+  - `node maqueta/tests/verificar-pedidos-3.js`: 39 casos verdes (12 del corte 2). Cubre: modelo UCI con 6.1–6.4 y guiones, ninguna línea «N. »; Respiratorio sin soporte registrado → «6.5 Soporte respiratorio:» con modalidad «_____»; bloque CNAF elegido a mano, sin VMI ni VNI y sin eventos respiratorios nuevos; con VMC registrado, 6.5 VMI antes de 6.6 Ictericia; el bloque elegido manda sobre la modalidad registrada.
+  - Las otras `verificar-*.js` siguen verdes: la hoja de indicaciones y el punto 3 de la epicrisis no cambian.
+  - Navegador (localhost:5180, Dra. Carolina Méndez), ingreso rápido «Ficticio Resp» (33 sem, UTI 1, sin soporte):
+    - «+ Respiratorio» habilitado. El selector ofrece «Sin elegir (queda «_____» para completar)», VMI, VNI, CNAF y naricera.
+    - Al elegir CNAF, la ayuda dice «suma el bloque «CNAF» (elegido acá; la cronología respiratoria no cambia)».
+    - El borrador sale con 6.1–6.5 y «6.5 Soporte respiratorio · CNAF:»; `respEvents` sigue vacío.
+    - Auditoría: «Complemento de indicaciones sumado: Respiratorio» y «Bloque respiratorio de las indicaciones: Sin elegir (según la modalidad registrada) → Respiratorio · CNAF».
+    - Consola sin errores.
+  - Contraste (`tests/contrast`): 30 rojos a propósito en `drafts` (borradores de ingreso con la sección 6 nueva); el resto, verde.
+- **Blocker:** none
+- **Pendiente del médico (M9):** el archivo con la corrección del texto de «+ Respiratorio». Los bloques conservan su texto y su encabezado «Soporte respiratorio · …»; el médico lo llama «cuidados respiratorios» y se ajusta cuando llegue el archivo.
+- **Para el producto:** `numberIndications`, `resolveIndications` y `respAddon` en `src/clinical-engine/drafts.ts`, más el encabezado de los complementos sin título. Agregar `indicationRespBlock` en `_meta`, con su auditoría y la foto del borrador. En `indication-picker.tsx`, sacar el bloqueo y sumar el selector. Revisar `pendingPlaceholders`, la hoja de indicaciones y los tests que esperan «1. …».

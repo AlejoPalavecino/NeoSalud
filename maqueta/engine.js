@@ -787,6 +787,7 @@
     snap.diagnoses = (p.admission.diagnoses || []).join(",");
     snap.indicationProfile = p.admission.indicationProfile || "";
     snap.indicationAddons = (p.admission.indicationAddons || []).join(",");
+    snap.indicationRespBlock = p.admission.indicationRespBlock || "";
     return snap;
   }
 
@@ -837,6 +838,7 @@
     diagnoses: "Diagnósticos de ingreso",
     indicationProfile: "Modelo de indicaciones",
     indicationAddons: "Complementos de indicaciones",
+    indicationRespBlock: "Bloque respiratorio de las indicaciones",
     respEvents: "Eventos respiratorios",
     respCoverage: "Cobertura respiratoria",
     nutrEvents: "Eventos nutricionales",
@@ -1036,14 +1038,17 @@
     return g.ready ? `${label} Z ${String(g.zScore).replace(".", ",")} (P${String(g.percentile).replace(".", ",")})` : `${label} ${g.reason}`;
   }
 
-  // Indicaciones numeradas seguidas en toda la sección; los encabezados de bloque (línea que
-  // termina en «:» y no tiene datos a completar) van sin número.
+  // Sección 6 (docs/13 PED-24, D26): los encabezados de bloque (línea que termina en «:» y no
+  // tiene datos a completar) se numeran 6.1, 6.2…; cada indicación lleva un guion, sin número, para
+  // que no se confunda con la numeración del ingreso y no quede salteada si se borra una línea.
   function isIndicationHeading(line) {
     return /:$/.test(line) && !line.includes("_____");
   }
   function numberIndications(lines) {
     let n = 0;
-    return lines.map((t) => (isIndicationHeading(t) ? t : `${++n}. ${t.replace(/^\d+[.)]\s*/, "")}`));
+    return lines.map((t) => (isIndicationHeading(t)
+      ? `6.${++n} ${t.replace(/^6\.\d+\s+/, "")}`
+      : `- ${t.replace(/^[-•]\s*/, "")}`));
   }
 
   // Texto de ingreso. Sin cobertura ni procedencia (dato estadístico, no clínico).
@@ -1066,9 +1071,12 @@
     const base = chosen || byLevel || null;
     const resp = hasRespiratorySupport(p);
     const modality = currentRespModality(p);
+    // «Respiratorio» ya no pide soporte registrado (docs/13 PED-23): la indicación puede escribirse
+    // antes de cargar la recepción o la línea respiratoria. Va primero entre los complementos, como
+    // 6.5 después de los cuatro bloques del modelo.
     const addons = tpls.filter((t) => t.kind === "addon" && (a.indicationAddons || []).includes(t.id))
-      .filter((t) => t.requires !== "respSupport" || resp)
-      .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
+      .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality, a.indicationRespBlock) : withHeading(t)))
+      .sort((x, y) => Number(y.requires === "respSupport") - Number(x.requires === "respSupport"));
     return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp, modality };
   }
 
@@ -1091,15 +1099,26 @@
     return MODALITY_NAMES[m] || String(m);
   }
 
-  // «Respiratorio» suma el bloque de la modalidad actual. Si no hay bloque para esa modalidad
-  // (oxígeno libre, modalidad sin registrar), deja una línea a completar en vez de suponer una.
-  function respAddon(t, tpls, modality) {
-    const block = tpls.find((b) => b.kind === "resp-block" && (b.modalities || []).includes(modality));
+  // «Respiratorio» suma un bloque: el elegido a mano en el selector (D25) o, si no se eligió, el de
+  // la modalidad actual. Sin ninguno (oxígeno libre, modalidad sin registrar), un encabezado y una
+  // línea a completar, en vez de suponer una modalidad. Elegir el bloque no toca la cronología.
+  function respAddon(t, tpls, modality, chosenId) {
+    const blocks = tpls.filter((b) => b.kind === "resp-block");
+    const chosen = chosenId ? blocks.find((b) => b.id === chosenId) : null;
+    const block = chosen || blocks.find((b) => (b.modalities || []).includes(modality));
     const own = String(t.text || "").trim();
     const text = block
       ? [own, block.text].filter(Boolean).join("\n")
-      : [own, `Soporte respiratorio (${modality ? modalityLabel(modality) : "modalidad sin registrar"}): _____`].filter(Boolean).join("\n");
-    return Object.assign({}, t, { text, block: block ? block.id : null });
+      : [own, "Soporte respiratorio:", `Modalidad a indicar (${modality ? modalityLabel(modality) : "sin soporte registrado"}): _____`].filter(Boolean).join("\n");
+    return Object.assign({}, t, { text, block: block ? block.id : null, chosenBlock: !!chosen });
+  }
+
+  // Un complemento sin encabezado propio (p. ej. Ictericia) lleva su nombre como encabezado, para que
+  // sus líneas no queden debajo del bloque anterior.
+  function withHeading(t) {
+    const lines = String(t.text || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length || isIndicationHeading(lines[0])) return t;
+    return Object.assign({}, t, { text: [`${t.name}:`, ...lines].join("\n") });
   }
 
   // ---------------------------------------------------------------------------
