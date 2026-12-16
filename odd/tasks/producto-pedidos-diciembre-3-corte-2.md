@@ -47,4 +47,5 @@ Pone el producto al día con el corte 2 de la maqueta (`odd/tasks/maqueta-pedido
   - `pnpm build` OK. `prisma migrate deploy` y seed sobre base nueva OK.
   - `pnpm e2e`: 36/38 en verde, incluido `tests/e2e/indicaciones.spec.ts` (nuevo: «+ Respiratorio» habilitado sin soporte, «Soporte a indicar» CNAF, 6.N en el borrador, quitar descarta el bloque).
   - Los 2 rojos de e2e (`ingreso.spec.ts:80`, `recorrido4.spec.ts:107`) piden el PDF a Gotenberg, que no corre en este entorno: 503. En CI hay Gotenberg.
+  - CI (run 49828819812, commit 93303d4, 16/12/2026) en verde: lint, tipos, tests con PostgreSQL, formato, build, migraciones y seed, y todos los recorridos e2e, incluidos los dos con PDF.
 - **Blocker:** none
