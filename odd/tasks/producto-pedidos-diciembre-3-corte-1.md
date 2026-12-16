@@ -34,5 +34,5 @@ Pone el producto al día con el corte 1 de la maqueta (`odd/tasks/maqueta-pedido
     - `hospitalizacion.spec.ts`: la cabecera muestra la EG corregida y abre los diálogos de nivel y aislamiento.
     - `documentos.spec.ts`: el corte de ayer actualiza la vista previa y el enlace de descarga.
   - Los 2 rojos de e2e (`ingreso.spec.ts:80`, `recorrido4.spec.ts:107`) piden el PDF a Gotenberg, que no corre en este entorno (sin Docker): responden 503. En CI hay Gotenberg.
+  - CI (run 49816115890, commit 030e1f9, 16/12/2026) en verde: lint, tipos, tests con PostgreSQL, formato, build, migraciones y seed, y todos los recorridos e2e, incluidos los dos con PDF (con Gotenberg).
 - **Blocker:** none
-- **Pendiente:** confirmar en CI los dos recorridos con PDF.
