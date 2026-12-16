@@ -7,6 +7,7 @@ import {
   hasRespiratorySupport,
   pendingPlaceholders,
   resolveIndications,
+  supplementsLine,
 } from "./drafts";
 import type { ClinicalRecord } from "./record";
 
@@ -136,5 +137,16 @@ describe("indicaciones: modelo por nivel y complementos (docs/11 PED-04)", () =>
         curr: "a-ict",
       },
     ]);
+  });
+});
+
+describe("suplementos en la epicrisis (docs/13 PED-25)", () => {
+  it("solo los registrados, con su día de inicio; vacío no es 0", () => {
+    expect(supplementsLine({ ironDay: 28, vitAcdDay: 14, calciumDay: null })).toBe(
+      "Suplementos: hierro (DDV 28), vitaminas A-C-D (DDV 14).",
+    );
+  });
+  it("sin ninguno, lo dice", () => {
+    expect(supplementsLine({})).toBe("Suplementos: sin inicio registrado.");
   });
 });

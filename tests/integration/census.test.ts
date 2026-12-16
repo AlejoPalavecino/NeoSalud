@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import {
+  ClinicalRuleError,
   createQuickAdmission,
   saveSection,
   VersionConflictError,
@@ -79,6 +80,40 @@ describe.skipIf(!hasDb)("censo e internaciones", () => {
     );
     const r2 = await saveSection(db, actor, id, "recepcion", { apgar1: 8 }, 1, client);
     expect(r2.version).toBe(2);
+  });
+
+  it("una opción discontinuada se conserva si ya estaba, pero no se elige de nuevo (docs/13 D24)", async () => {
+    const { id } = await createQuickAdmission(db, actor, { fullName: "RN" }, client);
+    const legacy = "Ecografía precoz (< 20 sem)";
+    await expect(
+      saveSection(db, actor, id, "antropometria", { gaMethod: legacy }, 0, client),
+    ).rejects.toBeInstanceOf(ClinicalRuleError);
+    // Dato cargado con la versión anterior de la ficha: se sigue guardando tal cual.
+    const saved = await saveSection(db, actor, id, "antropometria", { gaMethod: "FUM confiable" }, 0, client);
+    await db.recordSection.updateMany({
+      where: { admissionId: id, section: "antropometria" },
+      data: { data: { gaMethod: legacy } },
+    });
+    const kept = await saveSection(
+      db,
+      actor,
+      id,
+      "antropometria",
+      { gaMethod: legacy, gaWeeks: 30 },
+      saved.version,
+      client,
+    );
+    expect(kept.version).toBe(saved.version + 1);
+    const changed = await saveSection(
+      db,
+      actor,
+      id,
+      "antropometria",
+      { gaMethod: "Ecografía tardía (≥ 14 sem)", gaWeeks: 30 },
+      kept.version,
+      client,
+    );
+    expect(changed.version).toBe(kept.version + 1);
   });
 
   it("cerrar una rama descarta sus subcampos y lo deja en auditoría", async () => {

@@ -138,7 +138,15 @@ export const ADMISSION_SECTIONS: readonly Section[] = [
         type: "select",
         core: false,
         scope: "record",
-        options: ["FUM confiable", "Ecografía precoz (< 20 sem)", "Examen físico (Capurro / Ballard)"],
+        // docs/13 PED-22 (D24): «< 20 sem» no se reparte entre precoz y tardía (sería inventar); lo
+        // ya cargado se sigue viendo como opción anterior y no se ofrece en cargas nuevas.
+        options: [
+          "FUM confiable",
+          "Ecografía precoz (< 14 sem)",
+          "Ecografía tardía (≥ 14 sem)",
+          "Examen físico (Capurro / Ballard)",
+        ],
+        legacy: [["Ecografía precoz (< 20 sem)", "Ecografía precoz (< 20 sem) · opción anterior"]],
       },
       {
         key: "birthWeight",

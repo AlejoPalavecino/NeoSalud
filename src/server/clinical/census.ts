@@ -3,6 +3,7 @@ import {
   ALL_SECTIONS,
   FIELD_BY_KEY,
   isEmpty,
+  isLegacyValue,
   pruneClosedBranches,
   SECTION_BY_ID,
   sectionSchema,
@@ -283,6 +284,12 @@ export async function saveSection(
     const before: Record<string, FieldValue> = {};
     for (const r of rows)
       if (!r.section.startsWith("_")) Object.assign(before, r.data as Record<string, FieldValue>);
+    // Una opción discontinuada se conserva si ya estaba cargada, pero no se elige de nuevo (docs/13 D24).
+    for (const f of section.fields)
+      if (isLegacyValue(f, parsed[f.key]) && before[f.key] !== parsed[f.key])
+        throw new ClinicalRuleError(
+          `«${f.label}»: «${parsed[f.key]}» ya no se ofrece; elegí una opción de la lista.`,
+        );
     const merged: Record<string, FieldValue> = { ...before };
     for (const f of section.fields) {
       const v = parsed[f.key];

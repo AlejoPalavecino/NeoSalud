@@ -31,6 +31,34 @@ export function dayOfLife(rec: ClinicalRecord, asOf: string): number | null {
   return diffDays(birth, end);
 }
 
+export type CorrectedGa = { weeks: number; days: number; approx: boolean };
+
+/**
+ * EG corregida (docs/13 PED-31): EG al nacer + días de vida a hoy (internados) o al egreso. Sin EG
+ * o sin fecha de nacimiento no se calcula. Si la EG no tiene días se cuenta desde +0 y se marca
+ * «approx»: puede correrse hasta 6 días y no se muestra como exacta.
+ */
+export function correctedGa(rec: ClinicalRecord, asOf: string): CorrectedGa | null {
+  const w = num(rec.values.gaWeeks);
+  const dol = dayOfLife(rec, asOf);
+  if (w === null || dol === null) return null;
+  const d = num(rec.values.gaDays);
+  const total = w * 7 + (d ?? 0) + dol;
+  return { weeks: Math.floor(total / 7), days: total % 7, approx: d === null };
+}
+
+export function fmtCorrectedGa(c: CorrectedGa): string {
+  return `${c.approx ? "≈ " : ""}${c.weeks}+${c.days}`;
+}
+
+/** Dato de las cabeceras: solo internados y mientras la EG corregida sea menor de 44 semanas. */
+export function correctedGaFact(rec: ClinicalRecord, asOf: string): string | null {
+  if (!isActive(rec)) return null;
+  const c = correctedGa(rec, asOf);
+  if (!c) return "EG corregida sin dato";
+  return c.weeks < 44 ? `EG corregida ${fmtCorrectedGa(c)}` : null;
+}
+
 /** Contexto en que una sección existe, como lo muestra la maqueta. */
 export function appliesTo(rec: ClinicalRecord, ctx: ContextFlag | undefined, asOf: string): boolean {
   if (!ctx) return true;

@@ -41,6 +41,11 @@ export type Field = {
   core: boolean;
   scope: Scope;
   options?: readonly Option[];
+  /**
+   * Opciones discontinuadas (docs/13 D24): lo ya cargado se sigue aceptando y se muestra con este
+   * rótulo, pero no se ofrece para cargas nuevas ni se puede elegir si el campo tenía otro valor.
+   */
+  legacy?: readonly (readonly [string, string])[];
   /** Catálogo administrable (financiadores, microorganismos…): las opciones salen de la base. */
   catalog?: "financiers" | "microorganisms" | "antibiotics";
   showIf?: Condition;

@@ -78,7 +78,7 @@
      "sex": "F",
      "gaWeeks": 24,
      "gaDays": 2,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 640,
      "birthLength": 31.5,
      "birthHc": 22,
@@ -180,7 +180,10 @@
     "h-suppl": {
      "ironDay": 28,
      "vitDDay": 14,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -1063,7 +1066,7 @@
      "sex": "F",
      "gaWeeks": 29,
      "gaDays": 1,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 1180,
      "birthLength": 37,
      "birthHc": 26.2,
@@ -1159,7 +1162,10 @@
     "h-suppl": {
      "ironDay": 28,
      "vitDDay": 14,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -1546,7 +1552,7 @@
      "sex": "F",
      "gaWeeks": 27,
      "gaDays": 4,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 920,
      "birthLength": 35,
      "birthHc": 24.5,
@@ -1646,7 +1652,10 @@
     "h-suppl": {
      "ironDay": 30,
      "vitDDay": 15,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -2113,7 +2122,10 @@
     "h-suppl": {
      "ironDay": 28,
      "vitDDay": 14,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -2405,7 +2417,7 @@
      "sex": "F",
      "gaWeeks": 39,
      "gaDays": 2,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 3510,
      "birthLength": 50,
      "birthHc": 35,
@@ -2639,7 +2651,7 @@
      "sex": "M",
      "gaWeeks": 25,
      "gaDays": 0,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 690,
      "birthLength": 32,
      "birthHc": 22.4,
@@ -2740,7 +2752,10 @@
     "h-suppl": {
      "ironDay": 28,
      "vitDDay": 14,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -3043,7 +3058,7 @@
      "sex": "F",
      "gaWeeks": 26,
      "gaDays": 5,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 735,
      "birthLength": 30.9,
      "birthHc": 23.9,
@@ -3135,7 +3150,10 @@
     "h-suppl": {
      "ironDay": 30,
      "vitDDay": 18,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -3587,7 +3605,10 @@
     "h-suppl": {
      "ironDay": 25,
      "vitDDay": 13,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -3892,7 +3913,7 @@
      "sex": "F",
      "gaWeeks": 37,
      "gaDays": 2,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 2610,
      "birthLength": 50.8,
      "birthHc": 36,
@@ -4095,7 +4116,7 @@
      "sex": "M",
      "gaWeeks": 35,
      "gaDays": 2,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 2340,
      "birthLength": 42.6,
      "birthHc": 32.3,
@@ -4592,7 +4613,10 @@
     "h-suppl": {
      "ironDay": 30,
      "vitDDay": 18,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -5112,7 +5136,7 @@
      "sex": "M",
      "gaWeeks": 28,
      "gaDays": 2,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 1250,
      "birthLength": 37.7,
      "birthHc": 27.8,
@@ -5210,7 +5234,10 @@
     "h-suppl": {
      "ironDay": 25,
      "vitDDay": 13,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -5571,7 +5598,7 @@
      "sex": "F",
      "gaWeeks": 29,
      "gaDays": 4,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 1170,
      "birthLength": 37.5,
      "birthHc": 27.3,
@@ -5663,7 +5690,10 @@
     "h-suppl": {
      "ironDay": 25,
      "vitDDay": 13,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -6022,7 +6052,7 @@
      "sex": "M",
      "gaWeeks": 30,
      "gaDays": 6,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 1320,
      "birthLength": 37.1,
      "birthHc": 28.8,
@@ -6107,7 +6137,10 @@
     "h-suppl": {
      "ironDay": 25,
      "vitDDay": 13,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -6780,7 +6813,7 @@
      "sex": "F",
      "gaWeeks": 34,
      "gaDays": 0,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 2050,
      "birthLength": 44.5,
      "birthHc": 30.2,
@@ -7049,7 +7082,7 @@
      "sex": "F",
      "gaWeeks": 35,
      "gaDays": 6,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 3085,
      "birthLength": 46.1,
      "birthHc": 31.9,
@@ -7282,7 +7315,7 @@
      "sex": "M",
      "gaWeeks": 36,
      "gaDays": 5,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 2085,
      "birthLength": 42.7,
      "birthHc": 32.5,
@@ -7759,7 +7792,7 @@
      "sex": "M",
      "gaWeeks": 41,
      "gaDays": 0,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 3780,
      "birthLength": 51.3,
      "birthHc": 35.5,
@@ -8014,7 +8047,7 @@
      "sex": "F",
      "gaWeeks": 27,
      "gaDays": 1,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 855,
      "birthLength": 31,
      "birthHc": 23.9,
@@ -8109,7 +8142,10 @@
     "h-suppl": {
      "ironDay": 30,
      "vitDDay": 18,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -8554,7 +8590,7 @@
      "sex": "M",
      "gaWeeks": 30,
      "gaDays": 0,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 1645,
      "birthLength": 40.4,
      "birthHc": 25.4,
@@ -8637,7 +8673,10 @@
     "h-suppl": {
      "ironDay": 25,
      "vitDDay": 13,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -9074,7 +9113,10 @@
     "h-suppl": {
      "ironDay": 25,
      "vitDDay": 13,
-     "zincDay": 14
+     "zincDay": 14,
+     "vitAcdDay": 14,
+     "phosphateDay": 10,
+     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -9405,7 +9447,7 @@
      "sex": "M",
      "gaWeeks": 34,
      "gaDays": 4,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía tardía (≥ 14 sem)",
      "birthWeight": 2225,
      "birthLength": 44.3,
      "birthHc": 30.8,
@@ -9682,7 +9724,7 @@
      "sex": "F",
      "gaWeeks": 36,
      "gaDays": 1,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 2485,
      "birthLength": 45.4,
      "birthHc": 32.7,
@@ -9908,7 +9950,7 @@
      "sex": "M",
      "gaWeeks": 38,
      "gaDays": 0,
-     "gaMethod": "Ecografía precoz (< 20 sem)",
+     "gaMethod": "Ecografía precoz (< 14 sem)",
      "birthWeight": 3060,
      "birthLength": 48.3,
      "birthHc": 34.5,

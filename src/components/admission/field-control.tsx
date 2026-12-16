@@ -26,7 +26,7 @@ const isEmpty = (v: FieldValue | undefined) =>
 export function displayValue(f: Field, v: FieldValue | undefined): string {
   if (isEmpty(v)) return "";
   if (Array.isArray(v)) return v.join(", ");
-  const o = (f.options ?? []).find((x) => optionValue(x) === String(v));
+  const o = [...(f.options ?? []), ...(f.legacy ?? [])].find((x) => optionValue(x) === String(v));
   return o ? optionLabel(o) : String(v);
 }
 
@@ -137,7 +137,11 @@ export function FieldControl({
     const opts = (f.options ?? []).map((o) => [optionValue(o), optionLabel(o)] as const);
     // Un valor cargado que no está en la lista (de otra versión o importado) se muestra igual.
     const cur = isEmpty(v) ? "" : String(v);
-    const extra = cur && !opts.some(([val]) => val === cur) ? [[cur, `${cur} (valor cargado)`] as const] : [];
+    const legacyLabel = (f.legacy ?? []).find(([val]) => val === cur)?.[1];
+    const extra =
+      cur && !opts.some(([val]) => val === cur)
+        ? [[cur, legacyLabel ?? `${cur} (valor cargado)`] as const]
+        : [];
     control = (
       <Select
         className="select"

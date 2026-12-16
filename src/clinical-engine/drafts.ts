@@ -7,6 +7,7 @@ import {
   isEmpty,
   type FieldValue,
   type Section,
+  type Values,
 } from "@/clinical-schema";
 import { DIAGNOSES } from "@/reference-data/diagnoses";
 import { DX_SYSTEMS } from "@/clinical-schema/timelines";
@@ -670,6 +671,23 @@ export function admissionNarrative(rec: ClinicalRecord): { source: "ingreso" | "
  * registros con fecha posterior (los migrados sin fecha se conservan), con los catéteres retirados
  * después todavía colocados y sin los datos del egreso. No modifica el registro recibido.
  */
+// Suplementos con día de inicio (docs/13 PED-25): solo los registrados; sin ninguno, lo dice.
+const SUPPLEMENTS: readonly (readonly [string, string])[] = [
+  ["ironDay", "hierro"],
+  ["vitDDay", "vitamina D"],
+  ["zincDay", "zinc"],
+  ["vitAcdDay", "vitaminas A-C-D"],
+  ["phosphateDay", "fosfato"],
+  ["calciumDay", "calcio"],
+];
+export function supplementsLine(v: Values): string {
+  const got = SUPPLEMENTS.flatMap(([k, lab]) => {
+    const d = num(v[k]);
+    return d === null ? [] : [`${lab} (DDV ${d})`];
+  });
+  return got.length ? `Suplementos: ${got.join(", ")}.` : "Suplementos: sin inicio registrado.";
+}
+
 export function recordAtCut(rec: ClinicalRecord, cutDate: string): ClinicalRecord {
   const after = (d: unknown) => typeof d === "string" && d !== "" && d.slice(0, 10) > cutDate;
   const timelines = Object.fromEntries(
@@ -920,6 +938,7 @@ export function generateEpicrisisDraft(
     "",
     "7. EVOLUCIÓN NUTRICIONAL Y GASTROINTESTINAL",
     nutrLine,
+    supplementsLine(v),
     `Peso mínimo: ${valOrMissing(v.minWeight, "g")}${!isEmpty(v.minWeightDay) ? ` (DDV ${String(v.minWeightDay)})` : ""}. NEC: ${fieldText(rec, "nec")}${v.nec === "Sí" ? ` (Bell ${fieldText(rec, "necStage")}; cirugía: ${fieldText(rec, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(rec, "sip")}.`,
     "",
     "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",

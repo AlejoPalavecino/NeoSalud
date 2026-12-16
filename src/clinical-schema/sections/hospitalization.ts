@@ -390,6 +390,31 @@ export const HOSPITALIZATION_SECTIONS: readonly Section[] = [
         min: 0,
       },
       { key: "zincDay", label: "Zinc (día de inicio)", type: "number", core: false, scope: "record", min: 0 },
+      // docs/13 PED-25.
+      {
+        key: "vitAcdDay",
+        label: "Vitaminas A-C-D (día de inicio)",
+        type: "number",
+        core: false,
+        scope: "record",
+        min: 0,
+      },
+      {
+        key: "phosphateDay",
+        label: "Fosfato (día de inicio)",
+        type: "number",
+        core: false,
+        scope: "record",
+        min: 0,
+      },
+      {
+        key: "calciumDay",
+        label: "Calcio (día de inicio)",
+        type: "number",
+        core: false,
+        scope: "record",
+        min: 0,
+      },
     ],
   },
   {

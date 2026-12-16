@@ -45,3 +45,19 @@ test("lista de hospitalización, filtros, resumen y paso a una pestaña", async 
   await expect(page.locator("[data-panel=resp]")).toBeVisible();
   await expect(page).toHaveURL(/tab=respiratorio/);
 });
+
+// docs/13 PED-31: la cabecera de Hospitalización tiene la EG corregida y los mismos diálogos de nivel
+// de cuidados y aislamiento que la ficha de ingreso.
+test("cabecera de hospitalización: EG corregida, nivel de cuidados y aislamiento", async ({ page }) => {
+  await login(page, "planta");
+  await page.goto("/hospitalizacion");
+  const head = page.locator(".he-head");
+  await expect(head.locator(".he-facts")).toContainText(/EG corregida (≈ )?\d+\+\d|EG corregida sin dato/);
+  await head.getByRole("button", { name: "Cambiar nivel de cuidados" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Nuevo nivel de cuidados");
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await head.getByRole("button", { name: /aislamiento/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
