@@ -1,6 +1,26 @@
 (function (global) {
   const REF_DATE = "2026-11-22";
 
+  // «Hoy» de la maqueta (docs/13 PED-32). Los datos demo están armados al REF_DATE; un paciente
+  // cargado con ingreso (o nacimiento) posterior usa la fecha real del equipo, para que el corte,
+  // los días de vida y los cambios de nivel no queden antes de su ingreso. Nunca antes del ingreso.
+  function localIsoToday() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  // Fecha máxima para cargar algo nuevo (nacimientos, ingresos): la real, nunca antes del REF_DATE.
+  function latestToday(now) {
+    const real = now || localIsoToday();
+    return real > REF_DATE ? real : REF_DATE;
+  }
+  function todayFor(p, now) {
+    const start = String((p && (p.admitDate || p.birthDate)) || "").slice(0, 10);
+    if (!start || start <= REF_DATE) return REF_DATE;
+    const real = latestToday(now);
+    return real > start ? real : start;
+  }
+
   // Parámetros institucionales que usan las calculadoras. La incidencia local de sepsis
   // precoz (por 1.000 nacidos vivos) es un dato del hospital: se configura en Administración.
   const institution = { eosIncidence: 0.5, kaiserVersion: "2024" };
@@ -28,6 +48,23 @@
     if (w === null) return missing === undefined ? "Sin responder" : missing;
     const d = num(days);
     return d === null ? `${w}` : `${w}+${d}`;
+  }
+
+  // EG corregida (docs/13 PED-31): EG al nacer + días de vida a la fecha. Sin EG o sin fecha de
+  // nacimiento no se calcula. Si la EG no tiene días cargados se cuenta desde +0 y se marca
+  // «approx», para no mostrar como exacto algo que puede correrse hasta 6 días.
+  function correctedGa(p, onIso) {
+    const w = num(p && p.gaWeeks);
+    if (w === null || !p.birthDate) return null;
+    const d = num(p.gaDays);
+    const end = onIso || (p.dischargeDate || todayFor(p));
+    const dol = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(String(p.birthDate).slice(0, 10) + "T00:00:00Z")) / 86400000);
+    if (!Number.isFinite(dol) || dol < 0) return null;
+    const total = w * 7 + (d === null ? 0 : d) + dol;
+    return { weeks: Math.floor(total / 7), days: total % 7, approx: d === null, dayOfLife: dol };
+  }
+  function fmtCorrectedGa(c) {
+    return c ? `${c.approx ? "≈ " : ""}${c.weeks}+${c.days}` : null;
   }
 
   function fmtWeight(g, missing) {
@@ -380,7 +417,7 @@
   }
 
   function getPatientStayDays(p) {
-    return diffDays(p.admitDate || p.birthDate, p.dischargeDate || REF_DATE);
+    return diffDays(p.admitDate || p.birthDate, p.dischargeDate || todayFor(p));
   }
 
   function deriveRespiratory(p) {
@@ -1078,7 +1115,7 @@
     const hist = [...(p.levelHistory || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const out = { UCI: 0, UTI1: 0, UTI2: 0, CE: 0 };
     if (!hist.length) return { known: false, days: out, changes: 0, escalations: 0 };
-    const end = p.dischargeDate || REF_DATE;
+    const end = p.dischargeDate || todayFor(p);
     const rank = (id) => LEVEL_IDS.indexOf(id);
     let escalations = 0;
     hist.forEach((h, i) => {
@@ -1451,6 +1488,13 @@
     return Object.assign({}, p, { hosp, dischargeDate: cutDate, discharge: {} });
   }
 
+  // Suplementos con día de inicio (docs/13 PED-25): solo los registrados; sin ninguno, lo dice.
+  const SUPPLEMENTS = [["ironDay", "hierro"], ["vitDDay", "vitamina D"], ["zincDay", "zinc"], ["vitAcdDay", "vitaminas A-C-D"], ["phosphateDay", "fosfato"], ["calciumDay", "calcio"]];
+  function supplementsLine(h) {
+    const got = SUPPLEMENTS.filter(([k]) => num((h || {})[k]) !== null).map(([k, lab]) => `${lab} (DDV ${num(h[k])})`);
+    return got.length ? `Suplementos: ${got.join(", ")}.` : "Suplementos: sin inicio registrado.";
+  }
+
   // Resumen de internación sin alta (PED-19): el mismo armado de la epicrisis al corte, sin egreso.
   function generateInternmentSummary(p, cutDate) {
     return generateEpicrisisDraft(p, { cutDate });
@@ -1547,7 +1591,7 @@
     ] : [];
     const legend = cutDate ? `Paciente internado al ${fmtDate(cutDate)}. Este resumen no constituye epicrisis ni alta.` : "";
     // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
-    const pastCut = cutDate && cutDate < REF_DATE
+    const pastCut = cutDate && cutDate < todayFor(p0)
       ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
       : "";
 
@@ -1585,6 +1629,7 @@
       "",
       "7. EVOLUCIÓN NUTRICIONAL Y GASTROINTESTINAL",
       nutrLine,
+      supplementsLine(h),
       `Peso mínimo: ${valOrMissing(h.minWeight, "g")}${h.minWeightDay !== "" && h.minWeightDay !== undefined ? ` (DDV ${h.minWeightDay})` : ""}. NEC: ${fieldText(p, "nec")}${h.nec === "Sí" ? ` (Bell ${fieldText(p, "necStage")}; cirugía: ${fieldText(p, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(p, "sip")}.`,
       "",
       "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
@@ -1784,6 +1829,10 @@
     currentRespModality,
     isIndicationHeading,
     REF_DATE,
+    todayFor,
+    correctedGa,
+    fmtCorrectedGa,
+    latestToday,
     setInstitution,
     num,
     fmtDate,

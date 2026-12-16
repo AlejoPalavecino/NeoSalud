@@ -113,7 +113,7 @@
       TL.upgradeRecords(p);
       TL.seedSeries(p);
       migrateLegacyAnswers(p);
-      DATA.ensureCareFields(p, ENG.REF_DATE);
+      DATA.ensureCareFields(p, ENG.todayFor(p));
     });
     if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
@@ -419,6 +419,7 @@
       ENG.num(p.gaWeeks) === null ? "EG sin responder" : `${ENG.fmtGa(p.gaWeeks, p.gaDays)} semanas`,
       ENG.fmtWeight(p.birthWeight, "peso sin responder"),
       dayOfLife(p) === null ? null : `día ${dayOfLife(p)} de vida`,
+      correctedGaFact(p),
       isActive(p) ? (p.sector ? sectorName(p.sector) : "sin nivel de cuidados") : null
     ].filter(Boolean);
     el.hidden = false;
@@ -516,7 +517,7 @@
   function levelDays(p) {
     const out = {};
     const hist = p.levelHistory || [];
-    const end = isActive(p) ? ENG.REF_DATE : (p.dischargeDate || ENG.REF_DATE);
+    const end = isActive(p) ? ENG.todayFor(p) : (p.dischargeDate || ENG.todayFor(p));
     hist.forEach((h, i) => {
       const to = i + 1 < hist.length ? hist[i + 1].date : end;
       const d = Math.max(0, Math.round((Date.parse(to) - Date.parse(h.date)) / 86400000));
@@ -542,9 +543,17 @@
     }).join("")}</ol>`;
   }
 
+  // EG corregida en las cabeceras (docs/13 PED-31): solo internados y mientras sea < 44 semanas.
+  function correctedGaFact(p) {
+    if (!isActive(p)) return null;
+    const c = ENG.correctedGa(p);
+    if (!c) return ENG.num(p.gaWeeks) === null || !p.birthDate ? "EG corregida sin dato" : null;
+    return c.weeks < 44 ? `EG corregida ${ENG.fmtCorrectedGa(c)}` : null;
+  }
+
   function dayOfLife(p) {
     if (!p.birthDate) return null;
-    const end = isActive(p) ? ENG.REF_DATE : (p.dischargeDate || ENG.REF_DATE);
+    const end = isActive(p) ? ENG.todayFor(p) : (p.dischargeDate || ENG.todayFor(p));
     return Math.max(0, Math.round((Date.parse(end) - Date.parse(p.birthDate)) / 86400000));
   }
 
@@ -642,7 +651,7 @@
     } else if (f.type === "select") {
       const opts = optionPairs(f);
       // Un valor cargado que no está en la lista (dato importado o de otra versión) se muestra igual.
-      if (v !== "" && !opts.some(([val]) => String(val) === String(v))) opts.push([v, `${v} (valor cargado)`]);
+      if (v !== "" && !opts.some(([val]) => String(val) === String(v))) opts.push([v, (f.legacy && f.legacy[v]) || `${v} (valor cargado)`]);
       control = `<select class="select" id="${id}" ${dataAttr} ${dis}>
         <option value="">Sin responder</option>
         ${opts.map(([val, lab]) => `<option value="${esc(val)}" ${String(val) === String(v) ? "selected" : ""}>${esc(lab)}</option>`).join("")}
@@ -1209,7 +1218,7 @@
     const p = activePatient();
     const cfg = TL.TIMELINES[kind];
     const existing = id ? (p.hosp[cfg.list] || []).find((r) => r.id === id) : null;
-    const today = p.dischargeDate && p.dischargeDate < ENG.REF_DATE ? p.dischargeDate : ENG.REF_DATE;
+    const today = p.dischargeDate && p.dischargeDate < ENG.todayFor(p) ? p.dischargeDate : ENG.todayFor(p);
     const fresh = kind === "resp" ? { date: today, precision: "Solo fecha", event: (p.hosp.respEvents || []).length ? "" : "Inicio de soporte" }
       : kind === "cath" ? { insertDate: today } : cfg.system ? { date: today, system: cfg.system, dx: preset || "" } : { date: today };
     ui.tlEdit = { kind, id: existing ? id : null, rec: existing ? JSON.parse(JSON.stringify(existing)) : fresh, confirmDelete: false, error: "" };
@@ -1440,6 +1449,7 @@
       `${ENG.fmtGa(p.gaWeeks, p.gaDays)} semanas`,
       ENG.fmtWeight(p.birthWeight, "peso sin dato"),
       dol === null ? null : isActive(p) ? `día ${dol} de vida` : `${ENG.getPatientStayDays(p)} días internado`,
+      correctedGaFact(p),
       isActive(p) && p.sector ? sectorName(p.sector) : null
     ].filter(Boolean);
 
@@ -1461,9 +1471,12 @@
             <div class="he-head-id">
               <h1 class="he-title">${esc(p.fullName)}</h1>
               ${statusBadge(p.status)}
+              ${isIsolated(p) ? `<span class="iso-badge" title="${esc(p.isolation.reason || "")}">${esc(isolationText(p))}</span>` : ""}
             </div>
             <p class="he-facts">${facts.map(esc).join(" · ")} <span class="mono">${esc(p.hc || p.id)}</span></p>
             <div class="he-head-actions">
+              ${r.permissions.editClinical && isActive(p) ? `<button class="btn btn-ghost btn-sm" type="button" data-transfer-patient="${esc(p.id)}">Cambiar nivel de cuidados</button>
+              <button class="btn btn-ghost btn-sm" type="button" data-isolation-patient="${esc(p.id)}">${isIsolated(p) ? "Editar aislamiento" : "Indicar aislamiento"}</button>` : ""}
               <button class="btn btn-ghost btn-sm" type="button" data-open-patient="${esc(p.id)}" data-target-route="ingreso">Ficha de ingreso</button>
             </div>
           </header>
@@ -2130,7 +2143,7 @@
     };
     const form = `
       <div class="form-grid">
-        <div class="field"><label for="rec-date">Fecha de nacimiento <span class="req">*</span></label><input class="input" id="rec-date" type="date" value="${esc(extra.date || "")}" max="${ENG.REF_DATE}" /></div>
+        <div class="field"><label for="rec-date">Fecha de nacimiento <span class="req">*</span></label><input class="input" id="rec-date" type="date" value="${esc(extra.date || "")}" max="${ENG.latestToday()}" /></div>
         <div class="field"><label for="rec-time">Hora</label><input class="input" id="rec-time" type="time" value="${esc(extra.time || "")}" /></div>
         ${fields.map(ctl).join("")}
         <div class="field"><label for="rec-destination">Destino <span class="req">*</span></label><select class="select" id="rec-destination" data-rextra="destination"><option value="">Sin responder</option>${REC_DESTINATIONS.map((d) => `<option ${d === extra.destination ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
@@ -2160,7 +2173,7 @@
   }
 
   function openReceptionModal(source, vals, extra) {
-    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.REF_DATE, receivedBy: activeRole().name } };
+    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.latestToday(), receivedBy: activeRole().name } };
     openModal(
       source === "foto" ? "Nueva recepción desde la foto de la planilla" : "Nueva recepción",
       receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, source === "foto"),
@@ -2186,7 +2199,7 @@
     p.admission.origin = "Intramuros";
     p.admission.originSector = "Sala de partos";
     p.admission.fromReception = { id: rec.id, keys };
-    DATA.ensureCareFields(p, ENG.REF_DATE);
+    DATA.ensureCareFields(p, ENG.todayFor(p));
     state.patients.unshift(p);
     rec.patientId = newId;
     saveState();
@@ -2205,7 +2218,7 @@
         <div class="field"><label for="np-hc">N° de historia clínica</label><input class="input mono" id="np-hc" placeholder="Opcional" /></div>
         <div class="field"><label for="np-mother">Nombre de la madre</label><input class="input" id="np-mother" placeholder="Opcional" /></div>
         <div class="field"><label for="np-bdate">Fecha de nacimiento</label><input class="input" id="np-bdate" type="date" /></div>
-        <div class="field"><label for="np-adate">Fecha de ingreso a la unidad</label><input class="input" id="np-adate" type="date" value="${ENG.REF_DATE}" /></div>
+        <div class="field"><label for="np-adate">Fecha de ingreso a la unidad</label><input class="input" id="np-adate" type="date" value="${ENG.latestToday()}" max="${ENG.latestToday()}" /></div>
         <div class="field"><label for="np-sector">Nivel de cuidados</label><select class="select" id="np-sector"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === presetSector ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>
         <div class="field"><label for="np-gaw">EG semanas</label><input class="input num" id="np-gaw" type="number" min="22" max="43" placeholder="Opcional" /></div>
         <div class="field"><label for="np-gad">EG días</label><input class="input num" id="np-gad" type="number" min="0" max="6" placeholder="Opcional" /></div>
@@ -3101,7 +3114,7 @@
       for (const sec of sections) {
         for (const f of sec.fields) {
           const domain = f.type === "select"
-            ? optionPairs(f).map(([, lab]) => lab).join(" | ")
+            ? [...optionPairs(f).map(([, lab]) => lab), ...Object.values(f.legacy || {})].join(" | ")
             : f.type === "number" ? [f.min !== undefined ? `mín ${f.min}` : "", f.max !== undefined ? `máx ${f.max}` : ""].filter(Boolean).join(" · ") || "Numérico"
               : f.type === "date" ? "dd/mm/aaaa" : "Texto libre";
           const condOf = (c) => c.anyOf ? c.anyOf.map(condOf).join(" o ")
@@ -3761,14 +3774,15 @@
   function openDocumentDownload(kind) {
     const p = activePatient();
     if (!p) return;
-    ui.docDl = { kind, cutDate: ENG.REF_DATE };
+    const today = ENG.todayFor(p);
+    ui.docDl = { kind, cutDate: today };
     const cutHtml = kind === "summary" ? `
       <div class="field" style="max-width:240px;margin-bottom:12px">
         <label class="field-label" for="doc-cut">Fecha de corte</label>
-        <input class="input" type="date" id="doc-cut" value="${ENG.REF_DATE}" min="${esc(p.admitDate || p.birthDate || "")}" max="${ENG.REF_DATE}" />
+        <input class="input" type="date" id="doc-cut" value="${today}" min="${esc(p.admitDate || p.birthDate || "")}" max="${today}" />
         <p class="field-hint">Hoy por defecto. Solo cuentan los registros hasta esa fecha.</p>
       </div>` : "";
-    const doc = docFor(kind, p, ENG.REF_DATE);
+    const doc = docFor(kind, p, today);
     openModal(
       `Descargar · ${doc.title}`,
       `${cutHtml}<div id="doc-preview" class="doc-preview">${esc(doc.text)}</div>`,
@@ -3780,7 +3794,7 @@
     const cut = document.getElementById("doc-cut");
     if (cut) cut.onchange = () => {
       const v = cut.value;
-      const ok = v && v <= ENG.REF_DATE && (!cut.min || v >= cut.min);
+      const ok = v && v <= today && (!cut.min || v >= cut.min);
       if (!ok) { toast("La fecha de corte va desde el ingreso hasta hoy."); cut.value = ui.docDl.cutDate; return; }
       ui.docDl.cutDate = v;
       document.getElementById("doc-preview").textContent = summaryDocument(p, v).text;
@@ -4808,7 +4822,7 @@
         `<p class="field-hint" style="margin:0 0 12px">Hoy está en <strong>${esc(p.sector ? sectorName(p.sector) : "sin nivel asignado")}</strong>. El cambio queda en el recorrido del paciente con fecha y motivo. Lo decide el médico ${levelProtocolHint(true)}</p>${levelProtocolDetails()}
         <div class="form-grid">
           <div class="field"><label for="tr-sec">Nuevo nivel de cuidados</label><select class="select" id="tr-sec">${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === p.sector ? "selected" : ""}>${esc(levelOptionLabel(s))}${s.id === p.sector ? " (actual)" : ""}</option>`).join("")}</select></div>
-          <div class="field"><label for="tr-date">Fecha del cambio</label><input class="input" id="tr-date" type="date" value="${ENG.REF_DATE}" min="${esc(((p.levelHistory || []).slice(-1)[0] || {}).date || p.admitDate || "")}" max="${ENG.REF_DATE}" /></div>
+          <div class="field"><label for="tr-date">Fecha del cambio</label><input class="input" id="tr-date" type="date" value="${ENG.todayFor(p)}" min="${esc(((p.levelHistory || []).slice(-1)[0] || {}).date || p.admitDate || "")}" max="${ENG.todayFor(p)}" /></div>
         </div>
         <div class="field"><label for="tr-reason">Motivo <span class="req">*</span></label><textarea class="input" id="tr-reason" rows="2" placeholder="Ej. Sin soporte respiratorio hace 48 h, alimentación enteral completa"></textarea></div>
         <h3 class="modal-subtitle">Recorrido hasta ahora</h3>
@@ -4830,7 +4844,7 @@
         <label class="check-line"><input type="checkbox" id="iso-active" ${iso.active ? "checked" : ""} /> En aislamiento</label>
         <div class="form-grid">
           <fieldset class="field iso-types"><legend>Precauciones</legend>${DATA.ISOLATION_TYPES.map((x) => `<label class="check-line"><input type="checkbox" name="iso-type" value="${esc(x)}" ${(iso.types || []).includes(x) ? "checked" : ""} /> ${esc(x)}${DATA.ISOLATION_HINTS[x] ? ` <span class="field-hint">· ${esc(DATA.ISOLATION_HINTS[x])}</span>` : ""}</label>`).join("")}</fieldset>
-          <div class="field"><label for="iso-since">Desde</label><input class="input" id="iso-since" type="date" value="${esc(iso.since || ENG.REF_DATE)}" max="${ENG.REF_DATE}" /></div>
+          <div class="field"><label for="iso-since">Desde</label><input class="input" id="iso-since" type="date" value="${esc(iso.since || ENG.todayFor(p))}" max="${ENG.todayFor(p)}" /></div>
         </div>
         <div class="field"><label for="iso-reason">Motivo o germen</label><input class="input" id="iso-reason" value="${esc(iso.reason || "")}" placeholder="Ej. Hisopado de vigilancia positivo para KPC" /></div>`,
         `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
@@ -4848,7 +4862,7 @@
       const types = Array.from(document.querySelectorAll('input[name="iso-type"]:checked')).map((x) => x.value);
       if (active && !types.length) { toast("Marcá al menos una precaución."); return; }
       p.isolation = active
-        ? { active: true, types, reason: (document.getElementById("iso-reason")?.value || "").trim(), since: document.getElementById("iso-since")?.value || ENG.REF_DATE }
+        ? { active: true, types, reason: (document.getElementById("iso-reason")?.value || "").trim(), since: document.getElementById("iso-since")?.value || ENG.todayFor(p) }
         : { active: false, types: [], reason: "", since: "" };
       saveState();
       logAudit(active ? "Indicación de aislamiento" : "Suspensión de aislamiento", `${p.id} (${p.fullName})`, `${before} → ${active ? `${isolationText(p)}${p.isolation.reason ? ` · ${p.isolation.reason}` : ""}` : "Sin aislamiento"}`);
@@ -4865,7 +4879,7 @@
       const nextSec = document.getElementById("tr-sec")?.value;
       const reasonEl = document.getElementById("tr-reason");
       const reason = (reasonEl?.value || "").trim();
-      const date = document.getElementById("tr-date")?.value || ENG.REF_DATE;
+      const date = document.getElementById("tr-date")?.value || ENG.todayFor(p);
       if (p && nextSec && nextSec !== p.sector) {
         if (!reason) {
           reasonEl.setAttribute("aria-invalid", "true");

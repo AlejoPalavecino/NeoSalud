@@ -271,7 +271,7 @@
         ["Tipo", (r) => labelOf(CATH_TYPES, r.type) + (r.type === "Otro" && r.typeOther ? ` (${r.typeOther})` : "")],
         ["Instalación", (r) => `${fmt(r.insertDate)} · D${dash(r.insertDay)}`],
         ["Retiro", (r) => (r.removeDate ? `${fmt(r.removeDate)} · D${r.removeDay}` : "En uso")],
-        ["Días", (r, p) => `${Math.max(0, (r.removeDay !== "" ? Number(r.removeDay) : dayOf(p, p.dischargeDate || global.NEOSALUD_ENGINE.REF_DATE)) - Number(r.insertDay || 0))} d`],
+        ["Días", (r, p) => `${Math.max(0, (r.removeDay !== "" ? Number(r.removeDay) : dayOf(p, p.dischargeDate || global.NEOSALUD_ENGINE.todayFor(p))) - Number(r.insertDay || 0))} d`],
         ["Sitio", (r) => dash(r.site)],
         ["Complicaciones", (r) => dash(r.complication)]
       ],

@@ -85,7 +85,10 @@
         { key: "gaWeeks", scope: "p", label: "EG semanas", type: "number", core: true, min: 22, max: 43 },
         { key: "gaDays", scope: "p", label: "EG días (0–6)", type: "number", core: true, min: 0, max: 6 },
         { key: "gaMethod", scope: "a", label: "Método de estimación de la EG", type: "select", core: false,
-          options: ["FUM confiable", "Ecografía precoz (< 20 sem)", "Examen físico (Capurro / Ballard)"] },
+          // docs/13 PED-22 (D24): «< 20 sem» no se reparte entre precoz y tardía (sería inventar);
+          // lo ya cargado se sigue viendo como opción anterior y no se ofrece en cargas nuevas.
+          options: ["FUM confiable", "Ecografía precoz (< 14 sem)", "Ecografía tardía (≥ 14 sem)", "Examen físico (Capurro / Ballard)"],
+          legacy: { "Ecografía precoz (< 20 sem)": "Ecografía precoz (< 20 sem) · opción anterior" } },
         { key: "birthWeight", scope: "p", label: "Peso al nacer (g)", type: "number", core: true, min: 300, max: 6000 },
         { key: "birthLength", scope: "p", label: "Talla (cm)", type: "number", core: true, step: 0.1 },
         { key: "birthHc", scope: "p", label: "Perímetro cefálico (cm)", type: "number", core: true, step: 0.1 },
@@ -354,7 +357,11 @@
       fields: [
         { key: "ironDay", scope: "h", label: "Hierro (día de inicio)", type: "number", core: false, min: 0 },
         { key: "vitDDay", scope: "h", label: "Vitamina D (día de inicio)", type: "number", core: false, min: 0 },
-        { key: "zincDay", scope: "h", label: "Zinc (día de inicio)", type: "number", core: false, min: 0 }
+        { key: "zincDay", scope: "h", label: "Zinc (día de inicio)", type: "number", core: false, min: 0 },
+        // docs/13 PED-25.
+        { key: "vitAcdDay", scope: "h", label: "Vitaminas A-C-D (día de inicio)", type: "number", core: false, min: 0 },
+        { key: "phosphateDay", scope: "h", label: "Fosfato (día de inicio)", type: "number", core: false, min: 0 },
+        { key: "calciumDay", scope: "h", label: "Calcio (día de inicio)", type: "number", core: false, min: 0 }
       ]
     },
 

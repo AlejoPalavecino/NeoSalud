@@ -4,7 +4,7 @@ Devolución del jefe de Neonatología del 15/12/2026: **dos audios** (43 s y 1 m
 
 Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maqueta/`) para que el médico lo valide; el producto (`src/`) se actualiza después, en otra tarea.
 
-> **Estado:** borrador para revisar con el usuario. Las decisiones D24–D31 son **propuestas** hasta que se aprueben.
+> **Estado:** el corte 1 se implementó en la maqueta el 16/12/2026, con D24 y D31 aprobadas por el usuario (ver `odd/tasks/maqueta-pedidos-diciembre-3.md`). D25–D30 siguen como propuestas.
 
 ---
 
@@ -73,8 +73,6 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 4. Examen físico (Capurro / Ballard)
 
 - **Migración (D24):** «Ecografía precoz (< 20 sem)» no se puede repartir entre precoz y tardía sin inventar (una eco de 16 semanas quedaba como «precoz»). Los valores cargados se conservan y se muestran como **«Ecografía precoz (< 20 sem) · opción anterior»**, que no se puede elegir en cargas nuevas; el médico la corrige si quiere. En la exportación sale tal cual.
-- El texto del ingreso dice «Edad gestacional por ecografía tardía», etc.
-
 **Aceptación:** un ingreso nuevo ofrece las 4 opciones; un paciente demo con «< 20 sem» la muestra como opción anterior y no cambia nada al abrirlo.
 
 ### PED-23 · «+ Respiratorio» sin habilitación
@@ -100,7 +98,7 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 
 ### PED-25 · Nutrición: vitaminas ACD, fosfato y calcio
 
-**Cambio:** en «Suplementos» se suman **Vitaminas A-C-D (día de inicio)**, **Fosfato (día de inicio)** y **Calcio (día de inicio)**, con el mismo formato que hierro, vit. D y zinc. Lo vacío queda «sin responder». Columnas nuevas en la exportación.
+**Cambio:** en «Suplementos» se suman **Vitaminas A-C-D (día de inicio)**, **Fosfato (día de inicio)** y **Calcio (día de inicio)**, con el mismo formato que hierro, vit. D y zinc. Lo vacío queda «sin responder». Columnas nuevas en la exportación. La epicrisis y el resumen suman la línea «Suplementos: hierro (DDV 28), …», solo con los registrados, o «sin inicio registrado».
 
 **Aceptación:** los tres campos aparecen en la pestaña, en la epicrisis (suplementos) y en la exportación.
 
@@ -167,14 +165,14 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 
 **Cambio:**
 - La cabecera de color del paciente seleccionado suma **«Cambiar nivel de cuidados»** e **«Indicar aislamiento»** (o «Editar aislamiento»), los mismos diálogos de la ficha de ingreso (internados y con permiso de edición).
-- Suma la **EG corregida** (D31): EG al nacer + días de vida, en formato `33+4` («EG corregida 33+4»). Se muestra solo en internados y mientras sea < 44 semanas. Sin EG o sin fecha de nacimiento: «EG corregida sin dato». Va también en la cabecera de la ficha y en la cuna de la unidad si entra.
+- Suma la **EG corregida** (D31): EG al nacer + días de vida, en formato `33+4` («EG corregida 33+4»). Se muestra solo en internados y mientras sea < 44 semanas. Sin EG o sin fecha de nacimiento: «EG corregida sin dato»; si la EG no tiene días, se cuenta desde +0 y se muestra «≈ 30+3». Va también en la cabecera de la ficha de ingreso; en la tarjeta de la cuna, no por ahora (falta espacio).
 - El cálculo es del motor, puro y con tests (bordes: día 0, cambio de semana, EG sin días).
 
 **Aceptación:** un 28+3 en su día 10 muestra «EG corregida 29+6»; cambiar de nivel desde Hospitalización queda en el recorrido y la auditoría igual que desde el ingreso.
 
 ### PED-32 · Fecha de corte del resumen (bug de la maqueta)
 
-**Cambio:** en la maqueta, el «hoy» del selector deja de ser `REF_DATE` fijo para pacientes cargados después: el máximo es la fecha más tardía entre `REF_DATE`, la fecha real del navegador y la fecha de ingreso; el valor inicial es ese máximo. Si el ingreso es posterior a ese máximo, el selector lo avisa en vez de bloquearse.
+**Cambio:** en la maqueta, el «hoy» deja de ser `REF_DATE` fijo para los pacientes ingresados después de esa fecha: para ellos es la fecha real del equipo, nunca anterior al ingreso; los pacientes demo siguen al `REF_DATE`. Vale para el corte del resumen (valor inicial y máximo), los días de vida e internación, el cambio de nivel, el aislamiento y las fechas máximas de la recepción y del ingreso rápido.
 - Revisar además la leyenda «incompleta»: con el corte bien elegido, solo debe decir «incompleta» la cronología que el médico no confirmó «completa al corte».
 - El producto ya usa la fecha real; se agrega un test e2e que elige un corte distinto de hoy.
 
@@ -198,14 +196,14 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 
 | # | Punto | Propuesta |
 | :--- | :--- | :--- |
-| D24 | EG «< 20 sem» ya cargada | Se conserva como «opción anterior», visible y exportable, no elegible en cargas nuevas. |
+| D24 ✔ | EG «< 20 sem» ya cargada | Se conserva como «opción anterior», visible y exportable, no elegible en cargas nuevas. |
 | D25 | Respiratorio sin modalidad | Selector VMI / VNI / CNAF / Naricera solo para la indicación; sin elección, línea pendiente «_____». |
 | D26 | Numeración de bloques | Bloques numerados 1–5 como en el documento del médico; líneas con guion. *(Alternativa: «6.1 … 6.5» para que no choque con las secciones del ingreso; preguntarle cuál prefiere.)* |
 | D27 | Detalle de hipotermia | Duración (completa / interrumpida + motivo) y recalentamiento (sin complicaciones / con convulsiones / con otras + detalle). |
 | D28 | Resultado de EEG / EEGa / VideoEEG | Normal / Alterado sin crisis eléctricas / Con crisis eléctricas / Pendiente + observaciones. **A confirmar con el médico.** |
 | D29 | «Qué fármaco queda» | Campo «Anticonvulsivante al corte/egreso» con los fármacos usados u «otro», o «ninguno». |
 | D30 | Derivaciones | Selección múltiple: reservorio, ventrículo-externa, ventrículo-subgaleal, ventrículo-peritoneal. El mensaje repite «ventrículo-externa»; asumimos que la tercera es **ventrículo-peritoneal** (ya existe hoy). **A confirmar.** |
-| D31 | EG corregida | EG al nacer + días de vida; formato `33+4`; solo internados y < 44 sem. |
+| D31 ✔ | EG corregida | EG al nacer + días de vida; formato `33+4`; solo internados y < 44 sem. |
 
 ### Pendientes del médico
 
