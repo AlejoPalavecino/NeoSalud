@@ -4,7 +4,7 @@ Devolución del jefe de Neonatología del 15/12/2026: **dos audios** (43 s y 1 m
 
 Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maqueta/`) para que el médico lo valide; el producto (`src/`) se actualiza después, en otra tarea.
 
-> **Estado:** corte 1 en la maqueta y el producto (16/12/2026, D24 y D31 aprobadas). Corte 2 en la maqueta (16/12/2026): el usuario eligió la numeración 6.1–6.5 (D26) y pidió arrancar con D25 como está. D27–D30 siguen como propuestas. Ver `odd/tasks/maqueta-pedidos-diciembre-3.md`.
+> **Estado:** corte 1 en la maqueta y el producto (16/12/2026, D24 y D31 aprobadas). Corte 2 en la maqueta y el producto (16/12/2026): el usuario eligió la numeración 6.1–6.5 (D26) y pidió arrancar con D25 como está. D27–D30 siguen como propuestas. Ver `odd/tasks/maqueta-pedidos-diciembre-3.md`.
 
 ---
 

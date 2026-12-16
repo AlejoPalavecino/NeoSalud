@@ -268,7 +268,7 @@ export default async function ConfigPage() {
                               : t.kind === "discharge"
                                 ? "Indicaciones al alta · precarga el egreso"
                                 : t.requires === "respSupport"
-                                  ? "Complemento · suma el bloque de la modalidad actual"
+                                  ? "Complemento · suma el bloque de la modalidad actual o el elegido"
                                   : "Complemento"}
                       </span>
                       {t?.example && <span className="badge-confirm">ejemplo</span>}

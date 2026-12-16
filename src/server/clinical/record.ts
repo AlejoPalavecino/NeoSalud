@@ -22,6 +22,8 @@ export type MetaData = {
   dxCustom?: Record<string, { term?: string }>;
   indicationProfile?: string | null;
   indicationAddons?: string[];
+  /** Bloque de «Respiratorio» elegido a mano (docs/13 D25). */
+  indicationRespBlock?: string | null;
   /** Datos que vinieron de Recepciones al internar: se muestran leídos y no se editan en la ficha. */
   fromReception?: FromReception;
   neocosurMort?: string | null;
@@ -122,6 +124,7 @@ export function toClinicalRecord(
     dxCustom: meta.dxCustom ?? {},
     indicationProfile: meta.indicationProfile ?? null,
     indicationAddons: meta.indicationAddons ?? [],
+    indicationRespBlock: meta.indicationRespBlock ?? null,
     neocosurMort: meta.neocosurMort ?? null,
     neocosurHic: meta.neocosurHic ?? null,
     timelines: timelines as unknown as ClinicalRecord["timelines"],
