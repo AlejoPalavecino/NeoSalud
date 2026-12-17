@@ -461,7 +461,7 @@
   function levelProtocolHint(inline) {
     return inline
       ? "según el protocolo de categorización del servicio."
-      : `<span class="field-hint">Según el protocolo de categorización del servicio.</span>${levelProtocolDetails()}`;
+      : `<div class="level-hint"><span class="field-hint">Según el protocolo de categorización del servicio.</span>${levelProtocolDetails()}</div>`;
   }
 
   // «Ver protocolo»: síntesis operativa de niveles del protocolo del servicio (borrador v0.2,
@@ -474,12 +474,9 @@
       <details class="protocol-summary">
         <summary>Ver protocolo</summary>
         <p class="field-hint">Síntesis operativa de niveles del protocolo del servicio (borrador v0.2). Orienta; el nivel lo decide el médico y, si cumple un criterio de un nivel mayor, prevalece ese.</p>
-        <table class="protocol-table">
-          <thead><tr><th scope="col">Nivel</th><th scope="col">Condición predominante</th><th scope="col">Recursos característicos</th><th scope="col">Destino habitual</th></tr></thead>
-          <tbody>
-            ${DATA.LEVEL_PROTOCOL_SUMMARY.map((r) => `<tr><th scope="row">${esc(r[0])}</th><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join("")}
-          </tbody>
-        </table>
+        <ul class="protocol-levels">
+          ${DATA.LEVEL_PROTOCOL_SUMMARY.map((r) => `<li><strong>${esc(r[0])}</strong><dl><dt>Condición predominante</dt><dd>${esc(r[1])}</dd><dt>Recursos característicos</dt><dd>${esc(r[2])}</dd><dt>Destino habitual</dt><dd>${esc(r[3])}</dd></dl></li>`).join("")}
+        </ul>
         ${link}
       </details>`;
   }

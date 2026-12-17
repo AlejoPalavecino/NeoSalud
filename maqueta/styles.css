@@ -2929,12 +2929,17 @@ body.is-login .main-canvas { padding-top: 0; }
 input[type="file"] { max-width: 100%; }
 .wrap-any { overflow-wrap: anywhere; }
 
-/* «Ver protocolo»: síntesis de niveles desplegable junto al selector de nivel. */
+/* «Ver protocolo»: síntesis de niveles desplegable junto al selector de nivel.
+   Ayuda + desplegable van juntos en .level-hint para ocupar una sola franja de la subgrilla. */
+.level-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
 .protocol-summary {
-  margin-top: 6px;
   font-size: 13px;
   max-width: 100%;
-  overflow-x: auto;
 }
 .protocol-summary > summary {
   cursor: pointer;
@@ -2945,32 +2950,45 @@ input[type="file"] { max-width: 100%; }
   width: fit-content;
 }
 .protocol-summary[open] > summary {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .protocol-summary .field-hint {
-  margin: 0 0 6px;
+  display: block;
+  margin: 0 0 8px;
 }
-.protocol-table {
-  width: 100%;
-  border-collapse: collapse;
-  background: var(--surface);
+.protocol-levels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.protocol-levels > li {
+  padding: 10px 12px;
+  background: var(--surface-subtle);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
+}
+.protocol-levels strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink);
+}
+.protocol-levels dl {
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
   font-size: 12.5px;
-  min-width: 480px;
 }
-.protocol-table th,
-.protocol-table td {
-  padding: 6px 8px;
-  border-top: 1px solid var(--border);
-  text-align: left;
-  vertical-align: top;
-}
-.protocol-table thead th {
-  border-top: 0;
-  background: var(--surface-subtle);
+.protocol-levels dt {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: 500;
+  margin-top: 4px;
+}
+.protocol-levels dd {
+  margin: 0;
+  color: var(--ink);
 }
 
 /* Sugerencias de diagnóstico por sistema (MEC-A): atajos que abren el formulario precargado */
