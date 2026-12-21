@@ -12,6 +12,8 @@ export type CareState = { error?: string; done?: boolean; message?: string } | u
 function refresh(code: string) {
   revalidatePath(`/pacientes/${code}`, "layout");
   revalidatePath("/inicio");
+  // También se cambia desde la cabecera de Hospitalización y epicrisis (docs/13 PED-31).
+  revalidatePath("/hospitalizacion");
 }
 
 /** Cambio de nivel de cuidados con fecha y motivo (maqueta: «Cambiar nivel de cuidados»). */

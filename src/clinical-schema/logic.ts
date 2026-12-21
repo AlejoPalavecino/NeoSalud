@@ -35,8 +35,13 @@ export function optionLabel(o: Option): string {
 /** Valores aceptados por un campo de opciones (incluye las «otras respuestas» de yesno). */
 export function allowedValues(f: Field): readonly string[] | null {
   if (f.type === "yesno") return ["Sí", "No", ...YESNO_OTHER];
-  if (f.options) return f.options.map(optionValue);
+  if (f.options) return [...f.options.map(optionValue), ...(f.legacy ?? []).map(([v]) => v)];
   return null;
+}
+
+/** ¿Es una opción discontinuada del campo? (docs/13 D24) */
+export function isLegacyValue(f: Field, v: FieldValue | undefined): boolean {
+  return typeof v === "string" && (f.legacy ?? []).some(([val]) => val === v);
 }
 
 export function isEmpty(v: FieldValue | undefined): boolean {

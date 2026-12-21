@@ -1,6 +1,26 @@
 (function (global) {
   const REF_DATE = "2026-11-22";
 
+  // «Hoy» de la maqueta (docs/13 PED-32). Los datos demo están armados al REF_DATE; un paciente
+  // cargado con ingreso (o nacimiento) posterior usa la fecha real del equipo, para que el corte,
+  // los días de vida y los cambios de nivel no queden antes de su ingreso. Nunca antes del ingreso.
+  function localIsoToday() {
+    const d = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  }
+  // Fecha máxima para cargar algo nuevo (nacimientos, ingresos): la real, nunca antes del REF_DATE.
+  function latestToday(now) {
+    const real = now || localIsoToday();
+    return real > REF_DATE ? real : REF_DATE;
+  }
+  function todayFor(p, now) {
+    const start = String((p && (p.admitDate || p.birthDate)) || "").slice(0, 10);
+    if (!start || start <= REF_DATE) return REF_DATE;
+    const real = latestToday(now);
+    return real > start ? real : start;
+  }
+
   // Parámetros institucionales que usan las calculadoras. La incidencia local de sepsis
   // precoz (por 1.000 nacidos vivos) es un dato del hospital: se configura en Administración.
   const institution = { eosIncidence: 0.5, kaiserVersion: "2024" };
@@ -28,6 +48,23 @@
     if (w === null) return missing === undefined ? "Sin responder" : missing;
     const d = num(days);
     return d === null ? `${w}` : `${w}+${d}`;
+  }
+
+  // EG corregida (docs/13 PED-31): EG al nacer + días de vida a la fecha. Sin EG o sin fecha de
+  // nacimiento no se calcula. Si la EG no tiene días cargados se cuenta desde +0 y se marca
+  // «approx», para no mostrar como exacto algo que puede correrse hasta 6 días.
+  function correctedGa(p, onIso) {
+    const w = num(p && p.gaWeeks);
+    if (w === null || !p.birthDate) return null;
+    const d = num(p.gaDays);
+    const end = onIso || (p.dischargeDate || todayFor(p));
+    const dol = Math.round((Date.parse(end + "T00:00:00Z") - Date.parse(String(p.birthDate).slice(0, 10) + "T00:00:00Z")) / 86400000);
+    if (!Number.isFinite(dol) || dol < 0) return null;
+    const total = w * 7 + (d === null ? 0 : d) + dol;
+    return { weeks: Math.floor(total / 7), days: total % 7, approx: d === null, dayOfLife: dol };
+  }
+  function fmtCorrectedGa(c) {
+    return c ? `${c.approx ? "≈ " : ""}${c.weeks}+${c.days}` : null;
   }
 
   function fmtWeight(g, missing) {
@@ -380,7 +417,7 @@
   }
 
   function getPatientStayDays(p) {
-    return diffDays(p.admitDate || p.birthDate, p.dischargeDate || REF_DATE);
+    return diffDays(p.admitDate || p.birthDate, p.dischargeDate || todayFor(p));
   }
 
   function deriveRespiratory(p) {
@@ -750,6 +787,7 @@
     snap.diagnoses = (p.admission.diagnoses || []).join(",");
     snap.indicationProfile = p.admission.indicationProfile || "";
     snap.indicationAddons = (p.admission.indicationAddons || []).join(",");
+    snap.indicationRespBlock = p.admission.indicationRespBlock || "";
     return snap;
   }
 
@@ -800,6 +838,7 @@
     diagnoses: "Diagnósticos de ingreso",
     indicationProfile: "Modelo de indicaciones",
     indicationAddons: "Complementos de indicaciones",
+    indicationRespBlock: "Bloque respiratorio de las indicaciones",
     respEvents: "Eventos respiratorios",
     respCoverage: "Cobertura respiratoria",
     nutrEvents: "Eventos nutricionales",
@@ -999,14 +1038,17 @@
     return g.ready ? `${label} Z ${String(g.zScore).replace(".", ",")} (P${String(g.percentile).replace(".", ",")})` : `${label} ${g.reason}`;
   }
 
-  // Indicaciones numeradas seguidas en toda la sección; los encabezados de bloque (línea que
-  // termina en «:» y no tiene datos a completar) van sin número.
+  // Sección 6 (docs/13 PED-24, D26): los encabezados de bloque (línea que termina en «:» y no
+  // tiene datos a completar) se numeran 6.1, 6.2…; cada indicación lleva un guion, sin número, para
+  // que no se confunda con la numeración del ingreso y no quede salteada si se borra una línea.
   function isIndicationHeading(line) {
     return /:$/.test(line) && !line.includes("_____");
   }
   function numberIndications(lines) {
     let n = 0;
-    return lines.map((t) => (isIndicationHeading(t) ? t : `${++n}. ${t.replace(/^\d+[.)]\s*/, "")}`));
+    return lines.map((t) => (isIndicationHeading(t)
+      ? `6.${++n} ${t.replace(/^6\.\d+\s+/, "")}`
+      : `- ${t.replace(/^[-•]\s*/, "")}`));
   }
 
   // Texto de ingreso. Sin cobertura ni procedencia (dato estadístico, no clínico).
@@ -1029,9 +1071,12 @@
     const base = chosen || byLevel || null;
     const resp = hasRespiratorySupport(p);
     const modality = currentRespModality(p);
+    // «Respiratorio» ya no pide soporte registrado (docs/13 PED-23): la indicación puede escribirse
+    // antes de cargar la recepción o la línea respiratoria. Va primero entre los complementos, como
+    // 6.5 después de los cuatro bloques del modelo.
     const addons = tpls.filter((t) => t.kind === "addon" && (a.indicationAddons || []).includes(t.id))
-      .filter((t) => t.requires !== "respSupport" || resp)
-      .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
+      .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality, a.indicationRespBlock) : withHeading(t)))
+      .sort((x, y) => Number(y.requires === "respSupport") - Number(x.requires === "respSupport"));
     return { base, fromLevel: !chosen && !!byLevel, addons, respSupport: resp, modality };
   }
 
@@ -1054,15 +1099,26 @@
     return MODALITY_NAMES[m] || String(m);
   }
 
-  // «Respiratorio» suma el bloque de la modalidad actual. Si no hay bloque para esa modalidad
-  // (oxígeno libre, modalidad sin registrar), deja una línea a completar en vez de suponer una.
-  function respAddon(t, tpls, modality) {
-    const block = tpls.find((b) => b.kind === "resp-block" && (b.modalities || []).includes(modality));
+  // «Respiratorio» suma un bloque: el elegido a mano en el selector (D25) o, si no se eligió, el de
+  // la modalidad actual. Sin ninguno (oxígeno libre, modalidad sin registrar), un encabezado y una
+  // línea a completar, en vez de suponer una modalidad. Elegir el bloque no toca la cronología.
+  function respAddon(t, tpls, modality, chosenId) {
+    const blocks = tpls.filter((b) => b.kind === "resp-block");
+    const chosen = chosenId ? blocks.find((b) => b.id === chosenId) : null;
+    const block = chosen || blocks.find((b) => (b.modalities || []).includes(modality));
     const own = String(t.text || "").trim();
     const text = block
       ? [own, block.text].filter(Boolean).join("\n")
-      : [own, `Soporte respiratorio (${modality ? modalityLabel(modality) : "modalidad sin registrar"}): _____`].filter(Boolean).join("\n");
-    return Object.assign({}, t, { text, block: block ? block.id : null });
+      : [own, "Soporte respiratorio:", `Modalidad a indicar (${modality ? modalityLabel(modality) : "sin soporte registrado"}): _____`].filter(Boolean).join("\n");
+    return Object.assign({}, t, { text, block: block ? block.id : null, chosenBlock: !!chosen });
+  }
+
+  // Un complemento sin encabezado propio (p. ej. Ictericia) lleva su nombre como encabezado, para que
+  // sus líneas no queden debajo del bloque anterior.
+  function withHeading(t) {
+    const lines = String(t.text || "").split("\n").map((x) => x.trim()).filter(Boolean);
+    if (!lines.length || isIndicationHeading(lines[0])) return t;
+    return Object.assign({}, t, { text: [`${t.name}:`, ...lines].join("\n") });
   }
 
   // ---------------------------------------------------------------------------
@@ -1078,7 +1134,7 @@
     const hist = [...(p.levelHistory || [])].sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const out = { UCI: 0, UTI1: 0, UTI2: 0, CE: 0 };
     if (!hist.length) return { known: false, days: out, changes: 0, escalations: 0 };
-    const end = p.dischargeDate || REF_DATE;
+    const end = p.dischargeDate || todayFor(p);
     const rank = (id) => LEVEL_IDS.indexOf(id);
     let escalations = 0;
     hist.forEach((h, i) => {
@@ -1451,6 +1507,13 @@
     return Object.assign({}, p, { hosp, dischargeDate: cutDate, discharge: {} });
   }
 
+  // Suplementos con día de inicio (docs/13 PED-25): solo los registrados; sin ninguno, lo dice.
+  const SUPPLEMENTS = [["ironDay", "hierro"], ["vitDDay", "vitamina D"], ["zincDay", "zinc"], ["vitAcdDay", "vitaminas A-C-D"], ["phosphateDay", "fosfato"], ["calciumDay", "calcio"]];
+  function supplementsLine(h) {
+    const got = SUPPLEMENTS.filter(([k]) => num((h || {})[k]) !== null).map(([k, lab]) => `${lab} (DDV ${num(h[k])})`);
+    return got.length ? `Suplementos: ${got.join(", ")}.` : "Suplementos: sin inicio registrado.";
+  }
+
   // Resumen de internación sin alta (PED-19): el mismo armado de la epicrisis al corte, sin egreso.
   function generateInternmentSummary(p, cutDate) {
     return generateEpicrisisDraft(p, { cutDate });
@@ -1547,7 +1610,7 @@
     ] : [];
     const legend = cutDate ? `Paciente internado al ${fmtDate(cutDate)}. Este resumen no constituye epicrisis ni alta.` : "";
     // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
-    const pastCut = cutDate && cutDate < REF_DATE
+    const pastCut = cutDate && cutDate < todayFor(p0)
       ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
       : "";
 
@@ -1585,6 +1648,7 @@
       "",
       "7. EVOLUCIÓN NUTRICIONAL Y GASTROINTESTINAL",
       nutrLine,
+      supplementsLine(h),
       `Peso mínimo: ${valOrMissing(h.minWeight, "g")}${h.minWeightDay !== "" && h.minWeightDay !== undefined ? ` (DDV ${h.minWeightDay})` : ""}. NEC: ${fieldText(p, "nec")}${h.nec === "Sí" ? ` (Bell ${fieldText(p, "necStage")}; cirugía: ${fieldText(p, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(p, "sip")}.`,
       "",
       "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
@@ -1784,6 +1848,10 @@
     currentRespModality,
     isIndicationHeading,
     REF_DATE,
+    todayFor,
+    correctedGa,
+    fmtCorrectedGa,
+    latestToday,
     setInstitution,
     num,
     fmtDate,

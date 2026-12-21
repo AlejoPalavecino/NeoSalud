@@ -224,7 +224,7 @@
   // suman (Respiratorio, solo con soporte respiratorio; Ictericia). Textos del servicio (documento
   // «Plantillas de indicaciones médicas de ingreso», 10/12/2026); se editan en Configuración.
   // Una indicación por línea; «_____» es un dato a completar; las líneas que terminan en «:» son
-  // encabezados de bloque (sin número). Las barras «/» separan alternativas: el médico deja la que va.
+  // encabezados de bloque (en el borrador, 6.1, 6.2…; las indicaciones van con guion, docs/13 PED-24). Las barras «/» separan alternativas: el médico deja la que va.
   const INDICATION_TEMPLATES = [
     { id: "tpl-uci", kind: "base", levels: ["UCI"], name: "Modelo UCI", active: true, text: [
       "FEN (fluidos, electrolitos y nutrición):",

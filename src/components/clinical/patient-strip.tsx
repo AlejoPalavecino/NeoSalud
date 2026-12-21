@@ -28,6 +28,7 @@ export function PatientStrip({
     num(p.gaWeeks) === null ? "EG sin responder" : `${fmtGa(p.gaWeeks, p.gaDays)} semanas`,
     fmtWeight(p.birthWeight, "peso sin responder"),
     p.dayOfLife === null ? null : `día ${p.dayOfLife} de vida`,
+    p.correctedGa,
     p.active ? (p.sectorName ?? "sin nivel de cuidados") : null,
   ].filter(Boolean);
   return (

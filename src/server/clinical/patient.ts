@@ -2,7 +2,7 @@ import { NO_ISOLATION } from "@/clinical-engine/care-levels";
 import { admissionSnapshot, computeDraftDiff, type Snapshot } from "@/clinical-engine/drafts";
 import { stayDays } from "@/clinical-engine/hospitalization";
 import { stayInput } from "@/clinical-engine/drafts";
-import { dayOfLife, isActive } from "@/clinical-engine/unit";
+import { correctedGaFact, dayOfLife, isActive } from "@/clinical-engine/unit";
 import type { Db } from "@/server/db/client";
 import { loadAdmissions } from "./record";
 
@@ -40,6 +40,7 @@ export async function patientHeader(db: Db, code: string, asOf: string) {
     gaDays: r.values.gaDays ?? null,
     birthWeight: r.values.birthWeight ?? null,
     dayOfLife: dayOfLife(r, asOf),
+    correctedGa: correctedGaFact(r, asOf),
     active,
     sectorId: r.sector,
     sectorName: a.raw.sector?.name ?? null,

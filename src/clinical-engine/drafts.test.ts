@@ -7,6 +7,7 @@ import {
   hasRespiratorySupport,
   pendingPlaceholders,
   resolveIndications,
+  supplementsLine,
 } from "./drafts";
 import type { ClinicalRecord } from "./record";
 
@@ -91,6 +92,20 @@ describe("indicaciones: modelo por nivel y complementos (docs/11 PED-04)", () =>
     { id: "b-bas", kind: "base", levels: ["CE"], name: "Modelo Básico", text: "Línea básica" },
     { id: "a-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", text: "Línea resp" },
     { id: "a-ict", kind: "addon", name: "Ictericia", text: "Línea 1 ictericia\nLínea 2 ictericia" },
+    {
+      id: "rb-vmi",
+      kind: "resp-block",
+      modalities: ["VMC"],
+      name: "Respiratorio · VMI",
+      text: "Soporte respiratorio · VMI:\nLínea VMI",
+    },
+    {
+      id: "rb-cnaf",
+      kind: "resp-block",
+      modalities: ["CNAF"],
+      name: "Respiratorio · CNAF",
+      text: "Soporte respiratorio · CNAF:\nLínea CNAF",
+    },
   ];
   const withResp = (modality: string) => ({
     ...blank.timelines,
@@ -105,10 +120,10 @@ describe("indicaciones: modelo por nivel y complementos (docs/11 PED-04)", () =>
     expect(resolveIndications(blank, T).base).toBeNull();
   });
 
-  it("Respiratorio solo con soporte: línea respiratoria actual o, sin línea, la recepción", () => {
-    const addons = ["a-resp", "a-ict"];
+  it("Respiratorio se suma aunque no haya soporte registrado y va primero (docs/13 PED-23)", () => {
+    const addons = ["a-ict", "a-resp"];
     const none = resolveIndications({ ...blank, sector: "UCI", indicationAddons: addons }, T);
-    expect([none.respSupport, none.addons.map((a) => a.id)]).toEqual([false, ["a-ict"]]);
+    expect([none.respSupport, none.addons.map((a) => a.id)]).toEqual([false, ["a-resp", "a-ict"]]);
     const cpap = { ...blank, sector: "UCI", indicationAddons: addons, timelines: withResp("CPAP") };
     expect(resolveIndications(cpap, T).addons.map((a) => a.id)).toEqual(["a-resp", "a-ict"]);
     expect(hasRespiratorySupport({ ...blank, timelines: withResp("AA") })).toBe(false);
@@ -117,12 +132,36 @@ describe("indicaciones: modelo por nivel y complementos (docs/11 PED-04)", () =>
     expect(hasRespiratorySupport({ ...blank, values: { maxO2Delivery: 40 } })).toBe(true);
   });
 
-  it("el borrador suma el modelo y después los complementos, con el encabezado", () => {
+  it("el borrador suma el modelo y después los complementos, con guiones y bloques 6.N (docs/13 PED-24)", () => {
     const rec = { ...blank, sector: "CE", indicationAddons: ["a-ict"] };
     const text = generateAdmissionDraft(rec, { ...opts, templates: T });
     expect(text).toContain(
-      "6. INDICACIONES DE INGRESO · Modelo Básico + Ictericia\n1. Línea básica\n2. Línea 1 ictericia\n3. Línea 2 ictericia",
+      "6. INDICACIONES DE INGRESO · Modelo Básico + Ictericia\n- Línea básica\n6.1 Ictericia:\n- Línea 1 ictericia\n- Línea 2 ictericia",
     );
+  });
+
+  it("Respiratorio: el bloque de la modalidad, el elegido a mano o la modalidad a completar (D25)", () => {
+    const section = (rec: ClinicalRecord) => {
+      const text = generateAdmissionDraft(rec, { ...opts, templates: T });
+      return text.slice(text.indexOf("6. INDICACIONES")).split("\n\n")[0]!.split("\n").slice(1);
+    };
+    const base = { ...blank, sector: "CE", indicationAddons: ["a-resp"] };
+    expect(section({ ...base, timelines: withResp("VMC") })).toEqual([
+      "- Línea básica",
+      "- Línea resp",
+      "6.1 Soporte respiratorio · VMI:",
+      "- Línea VMI",
+    ]);
+    // Lo elegido manda sobre la modalidad registrada; no se agregan eventos a la cronología.
+    const chosen = { ...base, timelines: withResp("VMC"), indicationRespBlock: "rb-cnaf" };
+    expect(section(chosen)).toContain("6.1 Soporte respiratorio · CNAF:");
+    expect(chosen.timelines.resp).toHaveLength(1);
+    expect(section(base)).toEqual([
+      "- Línea básica",
+      "- Línea resp",
+      "6.1 Soporte respiratorio:",
+      "- Modalidad a indicar (sin soporte registrado): _____",
+    ]);
   });
 
   it("los complementos entran en el desfasaje del borrador", () => {
@@ -136,5 +175,16 @@ describe("indicaciones: modelo por nivel y complementos (docs/11 PED-04)", () =>
         curr: "a-ict",
       },
     ]);
+  });
+});
+
+describe("suplementos en la epicrisis (docs/13 PED-25)", () => {
+  it("solo los registrados, con su día de inicio; vacío no es 0", () => {
+    expect(supplementsLine({ ironDay: 28, vitAcdDay: 14, calciumDay: null })).toBe(
+      "Suplementos: hierro (DDV 28), vitaminas A-C-D (DDV 14).",
+    );
+  });
+  it("sin ninguno, lo dice", () => {
+    expect(supplementsLine({})).toBe("Suplementos: sin inicio registrado.");
   });
 });

@@ -7,6 +7,7 @@ import {
   isEmpty,
   type FieldValue,
   type Section,
+  type Values,
 } from "@/clinical-schema";
 import { DIAGNOSES } from "@/reference-data/diagnoses";
 import { DX_SYSTEMS } from "@/clinical-schema/timelines";
@@ -47,7 +48,7 @@ export type IndicationTemplate = {
   kind?: "base" | "addon" | string;
   /** Niveles que proponen este modelo base cuando no se eligió otro. */
   levels?: readonly string[];
-  /** «respSupport»: solo se suma con soporte respiratorio registrado. */
+  /** «respSupport»: es el complemento «Respiratorio», que suma un bloque «resp-block» (docs/13 PED-23). */
   requires?: string | null;
   /** Bloques de «Respiratorio»: modalidades que cubren (VMC, CPAP, CNAF…). */
   modalities?: readonly string[];
@@ -70,8 +71,9 @@ export function hasRespiratorySupport(rec: ClinicalRecord): boolean {
 
 /**
  * Indicaciones del ingreso: el modelo base elegido o, si no se eligió, el del nivel actual (es una
- * plantilla, no un dato clínico), más los complementos elegidos. «Respiratorio» se excluye sin soporte
- * respiratorio. Portado de maqueta/engine.js resolveIndications.
+ * plantilla, no un dato clínico), más los complementos elegidos. «Respiratorio» ya no pide soporte
+ * registrado (docs/13 PED-23) y va primero entre los complementos (6.5). Portado de
+ * maqueta/engine.js resolveIndications.
  */
 /** Plantillas que se eligen como complemento del ingreso: no los modelos base, ni los bloques de
  * «Respiratorio», ni la plantilla de indicaciones al alta (PED-18, kind «discharge»). */
@@ -89,8 +91,12 @@ export function resolveIndications(rec: ClinicalRecord, templates: readonly Indi
   const chosenAddons = rec.indicationAddons ?? [];
   const addons = tpls
     .filter((t) => isAddonKind(t.kind) && chosenAddons.includes(t.id))
-    .filter((t) => t.requires !== "respSupport" || respSupport)
-    .map((t) => (t.requires === "respSupport" ? respAddon(t, tpls, modality) : t));
+    .map((t) =>
+      t.requires === "respSupport"
+        ? respAddon(t, tpls, modality, rec.indicationRespBlock ?? null)
+        : withHeading(t),
+    )
+    .sort((x, y) => Number(y.requires === "respSupport") - Number(x.requires === "respSupport"));
   return { base, fromLevel: !chosen && !!byLevel, addons, respSupport, modality };
 }
 
@@ -120,25 +126,44 @@ const MODALITY_NAMES: Readonly<Record<string, string>> = {
 };
 
 /**
- * «Respiratorio» suma el bloque de la modalidad actual. Si no hay bloque para esa modalidad (oxígeno
- * libre, modalidad sin registrar), deja una línea a completar en vez de suponer una.
+ * «Respiratorio» suma un bloque: el elegido a mano en «Soporte a indicar» (docs/13 D25) o, si no se
+ * eligió, el de la modalidad actual. Sin ninguno (oxígeno libre, modalidad sin registrar), un
+ * encabezado y una línea a completar, en vez de suponer una modalidad. Elegir el bloque no toca la
+ * cronología respiratoria.
  */
 function respAddon(
   t: IndicationTemplate,
   tpls: readonly IndicationTemplate[],
   modality: string | null,
-): IndicationTemplate & { block: string | null } {
-  const block = tpls.find((b) => b.kind === "resp-block" && (b.modalities ?? []).includes(modality ?? ""));
+  chosenId: string | null,
+): IndicationTemplate & { block: string | null; chosenBlock: boolean } {
+  const blocks = tpls.filter((b) => b.kind === "resp-block");
+  const chosen = chosenId ? blocks.find((b) => b.id === chosenId) : undefined;
+  const block = chosen ?? blocks.find((b) => (b.modalities ?? []).includes(modality ?? ""));
   const own = String(t.text || "").trim();
   const text = block
     ? [own, block.text].filter(Boolean).join("\n")
     : [
         own,
-        `Soporte respiratorio (${modality ? (MODALITY_NAMES[modality] ?? modality) : "modalidad sin registrar"}): _____`,
+        "Soporte respiratorio:",
+        `Modalidad a indicar (${modality ? (MODALITY_NAMES[modality] ?? modality) : "sin soporte registrado"}): _____`,
       ]
         .filter(Boolean)
         .join("\n");
-  return { ...t, text, block: block ? block.id : null };
+  return { ...t, text, block: block ? block.id : null, chosenBlock: !!chosen };
+}
+
+/**
+ * Un complemento sin encabezado propio (p. ej. Ictericia) lleva su nombre como encabezado, para que
+ * sus líneas no queden debajo del bloque anterior.
+ */
+function withHeading(t: IndicationTemplate): IndicationTemplate {
+  const lines = String(t.text || "")
+    .split("\n")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  if (!lines.length || isIndicationHeading(lines[0]!)) return t;
+  return { ...t, text: [`${t.name}:`, ...lines].join("\n") };
 }
 
 /** Encabezado de bloque de indicaciones: línea que termina en «:» sin datos a completar. */
@@ -146,10 +171,16 @@ export function isIndicationHeading(line: string): boolean {
   return /:$/.test(line) && !line.includes("_____");
 }
 
-/** Indicaciones numeradas seguidas en toda la sección; los encabezados van sin número. */
+/**
+ * Sección 6 (docs/13 PED-24, D26): los encabezados de bloque se numeran 6.1, 6.2…; cada indicación
+ * lleva un guion, sin número, para que no se confunda con la numeración del ingreso y no quede
+ * salteada si se borra una línea.
+ */
 function numberIndications(lines: readonly string[]): string[] {
   let n = 0;
-  return lines.map((t) => (isIndicationHeading(t) ? t : `${++n}. ${t.replace(/^\d+[.)]\s*/, "")}`));
+  return lines.map((t) =>
+    isIndicationHeading(t) ? `6.${++n} ${t.replace(/^6\.\d+\s+/, "")}` : `- ${t.replace(/^[-•]\s*/, "")}`,
+  );
 }
 
 export const PLACEHOLDER = "_____";
@@ -670,6 +701,23 @@ export function admissionNarrative(rec: ClinicalRecord): { source: "ingreso" | "
  * registros con fecha posterior (los migrados sin fecha se conservan), con los catéteres retirados
  * después todavía colocados y sin los datos del egreso. No modifica el registro recibido.
  */
+// Suplementos con día de inicio (docs/13 PED-25): solo los registrados; sin ninguno, lo dice.
+const SUPPLEMENTS: readonly (readonly [string, string])[] = [
+  ["ironDay", "hierro"],
+  ["vitDDay", "vitamina D"],
+  ["zincDay", "zinc"],
+  ["vitAcdDay", "vitaminas A-C-D"],
+  ["phosphateDay", "fosfato"],
+  ["calciumDay", "calcio"],
+];
+export function supplementsLine(v: Values): string {
+  const got = SUPPLEMENTS.flatMap(([k, lab]) => {
+    const d = num(v[k]);
+    return d === null ? [] : [`${lab} (DDV ${d})`];
+  });
+  return got.length ? `Suplementos: ${got.join(", ")}.` : "Suplementos: sin inicio registrado.";
+}
+
 export function recordAtCut(rec: ClinicalRecord, cutDate: string): ClinicalRecord {
   const after = (d: unknown) => typeof d === "string" && d !== "" && d.slice(0, 10) > cutDate;
   const timelines = Object.fromEntries(
@@ -920,6 +968,7 @@ export function generateEpicrisisDraft(
     "",
     "7. EVOLUCIÓN NUTRICIONAL Y GASTROINTESTINAL",
     nutrLine,
+    supplementsLine(v),
     `Peso mínimo: ${valOrMissing(v.minWeight, "g")}${!isEmpty(v.minWeightDay) ? ` (DDV ${String(v.minWeightDay)})` : ""}. NEC: ${fieldText(rec, "nec")}${v.nec === "Sí" ? ` (Bell ${fieldText(rec, "necStage")}; cirugía: ${fieldText(rec, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(rec, "sip")}.`,
     "",
     "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
@@ -962,6 +1011,7 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   diagnoses: "Diagnósticos de ingreso",
   indicationProfile: "Modelo de indicaciones",
   indicationAddons: "Complementos de indicaciones",
+  indicationRespBlock: "Bloque respiratorio de las indicaciones",
   respEvents: "Eventos respiratorios",
   respCoverage: "Cobertura respiratoria",
   nutrEvents: "Eventos nutricionales",
@@ -989,6 +1039,7 @@ export function admissionSnapshot(rec: ClinicalRecord): Snapshot {
   snap.diagnoses = rec.diagnoses.join(",");
   snap.indicationProfile = rec.indicationProfile ?? "";
   snap.indicationAddons = (rec.indicationAddons ?? []).join(",");
+  snap.indicationRespBlock = rec.indicationRespBlock ?? "";
   return snap;
 }
 

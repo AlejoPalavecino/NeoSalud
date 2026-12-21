@@ -20,10 +20,10 @@ const field = (k: string) => {
 
 describe("estructura del esquema (igual a maqueta/schema.js)", () => {
   // Corte 3 (MEC-B): hipoglucemia, ecocardiograma/ductus y neuroimagen pasaron a cronologías (−9).
-  it("30 secciones y 172 campos, con claves únicas", () => {
+  it("30 secciones y 175 campos, con claves únicas", () => {
     expect(ALL_SECTIONS).toHaveLength(30);
-    expect(ALL_FIELDS).toHaveLength(172);
-    expect(FIELD_BY_KEY.size).toBe(172);
+    expect(ALL_FIELDS).toHaveLength(175);
+    expect(FIELD_BY_KEY.size).toBe(175);
   });
   it("toda condición apunta a un campo existente", () => {
     const refs = (c: unknown): string[] =>
@@ -163,7 +163,7 @@ describe("completitud y diccionario", () => {
   });
   it("el diccionario tiene una fila por campo con su condición en palabras", () => {
     const d = dataDictionary();
-    expect(d).toHaveLength(172);
+    expect(d).toHaveLength(175);
     expect(d.find((e) => e.key === "neuro.hydrocephalus")?.condition).toBe(
       "hay al menos un estudio de neuroimagen",
     );

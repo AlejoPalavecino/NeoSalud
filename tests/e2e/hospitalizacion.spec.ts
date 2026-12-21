@@ -45,3 +45,33 @@ test("lista de hospitalización, filtros, resumen y paso a una pestaña", async 
   await expect(page.locator("[data-panel=resp]")).toBeVisible();
   await expect(page).toHaveURL(/tab=respiratorio/);
 });
+
+// docs/13 PED-31: la cabecera de Hospitalización tiene la EG corregida y los mismos diálogos de nivel
+// de cuidados y aislamiento que la ficha de ingreso. Usa un paciente nacido hoy: los de la cohorte tienen
+// fechas fijas y desde las 44 semanas corregidas el dato ya no se muestra.
+test("cabecera de hospitalización: EG corregida, nivel de cuidados y aislamiento", async ({ page }) => {
+  await login(page, "planta");
+  await page.goto("/ingresos");
+  const name = `RN Cabecera ${Date.now()}`;
+  await page.getByLabel(/Nombre o «RN de …»/).fill(name);
+  const birth = page.getByLabel("Fecha de nacimiento");
+  await birth.fill((await birth.getAttribute("max"))!);
+  await page.getByLabel("EG semanas").fill("33");
+  await page.getByLabel("EG días").fill("4");
+  await page.locator("#np-sector").selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Crear y completar la ficha" }).click();
+  await expect(page).toHaveURL(/\/ingreso$/);
+  const code = page.url().match(/NEO-\d{4}-\d{6}/)![0];
+
+  await page.goto(`/hospitalizacion?p=${code}`);
+  const head = page.locator(".he-head");
+  await expect(head).toContainText(name);
+  await expect(head.locator(".he-facts")).toContainText("EG corregida 33+4");
+  await head.getByRole("button", { name: "Cambiar nivel de cuidados" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Nuevo nivel de cuidados");
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await head.getByRole("button", { name: /aislamiento/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Cancelar" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

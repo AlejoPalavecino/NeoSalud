@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { SeriesData } from "@/clinical-engine/series";
 import { fmtGa, fmtWeight } from "@/clinical-engine/format";
 import { hospitalizationDays } from "@/clinical-engine/summary";
-import { dayOfLife, hospitalizationPending, isActive } from "@/clinical-engine/unit";
+import { correctedGaFact, dayOfLife, hospitalizationPending, isActive } from "@/clinical-engine/unit";
 import { StatusPill } from "@/components/clinical/format";
 import {
   HospitalizationList,
@@ -14,7 +14,10 @@ import { hasPermission, requirePagePermission } from "@/server/access";
 import { SERIES_SECTION } from "@/server/clinical/events";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
 import { careLevels } from "@/server/clinical/levels";
-import { isolationText } from "@/clinical-engine/care-levels";
+import { isolationText, NO_ISOLATION } from "@/clinical-engine/care-levels";
+import { CareLevelDialog } from "@/components/clinical/sector-dialog";
+import { IsolationDialog } from "@/components/clinical/isolation-dialog";
+import { getSettings } from "@/server/config/settings";
 import { todayAR } from "@/server/clinical/today";
 import { prisma } from "@/server/db/client";
 
@@ -29,7 +32,11 @@ export default async function Page({
   const session = await requirePagePermission("viewClinical");
   const { p, f, tab } = await searchParams;
   const asOf = todayAR();
-  const [all, levels] = await Promise.all([loadAdmissions(prisma), careLevels(prisma)]);
+  const [all, levels, settings] = await Promise.all([
+    loadAdmissions(prisma),
+    careLevels(prisma),
+    getSettings(prisma),
+  ]);
   const sorted = [...all].sort(
     (a, b) =>
       Number(isActive(b.record)) - Number(isActive(a.record)) ||
@@ -86,6 +93,7 @@ export default async function Page({
     `${fmtGa(r.values.gaWeeks, r.values.gaDays)} semanas`,
     fmtWeight(r.values.birthWeight, "peso sin dato"),
     dol === null ? null : active ? `día ${dol} de vida` : `${hospitalizationDays(r, asOf)} días internado`,
+    correctedGaFact(r, asOf),
     active && r.sector ? (levels.find((s) => s.id === r.sector)?.name ?? null) : null,
   ].filter(Boolean);
   const series = chosen.raw.sections.find((s) => s.section === SERIES_SECTION);
@@ -109,6 +117,27 @@ export default async function Page({
             {facts.join(" · ")} <span className="mono">{(r.values.hc as string) || r.code}</span>
           </p>
           <div className="he-head-actions">
+            {/* Los mismos diálogos de la ficha de ingreso (docs/13 PED-31). */}
+            {canEdit && active && (
+              <>
+                <CareLevelDialog
+                  code={r.code}
+                  fullName={r.fullName}
+                  current={r.sector}
+                  levels={levels}
+                  history={r.levelHistory ?? []}
+                  today={asOf}
+                  protocolUrl={settings.levelProtocol}
+                />
+                <IsolationDialog
+                  code={r.code}
+                  fullName={r.fullName}
+                  levelName={r.sector ? (levels.find((s) => s.id === r.sector)?.name ?? null) : null}
+                  isolation={r.isolation ?? NO_ISOLATION}
+                  today={asOf}
+                />
+              </>
+            )}
             <Link className="btn btn-ghost btn-sm" href={`/pacientes/${encodeURIComponent(r.code)}/ingreso`}>
               Ficha de ingreso
             </Link>

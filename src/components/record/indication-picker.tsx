@@ -2,11 +2,13 @@
 
 import { isAddonKind, resolveIndications, type IndicationTemplate } from "@/clinical-engine/drafts";
 import type { ClinicalRecord } from "@/clinical-engine/record";
+import { Select } from "@/components/ui/select";
 
 // Indicaciones al final del ingreso (maqueta indicationProfileHtml, docs/11 PED-04): un modelo base
 // (UCI / UTI / Básico) y complementos que se suman. Sin elegir, el modelo es el del nivel actual (es
-// una plantilla, no un dato clínico). «Respiratorio» solo se habilita con soporte respiratorio
-// registrado (recepción o línea respiratoria). Arma la sección 6 del borrador al generarlo.
+// una plantilla, no un dato clínico). «Respiratorio» se elige siempre (docs/13 PED-23) y «Soporte a
+// indicar» elige su bloque sin tocar la cronología respiratoria (D25). Arma la sección 6 del borrador
+// al generarlo.
 export function IndicationPicker({
   rec,
   templates,
@@ -18,24 +20,33 @@ export function IndicationPicker({
   templates: readonly IndicationTemplate[];
   disabled: boolean;
   hasDraft: boolean;
-  onChange: (patch: { indicationProfile?: string | null; indicationAddons?: string[] }) => void;
+  onChange: (patch: {
+    indicationProfile?: string | null;
+    indicationAddons?: string[];
+    indicationRespBlock?: string | null;
+  }) => void;
 }) {
   const active = templates.filter((t) => t.active !== false);
   const bases = active.filter((t) => t.kind === "base");
-  // Los bloques de «Respiratorio» no se eligen (los suma «Respiratorio» según la modalidad actual) y la
-  // plantilla de indicaciones al alta es del egreso.
+  // Los bloques de «Respiratorio» no son complementos (se eligen en «Soporte a indicar» o salen de la
+  // modalidad actual) y la plantilla de indicaciones al alta es del egreso.
   const addons = active.filter((t) => isAddonKind(t.kind));
   const plan = resolveIndications(rec, templates);
   const chosen = rec.indicationAddons ?? [];
   const examples = [plan.base, ...addons].filter((t) => t?.example).map((t) => t!.name);
   const respAdded = plan.addons.find((t) => t.requires === "respSupport") as
-    (IndicationTemplate & { block?: string | null }) | undefined;
+    (IndicationTemplate & { block?: string | null; chosenBlock?: boolean }) | undefined;
+  const blocks = active.filter((t) => t.kind === "resp-block");
+  const blockName = (b: IndicationTemplate) => b.name.replace(/^Respiratorio · /, "");
   const block = respAdded?.block ? active.find((t) => t.id === respAdded.block) : null;
-  const respNote = !plan.respSupport
-    ? "«Respiratorio» se habilita cuando el paciente tiene soporte respiratorio registrado (recepción o línea respiratoria)."
+  const autoBlock = blocks.find((b) => (b.modalities ?? []).includes(plan.modality ?? ""));
+  const respNote = !respAdded
+    ? plan.respSupport
+      ? "Tiene soporte respiratorio registrado: «Respiratorio» suma el bloque de la modalidad actual."
+      : "«Respiratorio» se puede sumar aunque todavía no haya soporte registrado; el bloque se elige abajo."
     : block
-      ? `«Respiratorio» suma el bloque «${block.name.replace(/^Respiratorio · /, "")}» por la modalidad actual.`
-      : "Tiene soporte respiratorio: se puede sumar «Respiratorio» (agrega el bloque de la modalidad actual).";
+      ? `«Respiratorio» suma el bloque «${blockName(block)}»${respAdded.chosenBlock ? " (elegido acá; la cronología respiratoria no cambia)" : " por la modalidad registrada"}.`
+      : "Sin modalidad registrada ni elegida: «Respiratorio» deja la modalidad para completar.";
   return (
     <section className="ind-section" aria-labelledby="ind-title">
       <h3 className="modal-subtitle" id="ind-title">
@@ -66,28 +77,56 @@ export function IndicationPicker({
         <div className="ind-row" role="group" aria-label="Complementos de indicaciones">
           <span className="ind-label">Sumar</span>
           {addons.map((t) => {
-            const needsResp = t.requires === "respSupport" && !plan.respSupport;
-            const on = chosen.includes(t.id) && !needsResp;
+            const on = chosen.includes(t.id);
             return (
               <button
                 key={t.id}
                 type="button"
                 className={`yn-btn${on ? " is-on" : ""}`}
                 aria-pressed={on}
-                disabled={disabled || needsResp}
-                aria-describedby={needsResp ? "ind-resp-why" : undefined}
+                disabled={disabled}
                 onClick={() =>
-                  onChange({
-                    indicationAddons: chosen.includes(t.id)
-                      ? chosen.filter((x) => x !== t.id)
-                      : [...chosen, t.id],
-                  })
+                  onChange(
+                    on
+                      ? {
+                          indicationAddons: chosen.filter((x) => x !== t.id),
+                          // Sin «Respiratorio», el bloque elegido para él se descarta (D25).
+                          ...(t.requires === "respSupport" ? { indicationRespBlock: null } : {}),
+                        }
+                      : { indicationAddons: [...chosen, t.id] },
+                  )
                 }
               >
                 + {t.name}
               </button>
             );
           })}
+        </div>
+      )}
+      {respAdded && (
+        <div className="ind-row" role="group" aria-label="Soporte a indicar">
+          <label className="ind-label" htmlFor="ind-resp-block">
+            Soporte a indicar
+          </label>
+          <Select
+            className="select"
+            id="ind-resp-block"
+            style={{ maxWidth: 340 }}
+            disabled={disabled}
+            value={rec.indicationRespBlock ?? ""}
+            onChange={(e) => onChange({ indicationRespBlock: e.target.value || null })}
+          >
+            <option value="">
+              {autoBlock
+                ? `Según la modalidad registrada (${blockName(autoBlock)})`
+                : "Sin elegir (queda «_____» para completar)"}
+            </option>
+            {blocks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {blockName(b)}
+              </option>
+            ))}
+          </Select>
         </div>
       )}
       <p className="field-hint" id="ind-resp-why">

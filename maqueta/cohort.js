@@ -454,7 +454,7 @@
     // Ingreso
     set(a, "fatherName", `${FATHERS[i % FATHERS.length]} ${surname}`);
     set(a, "idBand", "Sí");
-    set(a, "gaMethod", i % 4 === 1 ? "FUM confiable" : "Ecografía precoz (< 20 sem)");
+    set(a, "gaMethod", i % 4 === 1 ? "FUM confiable" : i % 4 === 2 ? "Ecografía tardía (≥ 14 sem)" : "Ecografía precoz (< 14 sem)");
     set(a, "substanceUse", i % 11 === 7 ? "Tabaco" : "No");
     set(a, "veganDiet", "No");
     set(a, "otherSerology", "No se solicitaron otras");
@@ -481,6 +481,7 @@
     set(h, "enteralFullDay", ga < 28 ? 16 : ga < 32 ? 10 : ga < 35 ? 4 : 1);
     set(h, "b12Study", "No");
     if (ga < 34) { set(h, "zincDay", 14); set(h, "ironDay", 28); set(h, "vitDDay", 14); }
+    if (ga < 32) { set(h, "vitAcdDay", 14); set(h, "phosphateDay", 10); set(h, "calciumDay", 10); }
     else { set(h, "ironDay", 30); set(h, "vitDDay", 7); }
     if (ga < 32 || bw < 1500) set(h, "biweeklyLabs", "Sí");
     set(h, "minWeight", Math.round((bw * (preterm ? 0.9 : 0.94)) / 5) * 5);

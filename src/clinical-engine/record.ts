@@ -35,6 +35,8 @@ export type ClinicalRecord = {
   indicationProfile: string | null;
   /** Complementos de indicaciones elegidos (Respiratorio, Ictericia…). */
   indicationAddons?: readonly string[];
+  /** Bloque de «Respiratorio» elegido a mano (docs/13 D25); vacío = el de la modalidad actual. */
+  indicationRespBlock?: string | null;
   /** Resultados registrados de los predictores oficiales de Neocosur (0 a 1). */
   neocosurMort: string | null;
   neocosurHic: string | null;

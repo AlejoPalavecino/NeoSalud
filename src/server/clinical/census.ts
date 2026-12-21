@@ -3,6 +3,7 @@ import {
   ALL_SECTIONS,
   FIELD_BY_KEY,
   isEmpty,
+  isLegacyValue,
   pruneClosedBranches,
   SECTION_BY_ID,
   sectionSchema,
@@ -11,6 +12,7 @@ import {
 import { clinicalContext } from "@/clinical-engine/context";
 import { ISOLATION_TYPES, levelMoveKind } from "@/clinical-engine/care-levels";
 import { num } from "@/clinical-engine/format";
+import type { Prisma } from "@/generated/prisma/client";
 import type { Role } from "@/generated/prisma/enums";
 import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
@@ -283,6 +285,12 @@ export async function saveSection(
     const before: Record<string, FieldValue> = {};
     for (const r of rows)
       if (!r.section.startsWith("_")) Object.assign(before, r.data as Record<string, FieldValue>);
+    // Una opción discontinuada se conserva si ya estaba cargada, pero no se elige de nuevo (docs/13 D24).
+    for (const f of section.fields)
+      if (isLegacyValue(f, parsed[f.key]) && before[f.key] !== parsed[f.key])
+        throw new ClinicalRuleError(
+          `«${f.label}»: «${parsed[f.key]}» ya no se ofrece; elegí una opción de la lista.`,
+        );
     const merged: Record<string, FieldValue> = { ...before };
     for (const f of section.fields) {
       const v = parsed[f.key];
@@ -505,6 +513,8 @@ export const metaPatchSchema = z
       .array(z.string().max(60))
       .max(10)
       .transform((ids) => [...new Set(ids)]),
+    /** Bloque de «Respiratorio» elegido a mano (docs/13 D25); null = el de la modalidad actual. */
+    indicationRespBlock: z.string().max(60).nullable(),
     kaiserOfficial: officialScore,
     neocosurMort: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
     neocosurHic: officialScore.refine((s) => s === null || Number(s) <= 1, "El score va de 0 a 1"),
@@ -531,8 +541,9 @@ export async function saveMeta(
     for (const c of data.diagnoses) if (c.startsWith("SCT:")) snomedCode.parse(c.slice(4));
   }
   return db.$transaction(async (tx) => {
-    // El modelo tiene que ser un modelo base activo y los complementos, complementos activos.
-    if (data.indicationProfile || data.indicationAddons?.length) {
+    // El modelo tiene que ser un modelo base activo; los complementos, complementos activos, y el
+    // bloque respiratorio, un bloque «resp-block» activo.
+    if (data.indicationProfile || data.indicationAddons?.length || data.indicationRespBlock) {
       const tpls = await tx.indicationTemplate.findMany({ where: { active: true } });
       const kindOf = (id: string) => tpls.find((t) => t.id === id)?.kind;
       if (data.indicationProfile && kindOf(data.indicationProfile) !== "base")
@@ -554,6 +565,15 @@ export async function saveMeta(
             input: bad,
           },
         ]);
+      if (data.indicationRespBlock && kindOf(data.indicationRespBlock) !== "resp-block")
+        throw new z.ZodError([
+          {
+            code: "custom",
+            path: ["indicationRespBlock"],
+            message: "Bloque respiratorio inexistente",
+            input: data.indicationRespBlock,
+          },
+        ]);
     }
     const row = await tx.recordSection.findUnique({
       where: { admissionId_section: { admissionId, section: META_SECTION } },
@@ -565,19 +585,37 @@ export async function saveMeta(
       ...before,
       ...data,
       coverage: { ...((before.coverage as object) ?? {}), ...(data.coverage ?? {}) },
-    };
+    } as Record<string, unknown> & typeof data;
+    // Sin «Respiratorio» entre los complementos, el bloque elegido para él se descarta (docs/13 D25).
+    let pruned = false;
+    if (next.indicationRespBlock) {
+      const addons = (next.indicationAddons as string[] | undefined) ?? [];
+      const resp = await tx.indicationTemplate.findMany({
+        where: { requires: "respSupport" },
+        select: { id: true },
+      });
+      if (!addons.some((id) => resp.some((t) => t.id === id))) {
+        next.indicationRespBlock = null;
+        pruned = true;
+      }
+    }
     if (row)
       await tx.recordSection.update({
         where: { admissionId_section: { admissionId, section: META_SECTION } },
-        data: { data: next, version: current + 1, updatedById: actor.userId },
+        data: { data: next as Prisma.InputJsonObject, version: current + 1, updatedById: actor.userId },
       });
     else
       await tx.recordSection.create({
-        data: { admissionId, section: META_SECTION, data: next, updatedById: actor.userId },
+        data: {
+          admissionId,
+          section: META_SECTION,
+          data: next as Prisma.InputJsonObject,
+          updatedById: actor.userId,
+        },
       });
     const a = await tx.admission.findUniqueOrThrow({ where: { id: admissionId } });
     const changes = Object.fromEntries(
-      Object.keys(data)
+      [...Object.keys(data), ...(pruned && !("indicationRespBlock" in data) ? ["indicationRespBlock"] : [])]
         .filter(
           (k) => JSON.stringify(before[k] ?? null) !== JSON.stringify(next[k as keyof typeof next] ?? null),
         )

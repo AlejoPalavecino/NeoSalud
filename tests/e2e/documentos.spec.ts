@@ -16,6 +16,8 @@ test("internado: plantilla al alta, resumen sin alta en Word e ingreso en Word, 
   await page.getByLabel(/Nombre o «RN de …»/).fill(name);
   const birth = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
   await page.getByLabel("Fecha de nacimiento").fill(birth);
+  // Ingreso el día del nacimiento: deja elegir un corte anterior a hoy (docs/13 PED-32).
+  await page.getByLabel("Fecha de ingreso a la unidad").fill(birth);
   await page.getByLabel("EG semanas").fill("36");
   await page.getByLabel("Peso al nacer (g)").fill("2500");
   await page.locator("#np-sector").selectOption({ index: 1 });
@@ -77,6 +79,18 @@ test("internado: plantilla al alta, resumen sin alta en Word e ingreso en Word, 
   const res = await page.request.get(href!);
   expect(res.status()).toBe(200);
   expect(res.headers()["content-disposition"]).toMatch(/resumen-internacion-\d{4}-\d{2}-\d{2}\.docx/);
+  // docs/13 PED-32: se puede elegir otro día; la vista previa y la descarga usan ese corte.
+  const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString("sv-SE", {
+    timeZone: "America/Argentina/Buenos_Aires",
+  });
+  await summary.getByLabel("Fecha de corte").fill(yesterday);
+  await summary.getByText("Vista previa").click();
+  const [y, m, d] = yesterday.split("-");
+  await expect(summary.locator(".summary-preview")).toContainText(`Paciente internado al ${d}/${m}/${y}`);
+  await expect(summary.getByRole("link", { name: "Descargar resumen (Word)" })).toHaveAttribute(
+    "href",
+    new RegExp(`corte=${yesterday}`),
+  );
   // Una fecha de corte anterior al ingreso se rechaza en el servidor.
   const bad = await page.request.get(href!.replace(/corte=[\d-]+/, "corte=2000-01-01"));
   expect(bad.status()).toBe(400);
