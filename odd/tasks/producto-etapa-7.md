@@ -11,6 +11,7 @@
 - **Dos claves de backup:** la de la VPS permite la prueba semanal automática; la de recuperación se guarda afuera. El cifrado protege frente al proveedor de almacenamiento, no frente a quien ya controla la VPS.
 - **Retención externa por reglas del bucket:** la clave de la VPS no puede borrar.
 - **Solo IPv4 publicado:** con IPv6, Docker reemplaza la IP del visitante y el límite por IP no distingue.
+- **Publicación en GHCR con reintento:** la primera subida de un paquete nuevo se rechaza mientras se crea (visto el 22/12/2026 al integrar).
 - **Despliegue desde GitHub apagado** hasta definir `DESPLIEGUE_PREPROD` y `DESPLIEGUE_PROD`.
 
 ## Tasks

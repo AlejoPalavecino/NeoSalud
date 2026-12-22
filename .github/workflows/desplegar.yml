@@ -51,8 +51,18 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
           docker build --target migrate -t "$imagen-migrate:$COMMIT" .
           docker build --target runtime -t "$imagen:$COMMIT" .
-          docker push -q "$imagen-migrate:$COMMIT"
-          docker push -q "$imagen:$COMMIT"
+          # GHCR rechaza («denied») la primera subida de un paquete que todavía no existe, mientras lo crea:
+          # se reintenta. Si el rechazo es por permisos, falla igual al tercer intento.
+          subir() {
+            for i in 1 2 3; do
+              docker push -q "$1" && return 0
+              echo "intento $i rechazado: $1"
+              sleep 10
+            done
+            return 1
+          }
+          subir "$imagen-migrate:$COMMIT"
+          subir "$imagen:$COMMIT"
 
   preprod:
     needs: imagen
