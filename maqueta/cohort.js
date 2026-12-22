@@ -272,7 +272,7 @@
       if (pr.twin) { a.chorionicity = "Bicorial biamniótico"; a.birthOrder = 2; }
       if (pr.diabetes) { a.diabetesType = "Gestacional"; a.diabetesTx = rnd() < 0.5 ? "Insulina" : "Dieta"; }
       if (pr.syphilis) a.syphilisTx = "Sin tratamiento";
-      if (pr.icter) { a.indicationProfile = "tpl-basico"; a.indicationAddons = ["tpl-icter"]; }
+      if (pr.icter) { a.indicationProfile = "tpl-icter"; }
       if (a.rpo === "Sí") { a.rpoHours = pr.earlySepsis ? 30 : between(19, 40); a.chorio = pr.earlySepsis ? "Sí" : "No"; }
       else a.rpoHours = (i * 5) % 13; // sin usar el generador aleatorio: no altera el resto de la cohorte
       a.maternalAbx = a.gbs === "Positivo" ? "Ampicilina >= 4 h" : a.rpo === "Sí" ? "Sin antibióticos / < 2 h" : "No requerido";

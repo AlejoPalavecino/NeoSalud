@@ -308,6 +308,40 @@
       normalize: (r, p) => { r.day = dayOf(p, r.date); }
     },
 
+    // Controles con fecha libre (docs/14 PED-36): se suman a los 5 fijos de la evaluación seriada.
+    weight: {
+      list: "weightControls", title: "Controles de peso, talla y CC", item: "control", addLabel: "Agregar control",
+      sub: "Con la fecha en que se midió, por ejemplo cada semana. El último peso es el que propone la hoja de paro",
+      fields: [
+        { key: "date", label: "Fecha", type: "date", required: true },
+        { key: "weight", label: "Peso (g)", type: "number", min: 300, max: 10000 },
+        { key: "length", label: "Talla (cm)", type: "number", min: 20, max: 70, step: "any" },
+        { key: "hc", label: "Circunferencia cefálica (cm)", type: "number", min: 15, max: 50, step: "any" },
+        { key: "note", label: "Observaciones", type: "text", wide: true }
+      ],
+      columns: [
+        ["Día", (r) => `D${dash(r.day)}`],
+        ["Fecha", (r) => fmt(r.date)],
+        ["Peso", (r) => (r.weight ? `${Number(r.weight).toLocaleString("es-AR")} g` : "—")],
+        ["Talla", (r) => (r.length ? `${String(r.length).replace(".", ",")} cm` : "—")],
+        ["CC", (r) => (r.hc ? `${String(r.hc).replace(".", ",")} cm` : "—")],
+        ["Observaciones", (r) => dash(r.note)]
+      ],
+      // Error de carga antes de guardar; null si está bien.
+      validate: (r, p, list) => {
+        if (![r.weight, r.length, r.hc].some((v) => v !== "" && v !== undefined && v !== null)) return "Cargá al menos una medida: peso, talla o CC.";
+        for (const [k, lab, lo, hi, u] of [["weight", "peso", 300, 10000, "g"], ["length", "talla", 20, 70, "cm"], ["hc", "CC", 15, 50, "cm"]]) {
+          const v = r[k];
+          if (v !== "" && v !== undefined && v !== null && !(Number(v) >= lo && Number(v) <= hi)) return `Revisá ${lab}: tiene que estar entre ${lo} y ${hi} ${u}.`;
+        }
+        if (p.birthDate && r.date < p.birthDate) return "La fecha es anterior al nacimiento.";
+        if (r.date > global.NEOSALUD_ENGINE.todayFor(p)) return "La fecha todavía no llegó.";
+        if (list.some((x) => x.id !== r.id && x.date === r.date)) return "Ya hay un control con esa fecha: editalo en lugar de cargar otro.";
+        return null;
+      },
+      normalize: (r, p) => { r.day = dayOf(p, r.date); }
+    },
+
     rop: {
       list: "ropExams", title: "Controles de retinopatía del prematuro", item: "control", addLabel: "Agregar control",
       sub: "El peor estadio, la zona y el tratamiento se resumen solos",
@@ -554,6 +588,7 @@
       ["na", "Sodio", "mEq/L"], ["k", "Potasio", "mEq/L"], ["cl", "Cloro", "mEq/L"], ["bun", "BUN", "mg/dL"],
       ["creat", "Creatinina", "mg/dL"], ["alb", "Albúmina", "g/dL"], ["bt", "Bilirrubina total", "mg/dL"], ["bd", "Bilirrubina directa", "mg/dL"]
     ],
+    note: true, // columna de observaciones (docs/14 PED-42)
     window: 4
   };
 
