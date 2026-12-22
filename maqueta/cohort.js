@@ -439,8 +439,26 @@
     }
   };
 
+  // Asfixia con hipotermia en curso (docs/13 PED-30): convulsiones, EEGa y ecografía del primer día. La
+  // duración y el recalentamiento quedan sin responder: todavía no pasaron.
+  function demoAsphyxia(p) {
+    const h = p.hosp || (p.hosp = {});
+    const n = h.neuro || (h.neuro = {});
+    if (n.therapeuticHypothermia !== "Sí" || h.neuroImaging !== undefined) return;
+    const TLS = global.NEOSALUD_TIMELINES;
+    n.seizures = "Sí";
+    n.acd1 = "Fenobarbital";
+    n.acdFinal = ["Fenobarbital"];
+    h.neuroImaging = [[0, { type: "EEGa", eegFinding: "Con crisis eléctricas" }], [1, { type: "Ecografía cerebral", usFinding: "Sin hallazgos" }]].map(([day, rec], k) => {
+      const r = Object.assign({ id: `nimg-demo-${p.id}-${k}`, date: TLS.isoOf(p, day) }, rec);
+      TLS.TIMELINES.neuroimg.normalize(r, p);
+      return r;
+    });
+    ["cranialUs", "mri"].forEach((k) => delete n[k]);
+  }
+
   function completeDemo(p, i) {
-    if (p.status === "ingreso_incompleto") { p.demoGaps = true; return; }
+    if (p.status === "ingreso_incompleto") { demoAsphyxia(p); p.demoGaps = true; return; }
     const a = p.admission || (p.admission = {});
     const h = p.hosp || (p.hosp = {});
     const d = p.discharge || (p.discharge = {});

@@ -4,7 +4,7 @@ Devolución del jefe de Neonatología del 15/12/2026: **dos audios** (43 s y 1 m
 
 Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maqueta/`) para que el médico lo valide; el producto (`src/`) se actualiza después, en otra tarea.
 
-> **Estado:** corte 1 en la maqueta y el producto (16/12/2026, D24 y D31 aprobadas). Corte 2 en la maqueta y el producto (16/12/2026): el usuario eligió la numeración 6.1–6.5 (D26) y pidió arrancar con D25 como está. D27–D30 siguen como propuestas. Ver `odd/tasks/maqueta-pedidos-diciembre-3.md`.
+> **Estado:** corte 1 en la maqueta y el producto (16/12/2026, D24 y D31 aprobadas). Corte 2 en la maqueta y el producto (16/12/2026): el usuario eligió la numeración 6.1–6.5 (D26) y pidió arrancar con D25 como está. Corte 3 en la maqueta (22/12/2026): el usuario pidió arrancar con D27–D30 como están propuestas; D28 y D30 siguen a confirmar con el médico. Falta pasarlo al producto. Ver `odd/tasks/maqueta-pedidos-diciembre-3.md`.
 
 ---
 
@@ -214,6 +214,13 @@ Como en las tandas anteriores, todo cambio entra **primero en la maqueta** (`maq
 | M9 | El **archivo** con la corrección del módulo «+ Respiratorio». | Se aplican guiones y 5.º ítem (PED-24); el texto de los bloques no cambia. |
 
 ---
+
+### Precisiones del corte 3 en la maqueta (22/12/2026)
+
+- **Un EEG no abre la dilatación ventricular:** la pregunta sigue pidiendo una ecografía, RMN o TAC (D20).
+- **«Anticonvulsivante que queda»** ofrece la lista completa. Si se marca uno que no figura entre los usados, la pantalla avisa y no lo corrige.
+- **Frase con «Sí»:** hipotermia y convulsiones se escriben con su frase cuando la respuesta es «Sí»; un «No» o «Sin responder» sigue en la línea de Apneas, para no perder el dato.
+- **Preguntas nuevas para el médico:** ¿hace falta «En curso» en la duración de la hipotermia (hoy un bebé en tratamiento queda «sin responder»)? ¿Y «Sin tratamiento» en el anticonvulsivante 1, para convulsiones que no se medicaron?
 
 ## 6. Cortes de entrega
 

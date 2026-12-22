@@ -604,8 +604,10 @@
   // no es hallazgo. HIV, HIV grave y LPV se calculan sobre todos los estudios, no sobre el peor.
   const US_RANK = ["Sin hallazgos", "Otro hallazgo", "Leucomalacia periventricular", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV"];
   const MRI_RANK = ["Sin hallazgos", "Otra lesión", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa"];
+  const ELECTRO_TYPES = ["EEG", "EEGa", "VideoEEG"];
   function deriveNeuroImaging(p) {
-    const list = (p.hosp && p.hosp.neuroImaging) || [];
+    // Los EEG comparten la cronología pero no son imágenes: van en deriveElectro.
+    const list = ((p.hosp && p.hosp.neuroImaging) || []).filter((r) => !ELECTRO_TYPES.includes(r.type));
     const us = list.filter((r) => r.type === "Ecografía cerebral");
     const mri = list.filter((r) => r.type === "Resonancia magnética");
     const ct = list.filter((r) => r.type === "Tomografía de cráneo");
@@ -627,6 +629,76 @@
       hivGrade: maxGrade,
       lpv: anyLpv ? "Sí" : usDefinitive.length || mriDefinitive.length ? "No" : ""
     };
+  }
+
+  // Electrofisiología (docs/13 PED-27). Crisis eléctricas: «No» solo con al menos un estudio informado;
+  // «Pendiente» o sin resultado no informan.
+  function deriveElectro(p) {
+    const list = ((p.hosp && p.hosp.neuroImaging) || []).filter((r) => ELECTRO_TYPES.includes(r.type))
+      .sort((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")));
+    const informed = list.filter((r) => r.eegFinding && r.eegFinding !== "Pendiente");
+    return {
+      count: list.length,
+      list,
+      seizures: list.some((r) => r.eegFinding === "Con crisis eléctricas") ? "Sí" : informed.length ? "No" : ""
+    };
+  }
+
+  // Anticonvulsivantes (docs/13 PED-28): los usados en orden y sin repetir, y los que quedan. Un «Otro»
+  // que queda toma el nombre del «Otro» usado. «unlisted»: queda uno que no figura entre los usados.
+  function deriveAnticonvulsants(p) {
+    const n = (p.hosp && p.hosp.neuro) || {};
+    const slots = n.seizures === "Sí" ? [1, 2, 3].filter((k) => n[`acd${k}`]).map((k) => [n[`acd${k}`], String(n[`acd${k}Other`] || "").trim()]) : [];
+    const name = ([d, other]) => (d === "Otro" ? other || "otro (sin especificar)" : d.toLowerCase());
+    const uniq = (xs) => [...new Set(xs)];
+    const final = n.seizures === "Sí" && Array.isArray(n.acdFinal) ? n.acdFinal : [];
+    const kept = final.filter((d) => d !== "Ninguno");
+    return {
+      used: uniq(slots.map(name)),
+      answered: final.length > 0,
+      none: final.includes("Ninguno"),
+      kept: uniq(kept.flatMap((d) => { const same = slots.filter(([x]) => x === d); return same.length ? same.map(name) : [name([d, ""])]; })),
+      unlisted: kept.filter((d) => !slots.some(([x]) => x === d))
+    };
+  }
+
+  // Evolución neurológica (docs/13 PED-30): frases fijas, en el orden que pidió el médico y solo con lo
+  // registrado. Lo no respondido dice «sin responder»; la rama que no aplica no se escribe.
+  const joinY = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
+  function hypothermiaLine(p) {
+    const n = (p.hosp && p.hosp.neuro) || {};
+    if (n.therapeuticHypothermia !== "Sí") return "";
+    const detail = String(n.rewarmingDetail || "").trim();
+    const rw = n.rewarming ? n.rewarming.toLowerCase() + (detail ? ` (${detail})` : "") : "sin responder";
+    if (/^Completa/.test(n.hypoDuration || "")) {
+      const head = "Recibe hipotermia terapéutica durante 72 h según protocolo";
+      return n.rewarming === "Sin complicaciones" ? `${head}, con recalentamiento sin complicaciones.` : `${head}; recalentamiento${n.rewarming ? "" : ":"} ${rw}.`;
+    }
+    if (/^Interrumpida/.test(n.hypoDuration || ""))
+      return `Recibe hipotermia terapéutica, interrumpida antes de las 72 h (motivo: ${String(n.hypoStopReason || "").trim() || "sin responder"}); recalentamiento${n.rewarming ? "" : ":"} ${rw}.`;
+    return `Recibe hipotermia terapéutica (duración: sin responder); recalentamiento${n.rewarming ? "" : ":"} ${rw}.`;
+  }
+  function seizuresLine(p) {
+    if (((p.hosp && p.hosp.neuro) || {}).seizures !== "Sí") return "";
+    const a = deriveAnticonvulsants(p);
+    const head = a.used.length ? `Convulsiones tratadas con ${joinY(a.used)}` : "Convulsiones: Sí (anticonvulsivantes: sin responder)";
+    const tail = !a.answered ? "fármaco que queda: sin responder" : a.none ? "queda sin anticonvulsivantes" : `queda con ${joinY(a.kept)}`;
+    return `${head}; ${tail}.`;
+  }
+  function electroLine(p) {
+    const e = deriveElectro(p);
+    return e.count ? `Estudios electrofisiológicos: ${e.list.map((r) => `${r.type} (${r.date ? fmtDate(r.date) : "sin fecha"}): ${(r.eegFinding || "resultado sin responder").toLowerCase()}`).join("; ")}.` : "";
+  }
+  function ventricularLine(p) {
+    const S = schemaRef();
+    const n = (p.hosp && p.hosp.neuro) || {};
+    if (S && !S.conditionMet(p, S.FIELD_BY_KEY["neuro.hydrocephalus"])) return "";
+    const head = `Dilatación ventricular posthemorrágica: ${fieldText(p, "neuro.hydrocephalus")}`;
+    if (n.hydrocephalus !== "Sí") return `${head}.`;
+    const count = num(n.evacTapsCount);
+    const taps = n.evacTaps === "Sí" ? (count === null ? "sí, cantidad sin responder" : String(count)) : (n.evacTaps || "sin responder").toLowerCase();
+    const tx = Array.isArray(n.hydroSurgery) && n.hydroSurgery.length ? joinY(n.hydroSurgery.map((t) => t.toLowerCase())) : "sin responder";
+    return `${head} (punciones evacuadoras: ${taps}; tratamiento: ${tx}).`;
   }
 
   function deriveNutrition(p) {
@@ -715,6 +787,7 @@
     const f = S.FIELD_BY_KEY[key];
     const v = S.readField(p, f);
     if (v === "") return miss;
+    if (Array.isArray(v)) return v.join(", ");
     if (f.type === "number" && num(v) !== null) return num(v).toLocaleString("es-AR");
     const out = optionLabel(f, v);
     return f.type === "date" ? fmtDate(out) : out;
@@ -806,7 +879,7 @@
       ropExams: String((p.hosp.ropExams || []).length),
       metabEvents: JSON.stringify((p.hosp.metabEvents || []).map((r) => [r.date, r.alteration, r.bolus, r.flowUp, r.glucagon, r.insulin, r.labValue])),
       cardioEvents: JSON.stringify((p.hosp.cardioEvents || []).map((r) => [r.date, r.echo, r.dap, r.dapTx, r.dapCycle, r.dapInvasive, r.ventDysf, r.htp, r.dva, r.dvaDrugs])),
-      neuroImaging: JSON.stringify((p.hosp.neuroImaging || []).map((r) => [r.date, r.type, r.usFinding, r.mriFinding, r.ctFinding])),
+      neuroImaging: JSON.stringify((p.hosp.neuroImaging || []).map((r) => [r.date, r.type, r.usFinding, r.mriFinding, r.ctFinding, ...(ELECTRO_TYPES.includes(r.type) ? [r.eegFinding] : [])])),
       sysDiagnoses: systemDiagnoses(p).map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`).join(" | "),
       // Punto 3: avisa si se firmó o enmendó el ingreso, o si cambiaron los datos del párrafo, después de generar.
       admissionNarrative: (() => {
@@ -827,7 +900,7 @@
     sysDiagnoses: "Diagnósticos por sistema",
     admissionNarrative: "Punto 3 (motivo de ingreso)",
     metabEvents: "Alteraciones metabólicas",
-    neuroImaging: "Neuroimagen",
+    neuroImaging: "Neuroimagen y electrofisiología",
     cardioEvents: "Evaluación cardiovascular",
     tempC: "Temperatura ingreso (°C)",
     birthWeight: "Peso al nacer (g)",
@@ -1223,6 +1296,8 @@
     ["hiv", "HIV (alguna ecografía)", "Alguna ecografía con HIV; «No» solo con al menos una ecografía informada", (p) => deriveNeuroImaging(p).hiv],
     ["hiv_grave", "HIV grado III–IV", "Alguna ecografía con HIV grado III o IV", (p) => deriveNeuroImaging(p).hivSevere],
     ["lpv", "Leucomalacia periventricular", "Alguna ecografía con LPV o RMN con LMPV", (p) => deriveNeuroImaging(p).lpv],
+    ["estudios_electrofisiologicos", "Estudios electrofisiológicos (n)", "EEG, EEGa y VideoEEG de la cronología neurológica", (p) => deriveElectro(p).count || ""],
+    ["crisis_electricas", "Crisis eléctricas (algún estudio)", "Algún EEG, EEGa o VideoEEG con crisis eléctricas; «No» solo con al menos un estudio informado («Pendiente» no cuenta)", (p) => deriveElectro(p).seizures],
     // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
     ["diagnosticos_por_sistema", "Diagnósticos por sistema (internación)", "Diagnósticos agregados en las pestañas de hospitalización",
       (p) => systemDiagnoses(p).map((g) => g.items.map((r) => `${g.system}: ${sysDxText(r)}`).join("; ")).join("; ")],
@@ -1231,7 +1306,9 @@
   ];
 
   // Identificatorios que no salen en la exportación pseudonimizada.
-  const IDENTIFYING = ["hc", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand"];
+  const IDENTIFYING = ["hc", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand",
+    // Texto libre de la hipotermia: podría identificar.
+    "neuro.hypoStopReason", "neuro.rewarmingDetail"];
 
   function buildExportTable(patients, opts) {
     const anon = !!(opts && opts.anon);
@@ -1611,7 +1688,7 @@
     const legend = cutDate ? `Paciente internado al ${fmtDate(cutDate)}. Este resumen no constituye epicrisis ni alta.` : "";
     // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
     const pastCut = cutDate && cutDate < todayFor(p0)
-      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
+      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC, anticonvulsivantes o dilatación ventricular) muestran lo último cargado."
       : "";
 
     return compactLines([
@@ -1652,9 +1729,11 @@
       `Peso mínimo: ${valOrMissing(h.minWeight, "g")}${h.minWeightDay !== "" && h.minWeightDay !== undefined ? ` (DDV ${h.minWeightDay})` : ""}. NEC: ${fieldText(p, "nec")}${h.nec === "Sí" ? ` (Bell ${fieldText(p, "necStage")}; cirugía: ${fieldText(p, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(p, "sip")}.`,
       "",
       "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-      `Apneas: ${fieldText(p, "neuro.apnea")} | Convulsiones: ${fieldText(p, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(p, "neuro.therapeuticHypothermia")}.`,
-      `Neuroimagen: ${neuroTxt}.`,
-      `Hidrocefalia: ${fieldText(p, "neuro.hydrocephalus")}${h.neuro.hydrocephalus === "Sí" ? ` (${fieldText(p, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
+      `${[["Apneas", "neuro.apnea"], ["Hipotermia terapéutica", "neuro.therapeuticHypothermia"], ["Convulsiones", "neuro.seizures"]]
+        // Con «Sí», hipotermia y convulsiones tienen su propia frase.
+        .filter(([, k]) => k === "neuro.apnea" || !fieldIs(p, k, "Sí")).map(([lab, k]) => `${lab}: ${fieldText(p, k)}`).join(" | ")}.`,
+      ...[hypothermiaLine(p), electroLine(p), seizuresLine(p), `Neuroimagen: ${neuroTxt}.`, ventricularLine(p)].filter(Boolean),
+      `ROP: ${rop.summary}.`,
       "",
       "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
       `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${(h.transfusions || []).length || "sin registros"}.`,
@@ -1880,6 +1959,8 @@
     deriveNutrition,
     deriveMetabolic,
     deriveNeuroImaging,
+    deriveElectro,
+    deriveAnticonvulsants,
     deriveCardio,
     deriveCatheters,
     deriveRopWorst,

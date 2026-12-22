@@ -199,7 +199,7 @@ En el audio dijo que la quiere rehacer, agrupada en: **aportes y nutrición**, *
 
 📍 **Hospitalización y epicrisis** → pestaña **Neurológico**. Hoy tiene los bloques «Clínica neurológica» e «Hidrocefalia posthemorrágica» y la cronología «Neuroimagen». El resumen sale en la pestaña **Epicrisis y egreso**.
 
-Es lo próximo a implementar (corte 3). **Sin estas respuestas no arrancamos.**
+> **Actualización 22/12/2026:** el corte 3 ya está en la maqueta con estas propuestas, para que el médico las valide en pantalla. Se ajusta con sus respuestas.
 
 | # | Funcionalidad | 📍 Dónde | Propuesta para confirmar | Respuesta |
 | :--- | :--- | :--- | :--- | :--- |

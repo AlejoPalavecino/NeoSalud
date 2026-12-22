@@ -28,6 +28,12 @@
     "Antibióticos maternos", "Portadora de estreptococo grupo B", "Malformación fetal por eco",
     "Distress fetal por eco", "Embarazo múltiple", "Otros"
   ];
+  // Neurología (docs/13, 15/12/2026): anticonvulsivantes que nombró el médico y tratamientos de la
+  // dilatación ventricular posthemorrágica (un paciente puede pasar por más de uno, D30).
+  const ANTICONVULSANTS = ["Fenobarbital", "Levetiracetam", "Difenilhidantoína", "Lidocaína", "Benzodiacepina", "Otro"];
+  const PHVD_TREATMENTS = ["Sin dispositivo", "Reservorio", "Derivación ventrículo-externa", "Derivación ventrículo-subgaleal", "Derivación ventrículo-peritoneal"];
+  // Estudios de la cronología que abren la pregunta de la dilatación: un EEG no la abre.
+  const IMAGING_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
   const YESNO_FULL = ["No", "Sí", "Desconocido", "No aplica", "No consignado"];
   const has = (item) => ({ key: "obPath", has: item });
 
@@ -384,21 +390,43 @@
     // ---------- Neurológico ----------
     {
       id: "h-neuro", tab: "neuro", title: "Clínica neurológica",
-      sub: "Apneas, convulsiones e hipotermia terapéutica",
+      sub: "Apneas, convulsiones y su tratamiento, hipotermia terapéutica",
       fields: [
         { key: "neuro.apnea", scope: "h", label: "Apneas", type: "yesno", core: true },
         { key: "neuro.seizures", scope: "h", label: "Convulsiones", type: "yesno", core: true },
-        { key: "neuro.therapeuticHypothermia", scope: "h", label: "Hipotermia terapéutica", type: "yesno", core: true }
+        { key: "neuro.acd1", scope: "h", label: "Anticonvulsivante 1", type: "select", core: true, options: ANTICONVULSANTS,
+          showIf: { key: "neuro.seizures", eq: "Sí" } },
+        { key: "neuro.acd1Other", scope: "h", label: "Anticonvulsivante 1: cuál", type: "text", core: true, showIf: { key: "neuro.acd1", eq: "Otro" } },
+        { key: "neuro.acd2", scope: "h", label: "Anticonvulsivante 2", type: "select", core: false, optional: true, options: ANTICONVULSANTS,
+          showIf: { key: "neuro.acd1", in: ANTICONVULSANTS } },
+        { key: "neuro.acd2Other", scope: "h", label: "Anticonvulsivante 2: cuál", type: "text", core: true, showIf: { key: "neuro.acd2", eq: "Otro" } },
+        { key: "neuro.acd3", scope: "h", label: "Anticonvulsivante 3", type: "select", core: false, optional: true, options: ANTICONVULSANTS,
+          showIf: { key: "neuro.acd2", in: ANTICONVULSANTS } },
+        { key: "neuro.acd3Other", scope: "h", label: "Anticonvulsivante 3: cuál", type: "text", core: true, showIf: { key: "neuro.acd3", eq: "Otro" } },
+        { key: "neuro.acdFinal", scope: "h", label: "Anticonvulsivante que queda al corte / egreso", type: "checkgroup", core: true,
+          options: ["Ninguno", ...ANTICONVULSANTS], exclusive: "Ninguno", showIf: { key: "neuro.seizures", eq: "Sí" } },
+        { key: "neuro.therapeuticHypothermia", scope: "h", label: "Hipotermia terapéutica", type: "yesno", core: true, rowStart: true },
+        { key: "neuro.hypoDuration", scope: "h", label: "Duración de la hipotermia", type: "select", core: true,
+          options: ["Completa (72 h según protocolo)", "Interrumpida antes de las 72 h"], showIf: { key: "neuro.therapeuticHypothermia", eq: "Sí" } },
+        { key: "neuro.hypoStopReason", scope: "h", label: "Motivo de la interrupción", type: "text", core: true,
+          showIf: { key: "neuro.hypoDuration", eq: "Interrumpida antes de las 72 h" } },
+        { key: "neuro.rewarming", scope: "h", label: "Recalentamiento", type: "select", core: true,
+          options: ["Sin complicaciones", "Con convulsiones", "Con otras complicaciones"], showIf: { key: "neuro.therapeuticHypothermia", eq: "Sí" } },
+        { key: "neuro.rewarmingDetail", scope: "h", label: "Detalle del recalentamiento", type: "text", core: false, optional: true,
+          showIf: { key: "neuro.rewarming", in: ["Con convulsiones", "Con otras complicaciones"] } }
       ]
     },
     {
-      id: "h-neuroimg", tab: "neuro", title: "Hidrocefalia posthemorrágica",
-      sub: "Se pregunta cuando hay al menos un estudio de neuroimagen (cronología de arriba)",
+      id: "h-neuroimg", tab: "neuro", title: "Dilatación ventricular posthemorrágica",
+      sub: "Se pregunta cuando hay al menos una ecografía, RMN o TAC (cronología de arriba)",
       fields: [
-        { key: "neuro.hydrocephalus", scope: "h", label: "Hidrocefalia posthemorrágica", type: "yesno", core: true,
-          showIf: { timeline: "neuroImaging" } },
-        { key: "neuro.hydroSurgery", scope: "h", label: "Tratamiento de la hidrocefalia", type: "select", core: true,
-          options: ["Sin cirugía", "Reservorio", "Derivación ventrículo-peritoneal"], showIf: { key: "neuro.hydrocephalus", eq: "Sí" } }
+        { key: "neuro.hydrocephalus", scope: "h", label: "Dilatación ventricular posthemorrágica", formerLabel: "Hidrocefalia posthemorrágica", type: "yesno", core: true,
+          showIf: { timeline: "neuroImaging", types: IMAGING_TYPES } },
+        { key: "neuro.evacTaps", scope: "h", label: "Punciones evacuadoras", type: "yesno", core: true, showIf: { key: "neuro.hydrocephalus", eq: "Sí" } },
+        { key: "neuro.evacTapsCount", scope: "h", label: "Cantidad de punciones evacuadoras", type: "number", core: true, min: 1, step: 1,
+          showIf: { key: "neuro.evacTaps", eq: "Sí" } },
+        { key: "neuro.hydroSurgery", scope: "h", label: "Tratamiento de la dilatación ventricular", formerLabel: "Tratamiento de la hidrocefalia", type: "checkgroup", core: true,
+          options: PHVD_TREATMENTS, exclusive: "Sin dispositivo", showIf: { key: "neuro.hydrocephalus", eq: "Sí" } }
       ]
     },
 
@@ -576,8 +604,9 @@
     if (!f.showIf) return true;
     // «anyOf»: la rama se abre si se cumple cualquiera de las condiciones.
     if (f.showIf.anyOf) return f.showIf.anyOf.some((c) => conditionMet(p, { showIf: c }));
-    // «timeline»: la pregunta existe si la cronología tiene al menos un registro (D20).
-    if (f.showIf.timeline) return ((p.hosp || {})[f.showIf.timeline] || []).length > 0;
+    // «timeline»: la pregunta existe si la cronología tiene al menos un registro (D20); con «types»,
+    // al menos uno de esos tipos.
+    if (f.showIf.timeline) return ((p.hosp || {})[f.showIf.timeline] || []).some((r) => !f.showIf.types || f.showIf.types.includes(r.type));
     const parent = FIELD_BY_KEY[f.showIf.key];
     if (parent && !conditionMet(p, parent)) return false;
     const v = parent ? readField(p, parent) : "";
@@ -663,6 +692,17 @@
     if (!Array.isArray(a.indicationAddons)) a.indicationAddons = [];
   }
 
+  // Tratamiento de la dilatación ventricular (docs/13 PED-29): de una opción a varias. «Sin cirugía»
+  // pasa a «Sin dispositivo»; un valor fuera de la lista se conserva tal cual. Idempotente. La foto de
+  // un borrador anterior se lleva al mismo texto: un cambio de formato no lo deja desfasado.
+  function migrateNeuroV3(p) {
+    const n = p.hosp && p.hosp.neuro;
+    const map = (v) => (v === "Sin cirugía" ? "Sin dispositivo" : v);
+    if (n && typeof n.hydroSurgery === "string") n.hydroSurgery = n.hydroSurgery ? [map(n.hydroSurgery)] : [];
+    const snap = p.epicrisisDraft && p.epicrisisDraft.snapshot;
+    if (snap && snap["neuro.hydroSurgery"]) snap["neuro.hydroSurgery"] = map(snap["neuro.hydroSurgery"]);
+  }
+
   // Respuestas que no son ni Sí ni No (se ofrecen aparte para no ensuciar el botón principal).
   const YESNO_OTHER = ["Desconocido", "No aplica", "No consignado"];
 
@@ -678,6 +718,8 @@
     readField,
     conditionMet,
     discardClosedBranches,
-    migrateAdmissionV4
+    migrateAdmissionV4,
+    migrateNeuroV3,
+    IMAGING_TYPES
   };
 })(window);

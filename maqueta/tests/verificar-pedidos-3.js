@@ -1,6 +1,6 @@
-// Verifica los cortes 1 y 2 de la tercera tanda (docs/13): fecha de corte (PED-32), EG corregida
+// Verifica los cortes 1 a 3 de la tercera tanda (docs/13): fecha de corte (PED-32), EG corregida
 // (PED-31), método de EG (PED-22), suplementos (PED-25), Respiratorio sin habilitación (PED-23) y
-// sección 6 con bloques 6.1… y guiones (PED-24), con casos ficticios.
+// sección 6 con bloques 6.1… y guiones (PED-24) y neurología (PED-26 a PED-30), con casos ficticios.
 // Uso: node maqueta/tests/verificar-pedidos-3.js
 const path = require("path");
 global.window = global;
@@ -28,7 +28,8 @@ eq("la fecha real nunca queda antes del REF_DATE", E.latestToday("2026-10-01"), 
 const blank = D.createBlankPatient({ id: "FICT-DIC", fullName: "Paciente Ficticio", sex: "F", birthDate: "2026-12-14", admitDate: "2026-12-14", sector: "UCI", gaWeeks: 30, gaDays: 2, birthWeight: 1400 });
 blank.hosp = blank.hosp || {};
 blank.hosp.respEvents = [{ id: "r1", day: 0, date: "2026-12-14", modality: "CPAP", fio2: 30, event: "Inicio de soporte" }];
-const today = E.todayFor(blank);
+// Fecha fija: con la fecha real, los días de CPAP crecen y la prueba fallaría sola.
+const today = E.todayFor(blank, "2026-12-16");
 ok("el corte por defecto no queda antes del ingreso", today >= blank.admitDate);
 const summary = E.generateInternmentSummary(blank, today);
 ok("el resumen al corte incluye el CPAP del 14/12", /CPAP/.test(summary));
@@ -108,5 +109,89 @@ elegido.hosp.respEvents = [{ id: "r1", day: 0, date: "2026-11-01", modality: "VM
 ok("el bloque elegido manda sobre la modalidad registrada", sec6(elegido).includes("6.5 Soporte respiratorio · Naricera de bajo flujo:"));
 ok("la modalidad sin elegir queda como «_____» (pendiente para firmar)", r6.some((l) => l.includes("_____")) && !c6.some((l) => /Modalidad a indicar/.test(l)));
 
-console.log(fails ? `Pedidos 3 · cortes 1 y 2: ${fails} de ${total} fallan` : `Pedidos 3 · cortes 1 y 2: ${total} casos · todos coinciden`);
+// ---- Corte 3 · neurología (PED-26 a PED-30) ----
+const TL = window.NEOSALUD_TIMELINES;
+const neu = (neuro, studies, extra) => {
+  const p = D.createBlankPatient({ id: "FICT-NEU", fullName: "Ficticio", birthDate: "2026-11-01", admitDate: "2026-11-01", gaWeeks: 39, gaDays: 0 });
+  p.hosp = Object.assign(p.hosp || {}, { neuro: Object.assign({}, neuro), neuroImaging: (studies || []).map((r, i) => Object.assign({ id: `n${i}` }, r)) }, extra || {});
+  return p;
+};
+const sec8 = (p, cut) => (cut ? E.generateInternmentSummary(p, cut) : E.generateEpicrisisDraft(p)).split("8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA\n")[1].split("\n\n")[0].split("\n");
+const COMPLETA = "Completa (72 h según protocolo)";
+const INTERR = "Interrumpida antes de las 72 h";
+const hypo = (n) => sec8(neu(Object.assign({ therapeuticHypothermia: "Sí" }, n))).find((l) => l.startsWith("Recibe"));
+
+// PED-26
+eq("hipotermia completa sin complicaciones: frase exacta del pedido", hypo({ hypoDuration: COMPLETA, rewarming: "Sin complicaciones" }),
+  "Recibe hipotermia terapéutica durante 72 h según protocolo, con recalentamiento sin complicaciones.");
+eq("hipotermia interrumpida con convulsiones", hypo({ hypoDuration: INTERR, hypoStopReason: "hipertensión pulmonar", rewarming: "Con convulsiones" }),
+  "Recibe hipotermia terapéutica, interrumpida antes de las 72 h (motivo: hipertensión pulmonar); recalentamiento con convulsiones.");
+eq("interrumpida sin motivo ni recalentamiento: sin responder", hypo({ hypoDuration: INTERR }),
+  "Recibe hipotermia terapéutica, interrumpida antes de las 72 h (motivo: sin responder); recalentamiento: sin responder.");
+eq("completa con otras complicaciones y detalle", hypo({ hypoDuration: COMPLETA, rewarming: "Con otras complicaciones", rewarmingDetail: "hipotensión" }),
+  "Recibe hipotermia terapéutica durante 72 h según protocolo; recalentamiento con otras complicaciones (hipotensión).");
+eq("solo «Sí»: no inventa las 72 h", hypo({}), "Recibe hipotermia terapéutica (duración: sin responder); recalentamiento: sin responder.");
+eq("hipotermia No: sin frase", hypo({ therapeuticHypothermia: "No" }), undefined);
+const closed = neu({ therapeuticHypothermia: "No", hypoDuration: INTERR, hypoStopReason: "x", rewarming: "Con convulsiones", rewarmingDetail: "y" });
+eq("pasar hipotermia a No descarta las cuatro respuestas", S.discardClosedBranches(closed).map((d) => d.key),
+  ["neuro.hypoDuration", "neuro.hypoStopReason", "neuro.rewarming", "neuro.rewarmingDetail"]);
+
+// PED-27
+const eeg = (type, date, eegFinding) => ({ type, date, eegFinding });
+const eco = (usFinding) => ({ type: "Ecografía cerebral", date: "2026-11-04", usFinding });
+ok("EEGa con crisis: fecha y resultado en el resumen", sec8(neu({}, [eeg("EEGa", "2026-11-02", "Con crisis eléctricas")]), "2026-11-10").some((l) => l.includes("EEGa (02/11/2026): con crisis eléctricas")));
+eq("un estudio posterior al corte no entra", E.deriveElectro(neu({}, [])).count, 0);
+ok("resumen al 01/11: sin el EEGa del 02/11", !sec8(neu({}, [eeg("EEGa", "2026-11-02", "Con crisis eléctricas")]), "2026-11-01").some((l) => l.includes("EEGa")));
+eq("crisis: sin estudios no hay dato", E.deriveElectro(neu({})).seizures, "");
+eq("crisis: «Pendiente» no es «No»", E.deriveElectro(neu({}, [eeg("EEG", "2026-11-02", "Pendiente")])).seizures, "");
+eq("crisis: No con un estudio informado", E.deriveElectro(neu({}, [eeg("VideoEEG", "2026-11-02", "Normal")])).seizures, "No");
+eq("crisis: Sí con alguno", E.deriveElectro(neu({}, [eeg("EEG", "2026-11-05", "Normal"), eeg("EEGa", "2026-11-02", "Con crisis eléctricas")])).seizures, "Sí");
+const mixed = E.deriveNeuroImaging(neu({}, [eeg("EEG", "2026-11-05", "Normal"), eco("HIV grado II")]));
+eq("los EEG no cuentan como imágenes", [mixed.count, mixed.usCount, mixed.worstUs], [1, 1, "HIV grado II"]);
+const eegFields = (type) => TL.TIMELINES.neuroimg.fields.filter((f) => f.showIf && f.showIf({ type })).map((f) => f.key);
+eq("EEGa pide solo el resultado del EEG", eegFields("EEGa"), ["eegFinding"]);
+eq("la ecografía pide solo su hallazgo", eegFields("Ecografía cerebral"), ["usFinding"]);
+
+// PED-28
+const conv = (n) => sec8(neu(Object.assign({ seizures: "Sí" }, n))).find((l) => l.startsWith("Convulsiones"));
+eq("dos fármacos y queda uno", conv({ acd1: "Fenobarbital", acd2: "Levetiracetam", acdFinal: ["Levetiracetam"] }), "Convulsiones tratadas con fenobarbital y levetiracetam; queda con levetiracetam.");
+eq("queda sin fármacos", conv({ acd1: "Fenobarbital", acdFinal: ["Ninguno"] }), "Convulsiones tratadas con fenobarbital; queda sin anticonvulsivantes.");
+eq("«Otro» toma el nombre cargado", conv({ acd1: "Fenobarbital", acd2: "Otro", acd2Other: "topiramato", acdFinal: ["Fenobarbital", "Otro"] }), "Convulsiones tratadas con fenobarbital y topiramato; queda con fenobarbital y topiramato.");
+eq("convulsiones sin tratamiento cargado: sin responder", conv({}), "Convulsiones: Sí (anticonvulsivantes: sin responder); fármaco que queda: sin responder.");
+eq("queda uno que no figura entre los usados: aviso", E.deriveAnticonvulsants(neu({ seizures: "Sí", acd1: "Fenobarbital", acdFinal: ["Lidocaína"] })).unlisted, ["Lidocaína"]);
+const visible = (n, k) => S.conditionMet(neu(n), S.FIELD_BY_KEY[k]);
+eq("el 2 aparece con el 1 y el 3 con el 2", [visible({ seizures: "Sí" }, "neuro.acd2"), visible({ seizures: "Sí", acd1: "Fenobarbital" }, "neuro.acd2"), visible({ seizures: "Sí", acd1: "Fenobarbital" }, "neuro.acd3")], [false, true, false]);
+const noSeiz = neu({ seizures: "No", acd1: "Otro", acd1Other: "x", acd2: "Lidocaína", acd3: "Fenobarbital", acdFinal: ["Otro"] });
+eq("pasar convulsiones a No descarta toda la rama", S.discardClosedBranches(noSeiz).map((d) => d.key), ["neuro.acd1", "neuro.acd1Other", "neuro.acd2", "neuro.acd3", "neuro.acdFinal"]);
+
+// PED-29
+const vent = (n, st) => sec8(neu(n, st || [eco("HIV grado III")])).find((l) => l.startsWith("Dilatación"));
+eq("punciones y derivación subgaleal", vent({ hydrocephalus: "Sí", evacTaps: "Sí", evacTapsCount: 3, hydroSurgery: ["Derivación ventrículo-subgaleal"] }),
+  "Dilatación ventricular posthemorrágica: Sí (punciones evacuadoras: 3; tratamiento: derivación ventrículo-subgaleal).");
+eq("sin detalle: sin responder", vent({ hydrocephalus: "Sí" }), "Dilatación ventricular posthemorrágica: Sí (punciones evacuadoras: sin responder; tratamiento: sin responder).");
+eq("punciones sin cantidad: no es 0", vent({ hydrocephalus: "Sí", evacTaps: "Sí", evacTapsCount: "", hydroSurgery: ["Sin dispositivo"] }), "Dilatación ventricular posthemorrágica: Sí (punciones evacuadoras: sí, cantidad sin responder; tratamiento: sin dispositivo).");
+eq("solo con EEG la pregunta no aplica y no se escribe", vent({ hydrocephalus: "" }, [eeg("EEG", "2026-11-02", "Normal")]), undefined);
+const mig = (v) => { const p = neu({ hydrocephalus: "Sí", hydroSurgery: v }, [eco("HIV grado III")]); S.migrateNeuroV3(p); S.migrateNeuroV3(p); return p.hosp.neuro.hydroSurgery; };
+eq("migración: lo cargado se conserva", ["Sin cirugía", "Reservorio", "Derivación ventrículo-peritoneal", "Sí", ""].map(mig), [["Sin dispositivo"], ["Reservorio"], ["Derivación ventrículo-peritoneal"], ["Sí"], []]);
+const old = neu({ hydrocephalus: "Sí", hydroSurgery: "Sin cirugía" }, [eco("HIV grado III")]);
+old.epicrisisDraft = { snapshot: { "neuro.hydroSurgery": "Sin cirugía", neuroImaging: JSON.stringify([["2026-11-04", "Ecografía cerebral", "HIV grado III", undefined, undefined]]) } };
+S.migrateNeuroV3(old);
+eq("un borrador anterior no queda desfasado por el cambio de formato", E.computeDraftDiff(old, "epicrisis"), []);
+
+// PED-30
+const seed = D.createSeedState().patients;
+const starts = (p) => sec8(p).map((l) => l.split(/[:(,]/)[0].trim());
+eq("demo de asfixia: puntos 1 a 4 en orden", starts(seed.find((p) => p.id === "NEO-2026-000013")).slice(1, 5),
+  ["Recibe hipotermia terapéutica", "Estudios electrofisiológicos", "Convulsiones tratadas con fenobarbital; queda con fenobarbital.", "Neuroimagen"]);
+const alma = sec8(seed.find((p) => p.id === "NEO-2026-000001"));
+ok("demo prematura: HIV y dilatación con punciones y derivación", alma.some((l) => /HIV grado III/.test(l)) && alma.includes("Dilatación ventricular posthemorrágica: Sí (punciones evacuadoras: 3; tratamiento: reservorio y derivación ventrículo-peritoneal)."));
+eq("paciente en blanco: sin frases de lo no cargado", sec8(neu({})).slice(0, 2), ["Apneas: Sin responder | Hipotermia terapéutica: Sin responder | Convulsiones: Sin responder.", "Neuroimagen: sin estudios registrados."]);
+
+// Exportación
+const table = E.buildExportTable([neu({}), neu({ hydrocephalus: "Sí", hydroSurgery: ["Reservorio", "Derivación ventrículo-externa"] }, [eco("HIV grado III"), eeg("EEG", "2026-11-02", "Normal")])]);
+const col = (k) => { const i = table.headers.findIndex((h) => h[0] === k); return table.rows.map((r) => r[i]); };
+eq("exportación: vacío sin estudios, valores con estudios", [col("estudios_electrofisiologicos"), col("crisis_electricas"), col("neuro.hydroSurgery")], [["", 1], ["", "No"], ["NA", "Reservorio; Derivación ventrículo-externa"]]);
+ok("el pseudonimizado no lleva el texto libre de la hipotermia", !E.buildExportTable([neu({})], { anon: true }).headers.some((h) => ["neuro.hypoStopReason", "neuro.rewarmingDetail"].includes(h[0])));
+
+console.log(fails ? `Pedidos 3 · cortes 1 a 3: ${fails} de ${total} fallan` : `Pedidos 3 · cortes 1 a 3: ${total} casos · todos coinciden`);
 process.exit(fails ? 1 : 0);
