@@ -731,6 +731,52 @@
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
 
+  // ===================== DECISIONES PENDIENTES (docs/14 §4) =====================
+  // Mismo número que en docs/14 §4 y en el mensaje al médico. Al resolverse una, se quita de esta
+  // lista y con eso desaparecen sus carteles.
+  const DECISIONS = [
+    { n: 1, urgent: true, where: "Hoja de paro", text: "Dobutamina: la hoja calcula con ampollas de 50 mg/mL y el vademécum dice 12,5 mg/mL. ¿Cuál se usa?" },
+    { n: 2, urgent: true, where: "Hoja de paro", text: "Dobutamina: a 1 mL/h pasan 20 µg/kg/min y el rango es de 1 a 14. ¿Es a propósito?" },
+    { n: 3, urgent: true, where: "Hoja de paro", text: "Hasta recuperar el peso al nacer, ¿se calcula con el último peso o con el de nacimiento? Hoy propone el último." },
+    { n: 4, urgent: true, where: "Hoja de paro", text: "Infusiones: ¿los 24 mL son el volumen final, con la droga incluida? Hoy se calcula así." },
+    { n: 16, urgent: true, where: "Hoja de paro", text: "Rocuronio: el listado dice 0,1 mg/kg, igual que el vecuronio. Las guías neonatales consultadas usan cerca de 0,6 mg/kg para intubar. ¿Es correcto?" },
+    { n: 5, where: "Hoja de paro", text: "Surfactante: hoy solo de 80 mg/mL. ¿Se agregan los de 25 y 30 mg/mL?" },
+    { n: 6, where: "Hoja de paro", text: "Adenosina: ¿0,033 mL/kg, como hoy, o 0,1 dividido 3?" },
+    { n: 7, where: "Hoja de paro", text: "¿Con cuántos decimales se muestran los volúmenes? Hoy son dos, o tres si es menos de 0,1 mL." },
+    { n: 8, where: "Hoja de paro", text: "Tubo para más de 3.500 g: ¿3,5 mm, como hoy, o 4,0 mm?" },
+    { n: 9, where: "Hoja de paro", text: "¿Se agrega la segunda hoja del Excel (sedación, furosemida, insulina y otras)? Hoy no está." },
+    { n: 10, where: "Vademécum", text: "¿Quién lo mantiene y qué medicamentos son de Neonatología? Hoy no hay ninguno marcado." },
+    { n: 11, where: "Ficha de ingreso › Descargar indicaciones", text: "Cuadrícula de enfermería: ¿a qué hora empieza el día? Hoy va de 8 a 7." },
+    { n: 12, where: "Hospitalización › Prematurez y screening", text: "Potenciales auditivos (ABR): ¿sirven las opciones normal, alterado, sin resultado y no realizado?" },
+    { n: 13, where: "Ficha de ingreso › Indicaciones", text: "Si un bebé tenía UCI o UTI más Ictericia, ¿qué modelo le corresponde? Hoy conserva UCI o UTI." },
+    { n: 14, where: "Ficha de ingreso › Indicaciones", text: "Modelo Ictericia: hoy tiene solo 3 líneas. ¿Cuál es el texto completo?" },
+    { n: 15, where: "Ficha de ingreso › Indicaciones", text: "Con oxígeno registrado, ¿el sistema propone halo? Hoy se elige a mano." }
+  ];
+  const DECISION_ASSETS = [
+    { n: "A", where: "Configuración y documentos", text: "El logo de la institución." },
+    { n: "B", where: "Ficha de ingreso › Descargar indicaciones", text: "El Excel de indicaciones en blanco. El formato de hoy es provisorio." },
+    { n: "C", where: "Ficha de ingreso › Indicaciones", text: "Los textos de CPAP, CPAP ciclado, alta frecuencia y halo. Los de hoy son de ejemplo." }
+  ];
+  const pickDecisions = (ids) => DECISIONS.concat(DECISION_ASSETS).filter((d) => ids.includes(d.n));
+  const decisionLabel = (d) => typeof d.n === "number" ? `Pregunta ${d.n}` : `Falta recibir ${d.n}`;
+  // Marca corta al lado del dato.
+  function decisionTag(...ids) {
+    const open = pickDecisions(ids);
+    return open.length ? ` <span class="decision-tag">Pendiente de decisión · ${typeof open[0].n !== "number" ? "falta recibir" : open.length > 1 ? "preguntas" : "pregunta"} ${open.map((d) => d.n).join(" y ")}</span>` : "";
+  }
+  const decisionItems = (list, where) => `<ul>${list.map((d) => `<li><strong>${decisionLabel(d)}${d.urgent ? " · urgente" : ""}.</strong> ${esc(d.text)}${where ? ` <span class="decision-where">Está en: ${esc(d.where)}</span>` : ""}</li>`).join("")}</ul>`;
+  // Cartel de la pantalla donde se ve cada decisión.
+  function decisionNote(...ids) {
+    const open = pickDecisions(ids);
+    return open.length ? `<div class="decision-note" role="note"><p><strong>Pendiente de decisión del servicio.</strong> El número es el de la pregunta que va en el mensaje.</p>${decisionItems(open)}</div>` : "";
+  }
+  function decisionIndexHtml() {
+    if (!DECISIONS.length && !DECISION_ASSETS.length) return "";
+    return `<details class="panel decision-index" id="decision-index"><summary>Pendiente de decisión: ${DECISIONS.length} preguntas para el servicio</summary>
+      <div class="decision-note"><p>Lo que ves en estas partes es provisorio hasta tener la respuesta.</p>${decisionItems(DECISIONS, true)}
+      ${DECISION_ASSETS.length ? `<p><strong>Falta recibir</strong></p>${decisionItems(DECISION_ASSETS, true)}` : ""}</div></details>`;
+  }
+
   function schemaSectionHtml(sec, p, canEdit, ctx) {
     const visible = sec.fields.filter((f) => SCHEMA.conditionMet(p, f)
       && (f.onlyWhen !== "kaiser" || ctx.kaiserApplicable)
@@ -944,6 +990,7 @@
         <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${esc(respNote)}</p>
         ${examples.length ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo en: ${esc(examples.join(", "))}. Se edita en Configuración.</p>` : ""}
         <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
+        ${decisionNote(13, 14, 15, "C")}
       </section>`;
   }
 
@@ -1615,7 +1662,7 @@
     const offNote = off.length ? `<div class="banner banner-info"><div><strong>${off.map((x) => esc(x.title)).join(" y ")}:</strong> de rutina se piden en menores de 32 semanas o de 1.500 g. Nació con ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays, "EG sin dato"))} y ${esc(ENG.fmtWeight(p.birthWeight, "peso sin dato"))}. Se pueden cargar igual, o dejar sin responder: no cuentan como pendientes.</div></div>` : "";
     const placed = (x) => x.after && sections.some((sec) => sec.id === x.after);
     const panelsAfter = (secId) => shown.filter((x) => x.after === secId).map((x) => hospPanelHtml(x.id, p)).join("");
-    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : "" }) + panelsAfter(sec.id)).join("");
+    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : sec.id === "h-screening" ? decisionNote(12) : "" }) + panelsAfter(sec.id)).join("");
     const panels = (before) => shown.filter((x) => !!x.before === before && !placed(x)).map((x) => hospPanelHtml(x.id, p)).join("");
     return offNote + panels(true) + questions + panels(false);
   }
@@ -1976,6 +2023,7 @@
         ${kpi("Datos sin responder", missingCount, withMissing.length ? `Datos núcleo del ingreso en ${withMissing.length} ${withMissing.length === 1 ? "bebé" : "bebés"}` : "Ingresos completos", missingCount ? "missing" : "")}
       </div>
 
+      ${decisionIndexHtml()}
       ${quickAccessHtml(active)}
 
       <div class="guard">
@@ -3524,7 +3572,7 @@
               </div>
               <div class="field field-wide">
                 <label>Logo para el membrete de los PDF</label>
-                <div class="logo-slot">${logoHtml() || `<span class="field-hint">Todavía sin logo: falta que lo mande el servicio.</span>`}
+                <div class="logo-slot">${logoHtml() || `<span class="field-hint">Todavía sin logo: falta que lo mande el servicio.</span>${decisionTag("A")}`}
                   ${canAdmin ? `<label class="btn btn-secondary btn-sm file-btn">${state.institutionLogo ? "Cambiar" : "Subir logo"}<input type="file" accept="image/png,image/jpeg,image/webp" id="inst-logo" /></label>${state.institutionLogo ? `<button class="btn btn-ghost btn-sm" type="button" id="inst-logo-rm">Quitar</button>` : ""}` : ""}</div>
               </div>
             </div>
@@ -3649,7 +3697,7 @@
       <h3>${title}</h3>
       <div class="table-wrap"><table class="arrest-table">
         <thead><tr><th>Fármaco</th><th>Presentación</th><th>Vía</th><th>Dosis</th><th>Preparación</th><th class="arrest-out">Administrar</th></tr></thead>
-        <tbody>${sh.boluses.filter((b) => b.group === group).map((b) => `<tr><th scope="row">${esc(b.name)}</th><td>${esc(b.presentation)}</td><td>${esc(b.route)}</td><td>${esc(b.doseText)}</td><td>${esc(b.prep)}</td><td class="arrest-out num">${f(b.ml)} mL</td></tr>`).join("")}</tbody>
+        <tbody>${sh.boluses.filter((b) => b.group === group).map((b) => `<tr><th scope="row">${esc(b.name)}${b.id === "adenosina" ? decisionTag(6) : b.id === "rocuronio" ? decisionTag(16) : ""}</th><td>${esc(b.presentation)}</td><td>${esc(b.route)}</td><td>${esc(b.doseText)}</td><td>${esc(b.prep)}</td><td class="arrest-out num">${f(b.ml)} mL</td></tr>`).join("")}</tbody>
       </table></div>`;
     return `
       <div class="arrest-sheet">
@@ -3661,23 +3709,25 @@
         </div>
         ${age === null || age > ARREST.VALID_DAYS ? `<p class="arrest-old"><strong>${age === null ? "Peso sin fecha." : `Peso de hace ${age} días.`}</strong> Pesar y actualizar antes de usar la hoja.</p>` : ""}
         ${opt.estimated ? `<p class="arrest-old"><strong>Peso fetal estimado, no medido.</strong> Al nacer: pesar, internar y volver a imprimir la hoja.</p>` : ""}
+        <div class="arrest-mark" aria-hidden="true">EN VALIDACIÓN<br />NO USAR EN PACIENTES</div>
         <p class="arrest-draft"><strong>En validación: no usar en pacientes.</strong> Fórmulas del listado del servicio del ${esc(ENG.fmtDate(ARREST.REVISION))}, pendientes de aprobación médica.</p>
         <dl class="arrest-quick">${quick.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>
         ${bolusTable("reanimacion", "Reanimación")}
         ${bolusTable("intubacion", "Intubación y afines")}
-        <h3>Infusiones continuas (${ARREST.INFUSION_VOLUME} mL, en SG 5 % o SF) · volumen final a confirmar</h3>
+        <h3>Infusiones continuas (${ARREST.INFUSION_VOLUME} mL, en SG 5 % o SF) · volumen final a confirmar${decisionTag(4)}</h3>
         <div class="table-wrap"><table class="arrest-table">
           <thead><tr><th>Droga</th><th>Presentación</th><th>Dosis recomendada</th><th>Cantidad</th><th class="arrest-out">Extraer de la ampolla</th><th>A 1 mL/h pasan</th></tr></thead>
-          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)} ${esc(i.rateUnit)}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>${i.warn ? `<tr class="arrest-warn"><td colspan="6"><strong>Revisar ${esc(i.name.toLowerCase())}:</strong> ${esc(i.warn)}</td></tr>` : ""}`).join("")}</tbody>
+          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)} ${esc(i.rateUnit)}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>${i.warn ? `<tr class="arrest-warn"><td colspan="6"><strong>Revisar ${esc(i.name.toLowerCase())}:</strong> ${esc(i.warn)}${i.id === "dobutamina" ? decisionTag(1, 2) : ""}</td></tr>` : ""}`).join("")}</tbody>
         </table></div>
         <h3>Procedimientos</h3>
         <dl class="arrest-proc">
-          <div><dt>Tubo endotraqueal</dt><dd>${sh.tube.diameterMm.toFixed(1).replace(".", ",")} mm · distancia ${f(sh.tube.depthCm)} cm</dd></div>
+          <div><dt>Tubo endotraqueal${decisionTag(8)}</dt><dd>${sh.tube.diameterMm.toFixed(1).replace(".", ",")} mm · distancia ${f(sh.tube.depthCm)} cm</dd></div>
           <div><dt>Catéter umbilical arterial (posición alta)</dt><dd>${f(sh.catheters.arterialCm)} cm</dd></div>
           <div><dt>Catéter umbilical venoso</dt><dd>${f(sh.catheters.venousCm)} cm</dd></div>
           <div><dt>Cardioversión sincronizada</dt><dd>${f(sh.cardioversion.firstJ)} J inicial · ${f(sh.cardioversion.nextJ)} J posteriores</dd></div>
-          <div><dt>Surfactante de 80 mg/mL</dt><dd>${f(sh.surfactant.firstMl)} mL 1.ª dosis · ${f(sh.surfactant.nextMl)} mL 2.ª dosis</dd></div>
+          <div><dt>Surfactante de 80 mg/mL${decisionTag(5)}</dt><dd>${f(sh.surfactant.firstMl)} mL 1.ª dosis · ${f(sh.surfactant.nextMl)} mL 2.ª dosis</dd></div>
         </dl>
+        ${opt.estimated ? decisionNote(1, 2, 4, 16, 5, 6, 7, 8, 9) : decisionNote(1, 2, 3, 4, 16, 5, 6, 7, 8, 9)}
       </div>`;
   }
 
@@ -3689,7 +3739,7 @@
     ui.arrest = opt ? { pid, weightId: opt.id } : null;
     const body = !opt
       ? `<div class="empty-state"><strong>Falta el peso</strong>Sin un peso registrado no se calcula ninguna dosis. Cargalo acá abajo o en la ficha.</div>${weightUpdateHtml(p, true)}`
-      : `<div class="field arrest-pick"><label for="arrest-weight">Peso para el cálculo <span class="badge-confirm">A confirmar</span></label>
+      : `<div class="field arrest-pick"><label for="arrest-weight">Peso para el cálculo${decisionTag(3)}</label>
           <select class="select" id="arrest-weight">${opts.map((o) => `<option value="${esc(o.id)}" ${o.id === opt.id ? "selected" : ""}>${esc(ENG.fmtWeight(o.grams))} · ${esc(o.source)}${o.date ? `, ${esc(ENG.fmtDate(o.date))}` : ""}</option>`).join("")}</select>
           <span class="field-hint">Se propone el último peso registrado. El peso nuevo queda también en Nutrición y crecimiento</span></div>
         ${weightUpdateHtml(p, false)}
@@ -3909,6 +3959,7 @@
         ${canAdmin ? `<div class="vm-actions"><button class="btn btn-secondary" type="button" id="vm-import">Actualizar desde una lista</button><button class="btn btn-primary" type="button" id="vm-add">Agregar ${esc(cfg.one)}</button></div>` : ""}
       </div>
       <div class="banner banner-warn"><div><strong>Lista provisoria.</strong> Es la del recetario general del hospital, con los nombres como figuran ahí. Falta que el servicio o farmacia la revise.${canAdmin ? "" : " Solo Jefatura puede modificarla."}</div></div>
+      ${decisionNote(10)}
       <section class="panel">
         <div class="filter-bar">
           <div class="seg vm-seg" role="group" aria-label="Catálogo">
@@ -4356,7 +4407,7 @@
     const doc = docFor(kind, p, today);
     openModal(
       `Descargar · ${doc.title}`,
-      `${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
+      `${kind === "indications" ? decisionNote(11, "B") : ""}${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
       `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
        ${kind === "indications" ? `<button class="btn btn-secondary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>` : ""}
        <button class="btn btn-secondary" type="button" id="doc-dl-docx">Descargar Word (.docx)</button>

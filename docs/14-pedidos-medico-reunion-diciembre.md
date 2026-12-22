@@ -128,7 +128,34 @@ Eco antes de las 14 semanas y desde las 14 (PED-22); indicaciones con guiones y 
 | 13 🟡 | **Ictericia:** a los que ya tenían un modelo UCI o UTI más Ictericia, ¿qué les corresponde? | Conservan UCI o UTI |
 | 14 🟡 | **Modelo Ictericia:** al dejar de sumarse al Básico, la sección 6 queda con sus 3 líneas. ¿Cuál es el texto completo (alimentación, cuidados, controles)? | Las 3 líneas que ya había |
 | 15 🟡 | **Halo:** con oxígeno registrado, ¿la app debe proponer Halo? | No: se elige a mano |
+| 16 🔴 | **Rocuronio:** el listado dice 0,1 mg/kg, igual que el vecuronio. La [guía neonatal ANMF](https://www.seslhd.health.nsw.gov.au/sites/default/files/groups/Royal_Hospital_for_Women/Neonatal/Neomed/Rocuronium_ANMFv2.2_20260618.pdf) y el [Brigham and Women's](https://www.brighamandwomens.org:443/assets/BWH/pediatric-newborn-medicine/pdfs/premedication-endotracheal.pdf) usan 0,6 mg/kg para intubar. ¿Es correcto? | Usa 0,1 mg/kg, como el listado |
+
+### 4.1 Qué cambiar con cada respuesta
+
+La maqueta marca estos puntos con «Pendiente de decisión» y el **mismo número** de la tabla. Están en una sola lista, `DECISIONS` y `DECISION_ASSETS` en `maqueta/app.js`: al resolver una, se aplica el cambio, se saca de la lista (sus carteles desaparecen solos) y se marca ✅ arriba. No renumerar.
+
+| # | Dónde se cambia |
+| :--- | :--- |
+| 1, 2 | `maqueta/arrest.js`, `INFUSIONS` › dobutamina: `presentation`, `ampoule`, `rate`, `range` y el aviso `warn` |
+| 3 | `maqueta/arrest.js`, `weightOptions`: cuál se propone primero |
+| 4 | `maqueta/arrest.js`, `INFUSION_VOLUME`, y el título de Infusiones en `arrestSheetHtml` |
+| 5 | `maqueta/arrest.js`, `surfactant`: mL/kg por cada concentración |
+| 6 | `maqueta/arrest.js`, `BOLUSES` › adenosina |
+| 7 | `maqueta/arrest.js`, `fmtAmount` |
+| 8 | `maqueta/arrest.js`, `tubeDiameter` |
+| 9 | Hoja nueva: requiere su propio listado de fórmulas y sus casos de prueba |
+| 10 | `maqueta/vademecum.js`: marca de Neonatología y repetidos; permiso de edición en la vista |
+| 11 | `maqueta/xlsx.js`: primera hora de la cuadrícula |
+| 12 | `maqueta/schema.js`, `ABR_OPTIONS` |
+| 13 | `maqueta/app.js`, `upgradeServiceTemplates` |
+| 14 | `maqueta/data.js`, `INDICATION_TEMPLATES` › Ictericia |
+| 15 | `maqueta/data.js`, modalidades del bloque Halo |
+| 16 | `maqueta/arrest.js`, `BOLUSES` › rocuronio: `dose` y `doseText`, y su caso en `verificar-pedidos-4.js` |
+
+Falta recibir: **A** logo · **B** Excel de indicaciones en blanco · **C** textos de CPAP, CPAP ciclado, alta frecuencia y halo.
 
 ## 5. Después de validar
+
+Mientras tanto, `tests/contrast` descuenta con nombre y apellido lo que la maqueta tiene y el producto no (`tests/contrast/pending-maqueta.ts`). Cuando el producto se ponga al día esas pruebas fallan a propósito: ahí se borra ese archivo.
 
 El producto (`src/`) se pone al día en otra tarea: motor puro con los mismos casos de prueba, tabla del vademécum con migración, permisos en el servidor y auditoría.

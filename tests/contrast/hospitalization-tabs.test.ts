@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hospitalizationSummary } from "@/clinical-engine/summary";
 import { appliesTo, HOSPITALIZATION_TABS, shownPanels, tabProgress } from "@/clinical-engine/unit";
+import { SCREENING_SECTION } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta (maqueta/app.js appliesTo, tabSections, tabProgress y los registros que
@@ -25,10 +26,14 @@ function mAppliesTo(p: any, ctx?: string) {
 
 function mTabProgress(p: any, tabId: string) {
   if (tabId === "epicrisis" && isActive(p)) return { total: 0, missing: 0, later: true };
+  // Las pesquisas se cuentan donde las tiene hoy el producto, el egreso (ver pending-maqueta.ts).
+  const screening = SCHEMA.HOSP_SECTIONS.filter((s: any) => s.id === SCREENING_SECTION);
   const sections =
     tabId === "epicrisis"
-      ? SCHEMA.DISCHARGE_SECTIONS
-      : SCHEMA.HOSP_SECTIONS.filter((s: any) => s.tab === tabId && mAppliesTo(p, s.applies));
+      ? [...SCHEMA.DISCHARGE_SECTIONS, ...screening]
+      : SCHEMA.HOSP_SECTIONS.filter(
+          (s: any) => s.tab === tabId && !screening.includes(s) && mAppliesTo(p, s.applies),
+        );
   const fields = sections
     .flatMap((s: any) => s.fields)
     .filter((f: any) => f.core && SCHEMA.conditionMet(p, f));

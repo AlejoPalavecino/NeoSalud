@@ -3146,3 +3146,21 @@ input[type="file"] { max-width: 100%; }
 .arrest-prenatal .field-hint { max-width: none; }
 @media (max-width: 480px) { .modal-foot { flex-wrap: wrap; } .modal-foot .btn { flex: 1 1 auto; } }
 @media print { body.printing-doc { background: #fff !important; min-height: 0; } .docv .docv-flag { break-after: avoid; } }
+
+/* Decisiones pendientes del servicio (docs/14 §4) */
+.decision-tag { display: inline-block; padding: 1px 8px; border: 1px dashed var(--warn-border); border-radius: 999px; background: var(--warn-bg); color: var(--warn-ink); font-size: 13px; font-weight: 600; }
+.decision-note { margin: 12px 0; padding: 10px 14px; border: 1px dashed var(--warn-border); border-radius: var(--radius-md); background: var(--warn-bg); color: var(--warn-ink); font-size: var(--fs-sm); }
+.decision-note p { margin: 0; }
+.decision-note ul { margin: 6px 0 0; padding-left: 18px; }
+.decision-note li { margin: 4px 0; }
+.decision-where { display: block; }
+.decision-index { padding: 12px 18px; }
+.decision-index summary { cursor: pointer; font-weight: 600; }
+.arrest-mark { display: none; }
+
+@media print {
+  body.printing-arrest .decision-tag, body.printing-arrest .decision-note { display: none; }
+  /* Texto y no fondo: se imprime aunque el navegador tenga apagados los gráficos de fondo. */
+  body.printing-arrest .arrest-mark { display: block; position: fixed; top: 42%; left: 0; width: 100%; text-align: center; transform: rotate(-32deg); font-size: 52px; line-height: 1.15; font-weight: 700; color: rgba(176, 0, 32, 0.28); print-color-adjust: exact; -webkit-print-color-adjust: exact; pointer-events: none; z-index: 5; }
+  body.printing-arrest .arrest-draft { padding: 6px 8px; border: 2px solid #b00020; color: #b00020; font-size: 15px; }
+}

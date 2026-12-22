@@ -6,11 +6,11 @@
 
 ## Diseno tecnico
 
-- Solo `maqueta/`. Rama `claude/maqueta-hoja-paro-vademecum`; sin merge a `main` (publica Pages).
+- Solo `maqueta/`. Rama `claude/maqueta-hoja-paro-vademecum`; merge a `main` autorizado por Alejo el 22/12/2026 para que el médico la recorra solo (publica Pages).
 - `arrest.js`: fórmulas puras. `vademecum.js`: datos generados por script desde el Excel. `catalogs.js`: comparación y actualización, puras.
 - **Sin IA** en esta etapa (Alejo, 22/12/2026): la foto de Recepciones se transcribe a mano.
 - `docview.js`: lee el texto de un documento y lo separa en bloques; lo usan la pantalla, el PDF y el Word. `xlsx.js`: Excel sin dependencias.
-- **Contraste en rojo a propósito** solo en lo que cambie, como en las tandas anteriores, hasta poner al día el producto.
+- **Contraste:** las diferencias pendientes de llevar a `src/` están declaradas en `tests/contrast/pending-maqueta.ts`; el resto se sigue comparando.
 - El estado guardado suma `catalogs` sin subir `STATE_VERSION`: no se pierde lo ya cargado.
 
 ## Tasks
@@ -70,3 +70,35 @@
 - **Acceptance:** docs/14 §3 bis, filas 41 y 43 a 45.
 - **Evidence:** Local, 22/12/2026. Los ingresos y epicrisis de los 30 pacientes conservan todas las palabras. Word abrió el ingreso con logo; PDF de epicrisis 4 páginas. Chromium: foto ficticia al lado del formulario, conservada al pasar de renglón y ausente del estado guardado; baja sin motivo rechazada; 450 vistas sin errores; sin desborde a 390 px.
 - **Blocker:** none
+
+### TASK-008 — Carteles «Pendiente de decisión» y publicación
+- **State:** DONE
+- **Depends on:** TASK-001, TASK-002, TASK-004, TASK-005, TASK-006, TASK-007
+- **Owner:** orchestrator
+- **Acceptance:** cada pregunta de docs/14 §4 se ve con su número en la pantalla que corresponde y en Inicio; la hoja de paro impresa lleva marca de agua y sigue en una página; las pruebas de contraste pasan sin ocultar diferencias no declaradas. La CI y la publicación quedan registradas en el PR #23.
+- **Evidence:** Local, 22/12/2026. Chromium a 1280 y 390 px: 16 preguntas y 3 envíos en Inicio y en su pantalla, sin desborde ni errores; estado guardado con la versión publicada (v69) carga bien en la nueva; PDF de la hoja de paro, 1 página con marca de agua. Contraste 348/348 y los 8 `verificar-*.js` en verde.
+- **Blocker:** none
+
+### TASK-009 — Aplicar las respuestas de la hoja de paro
+- **State:** BLOCKED
+- **Depends on:** TASK-008
+- **Owner:** orchestrator
+- **Acceptance:** docs/14 §4.1, filas 1 a 9 y 16, con sus casos de prueba.
+- **Evidence:** pending
+- **Blocker:** respuestas del médico a las preguntas 1 a 9 y 16. Las 1 a 4 y la 16 cambian dosis.
+
+### TASK-010 — Aplicar las respuestas de vademécum, indicaciones y screening
+- **State:** BLOCKED
+- **Depends on:** TASK-008
+- **Owner:** orchestrator
+- **Acceptance:** docs/14 §4.1, filas 10 a 15; logo, Excel y textos del servicio cargados.
+- **Evidence:** pending
+- **Blocker:** respuestas del médico a las preguntas 10 a 15 y envío de A (logo), B (Excel en blanco) y C (textos respiratorios).
+
+### TASK-011 — Llevar PED-33 a PED-45 al producto
+- **State:** BLOCKED
+- **Depends on:** TASK-009, TASK-010
+- **Owner:** orchestrator
+- **Acceptance:** docs/14 §5; `tests/contrast/pending-maqueta.ts` borrado y contraste completo en verde.
+- **Evidence:** pending
+- **Blocker:** validación médica de la maqueta.
