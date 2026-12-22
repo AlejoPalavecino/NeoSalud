@@ -15,7 +15,7 @@ export type FieldType =
 export type Option = string | readonly [string, string];
 
 /** Contexto calculado por el motor que algunas secciones o campos necesitan (no es un dato cargado). */
-/** «neuroImaging»: hay al menos un estudio en la cronología de neuroimagen (docs/12 D20). */
+/** «neuroImaging»: la cronología tiene al menos una ecografía, RMN o TAC; un EEG no cuenta (docs/12 D20). */
 export type ContextFlag = "kaiser" | "neocosur" | "lt36" | "preterm" | "neuroImaging";
 
 /** Condición para que un campo exista. Si deja de cumplirse, su valor se descarta (cero huérfanos). */
@@ -36,6 +36,8 @@ export type Scope = "patient" | "record";
 export type Field = {
   key: string;
   label: string;
+  /** Nombre anterior de la variable (misma clave): lo explica el diccionario de datos. */
+  formerLabel?: string;
   type: FieldType;
   /** true = variable núcleo; false = propuesta «A confirmar» con el servicio. */
   core: boolean;

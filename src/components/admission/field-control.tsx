@@ -92,7 +92,11 @@ export function FieldControl({
     };
     control = (
       <div className="check-grid" role="group" aria-labelledby={`${id}-lab`}>
-        {(f.options ?? []).map((opt, i) => {
+        {/* Un valor cargado que no está en la lista se muestra igual y se puede quitar. */}
+        {[
+          ...(f.options ?? []),
+          ...list.filter((x) => !(f.options ?? []).some((o) => optionValue(o) === x)),
+        ].map((opt, i) => {
           const o = optionValue(opt);
           return (
             <label

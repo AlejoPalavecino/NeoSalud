@@ -65,6 +65,7 @@ export function fieldText(rec: ClinicalRecord, key: string, missing: string = MI
   const f = FIELD_BY_KEY.get(key);
   const v = rec.values[key];
   if (!f || isEmpty(v)) return missing;
+  if (Array.isArray(v)) return v.join(", ");
   if (f.type === "number" && num(v) !== null) return num(v)!.toLocaleString("es-AR");
   const pair = (f.options ?? []).find((o) => (typeof o === "string" ? o : o[0]) === String(v));
   const out = pair ? optionLabel(pair) : String(v);

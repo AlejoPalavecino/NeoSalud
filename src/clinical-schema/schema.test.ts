@@ -20,10 +20,11 @@ const field = (k: string) => {
 
 describe("estructura del esquema (igual a maqueta/schema.js)", () => {
   // Corte 3 (MEC-B): hipoglucemia, ecocardiograma/ductus y neuroimagen pasaron a cronologías (−9).
-  it("30 secciones y 175 campos, con claves únicas", () => {
+  it("30 secciones y 188 campos, con claves únicas", () => {
+    // Corte 3 de la tercera tanda: neurología (+13).
     expect(ALL_SECTIONS).toHaveLength(30);
-    expect(ALL_FIELDS).toHaveLength(175);
-    expect(FIELD_BY_KEY.size).toBe(175);
+    expect(ALL_FIELDS).toHaveLength(188);
+    expect(FIELD_BY_KEY.size).toBe(188);
   });
   it("toda condición apunta a un campo existente", () => {
     const refs = (c: unknown): string[] =>
@@ -78,7 +79,7 @@ describe("ramas condicionales", () => {
     expect(fieldVisible({}, field("ropScreening"), { preterm: true })).toBe(true);
     expect(fieldVisible({}, field("examStatus"), { kaiser: true })).toBe(true);
     expect(fieldVisible({}, field("examStatus"), { kaiser: false })).toBe(false);
-    // Hidrocefalia: solo con al menos un estudio de neuroimagen (docs/12 D20).
+    // Dilatación ventricular: solo con al menos una imagen (docs/12 D20).
     expect(fieldVisible({}, field("neuro.hydrocephalus"))).toBe(false);
     expect(fieldVisible({}, field("neuro.hydrocephalus"), { neuroImaging: true })).toBe(true);
     expect(
@@ -163,9 +164,9 @@ describe("completitud y diccionario", () => {
   });
   it("el diccionario tiene una fila por campo con su condición en palabras", () => {
     const d = dataDictionary();
-    expect(d).toHaveLength(175);
+    expect(d).toHaveLength(188);
     expect(d.find((e) => e.key === "neuro.hydrocephalus")?.condition).toBe(
-      "hay al menos un estudio de neuroimagen",
+      "hay al menos una ecografía, RMN o TAC; antes: «Hidrocefalia posthemorrágica»",
     );
     expect(d.find((e) => e.key === "adrenalineDoses")?.condition).toBe("Adrenalina = «Sí»");
     expect(d.find((e) => e.key === "earlySepsisGerm")?.options).toBe("catálogo: microorganisms");

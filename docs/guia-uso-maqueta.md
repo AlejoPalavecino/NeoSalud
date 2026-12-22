@@ -149,7 +149,7 @@ Siete secciones:
 
 **Mostrar:** el Excel maestro de **7 hojas**, con «Cómo leer los valores», «Tasas de morbilidad» y el **diccionario de datos**, que lista todas las variables con su estado (núcleo, a confirmar o derivada). El diccionario se descarga en CSV.
 
-La **base maestra** y la **pseudonimizada** traen **todas las variables** (una columna por cada pregunta de las fichas, 175) más **42 derivadas**: días en UCI / UTI 1 / UTI 2 / CE, cambios de nivel, días por modalidad respiratoria (VM, VAFO, VNI, CPAP, CNAF, O₂), DBP, días de cada catéter, IAAS, días de antibióticos, ROP, nutrición, estadía. Vacío = sin responder; **NA** = no corresponde (rama cerrada o sección que no aplica). Nunca se completa con 0 ni «No». La pseudonimizada saca nombres, DNI, HC y hora de nacimiento y deja las fechas en mes/año.
+La **base maestra** y la **pseudonimizada** traen **todas las variables** (una columna por cada pregunta de las fichas, 188) más **67 derivadas**: días en UCI / UTI 1 / UTI 2 / CE, cambios de nivel, días por modalidad respiratoria (VM, VAFO, VNI, CPAP, CNAF, O₂), DBP, días de cada catéter, IAAS, días de antibióticos, ROP, nutrición, estadía. Vacío = sin responder; **NA** = no corresponde (rama cerrada o sección que no aplica). Nunca se completa con 0 ni «No». La pseudonimizada saca nombres, DNI, HC y hora de nacimiento y deja las fechas en mes/año.
 **Preguntar:** ¿a quién le envían datos (red neonatal, Ministerio, comité de infecciones) y en qué formato?
 
 > **Tip para la reunión:** descargar el diccionario CSV antes de empezar. Sirve como planilla de relevamiento: una fila por variable para marcar si se usa, si sobra o si falta algo.

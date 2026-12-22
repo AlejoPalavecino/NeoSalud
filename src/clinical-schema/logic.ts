@@ -204,7 +204,7 @@ function describeCondition(c: Condition | undefined): string {
   if (!c) return "";
   if ("anyOf" in c) return c.anyOf.map(describeCondition).join(" o ");
   if ("context" in c)
-    return c.context === "neuroImaging" ? "hay al menos un estudio de neuroimagen" : `aplica ${c.context}`;
+    return c.context === "neuroImaging" ? "hay al menos una ecografía, RMN o TAC" : `aplica ${c.context}`;
   const label = FIELD_BY_KEY.get(c.key)?.label ?? c.key;
   if ("has" in c) return `${label} incluye «${c.has}»`;
   if ("notEq" in c) return `${label} distinto de «${c.notEq}»`;
@@ -220,6 +220,7 @@ export function dataDictionary(): DictionaryEntry[] {
       s.applies ? `sección: aplica ${s.applies}` : "",
       f.onlyWhen ? `si aplica ${f.onlyWhen}` : "",
       describeCondition(f.showIf),
+      f.formerLabel ? `antes: «${f.formerLabel}»` : "",
     ].filter(Boolean);
     return {
       area: s.area,

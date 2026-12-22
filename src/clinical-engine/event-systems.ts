@@ -1,4 +1,4 @@
-import type { RecordValue } from "@/clinical-schema/timelines";
+import { ELECTRO_TYPES, type RecordValue } from "@/clinical-schema/timelines";
 import type { ClinicalRecord } from "./record";
 import type { NormalizedRecord } from "./timelines";
 
@@ -102,10 +102,13 @@ export const MRI_RANK = [
   "Hemorragia parenquimatosa",
 ];
 
+const isElectro = (r: NormalizedRecord) => ELECTRO_TYPES.includes(String(r.type ?? ""));
+
 const GRADES = ["", "I", "II", "III", "IV"];
 
 export function deriveNeuroImaging(rec: ClinicalRecord) {
-  const list = rec.timelines.neuroimg;
+  // Los EEG comparten la cronología pero no son imágenes: van en deriveElectro.
+  const list = rec.timelines.neuroimg.filter((r) => !isElectro(r));
   const us = list.filter((r) => r.type === "Ecografía cerebral");
   const mri = list.filter((r) => r.type === "Resonancia magnética");
   const ct = list.filter((r) => r.type === "Tomografía de cráneo");
@@ -134,5 +137,21 @@ export function deriveNeuroImaging(rec: ClinicalRecord) {
     hivSevere: maxGrade >= 3 ? "Sí" : usDefinitive.length ? "No" : "",
     hivGrade: maxGrade,
     lpv: anyLpv ? "Sí" : usDefinitive.length || mriDefinitive.length ? "No" : "",
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Electrofisiología (docs/13 PED-27). Crisis eléctricas: «No» solo con al menos un estudio informado;
+// «Pendiente» o sin resultado no informan.
+
+export function deriveElectro(rec: ClinicalRecord) {
+  const list = rec.timelines.neuroimg
+    .filter(isElectro)
+    .toSorted((a, b) => String(a.date || "9999").localeCompare(String(b.date || "9999")));
+  const informed = list.filter((r) => r.eegFinding && r.eegFinding !== "Pendiente");
+  return {
+    count: list.length,
+    list,
+    seizures: list.some((r) => r.eegFinding === "Con crisis eléctricas") ? "Sí" : informed.length ? "No" : "",
   };
 }

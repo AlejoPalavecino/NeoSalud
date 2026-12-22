@@ -260,7 +260,7 @@ describe.skipIf(!hasDb)("cronologías y tablas seriadas", () => {
     ).rejects.toThrow(/Falta completar: Fecha/);
   });
 
-  it("la hidrocefalia se pregunta con estudios y se descarta, auditada, al borrar el último (D20)", async () => {
+  it("la dilatación ventricular se pregunta con imágenes y se descarta, auditada, al borrar la última (D20)", async () => {
     const study = await saveEvent(
       db,
       actor,
@@ -270,7 +270,17 @@ describe.skipIf(!hasDb)("cronologías y tablas seriadas", () => {
       null,
       client,
     );
-    // Sin estudios la pregunta no existe; con uno, se guarda.
+    // Un EEG en la misma cronología no abre ni sostiene la pregunta (docs/13 PED-27).
+    await saveEvent(
+      db,
+      actor,
+      admissionId,
+      "neuroimg",
+      { date: "2026-11-03", type: "EEGa", eegFinding: "Con crisis eléctricas" },
+      null,
+      client,
+    );
+    // Sin imágenes la pregunta no existe; con una, se guarda.
     await saveSection(db, actor, admissionId, "h-neuroimg", { "neuro.hydrocephalus": "No" }, 0, client);
     let rec = (await loadAdmission(db, admissionId))!.record;
     expect(rec.values["neuro.hydrocephalus"]).toBe("No");
@@ -284,7 +294,7 @@ describe.skipIf(!hasDb)("cronologías y tablas seriadas", () => {
     });
     expect(JSON.stringify(audit?.diff)).toContain("neuro.hydrocephalus");
 
-    // Sin estudios, guardarla de nuevo no la deja huérfana.
+    // Solo con el EEG, guardarla de nuevo no la deja huérfana.
     const r = await saveSection(
       db,
       actor,

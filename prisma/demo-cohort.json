@@ -197,7 +197,13 @@
      "neuro.therapeuticHypothermia": "No"
     },
     "h-neuroimg": {
-     "neuro.hydrocephalus": "Sí"
+     "neuro.hydrocephalus": "Sí",
+     "neuro.evacTaps": "Sí",
+     "neuro.evacTapsCount": 3,
+     "neuro.hydroSurgery": [
+      "Reservorio",
+      "Derivación ventrículo-peritoneal"
+     ]
     },
     "h-blood": {
      "rnBloodGroup": "A Rh (+)",
@@ -4365,6 +4371,11 @@
      "growthSeries": "No"
     },
     "h-neuro": {
+     "neuro.seizures": "Sí",
+     "neuro.acd1": "Fenobarbital",
+     "neuro.acdFinal": [
+      "Fenobarbital"
+     ],
      "neuro.therapeuticHypothermia": "Sí"
     },
     "h-blood": {
@@ -4455,6 +4466,22 @@
       "date": "2026-11-22",
       "dx": "Convulsiones neonatales",
       "notes": "Controladas con fenobarbital"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-21",
+      "type": "EEGa",
+      "eegFinding": "Con crisis eléctricas"
+     }
+    },
+    {
+     "kind": "neuroimg",
+     "data": {
+      "date": "2026-11-22",
+      "type": "Ecografía cerebral",
+      "usFinding": "Sin hallazgos"
      }
     }
    ],

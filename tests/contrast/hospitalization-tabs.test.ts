@@ -73,6 +73,11 @@ function mSummary(p: any) {
       const ni = ENG.deriveNeuroImaging(p);
       return [
         `Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`,
+        ...(ENG.deriveElectro(p).count
+          ? [
+              `Electrofisiología: ${ENG.deriveElectro(p).count} estudio(s) · crisis eléctricas: ${ENG.deriveElectro(p).seizures || "sin informar"}`,
+            ]
+          : []),
         `Apneas: ${val(h.neuro && h.neuro.apnea)}`,
       ];
     })(),
