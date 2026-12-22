@@ -10,7 +10,7 @@ import {
   type Values,
 } from "@/clinical-schema";
 import { DIAGNOSES } from "@/reference-data/diagnoses";
-import { DX_SYSTEMS } from "@/clinical-schema/timelines";
+import { DX_SYSTEMS, ELECTRO_TYPES } from "@/clinical-schema/timelines";
 import type { NormalizedRecord } from "./timelines";
 import type { KaiserVersion } from "@/reference-data/kaiser";
 import { fmtDate, fmtGa, fmtWeight, MISSING, num } from "./format";
@@ -28,6 +28,7 @@ import {
 import { calcKaiser } from "./kaiser";
 import { deriveCardio, deriveMetabolic, deriveNeuroImaging, priorAnswer } from "./event-systems";
 import { clinicalContext, timelineContext } from "./context";
+import { neuroLines } from "./neuro";
 import { dec, fieldIs, fieldText, sexLabel, valOrMissing, type ClinicalRecord } from "./record";
 import { birthSizeLines, calcCrib2, calcNeocosur, hypertensiveDisorders } from "./scores";
 
@@ -929,7 +930,7 @@ export function generateEpicrisisDraft(
   // Las preguntas sí/no no tienen fecha: con un corte anterior a hoy se avisa que muestran lo último cargado.
   const pastCut =
     cutDate && summary && cutDate < summary.today
-      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado."
+      ? "Los registros con fecha se cuentan hasta el corte; las respuestas sin fecha (por ejemplo, NEC, anticonvulsivantes o dilatación ventricular) muestran lo último cargado."
       : "";
 
   return compactLines([
@@ -972,9 +973,8 @@ export function generateEpicrisisDraft(
     `Peso mínimo: ${valOrMissing(v.minWeight, "g")}${!isEmpty(v.minWeightDay) ? ` (DDV ${String(v.minWeightDay)})` : ""}. NEC: ${fieldText(rec, "nec")}${v.nec === "Sí" ? ` (Bell ${fieldText(rec, "necStage")}; cirugía: ${fieldText(rec, "necSurgery")})` : ""}. Perforación intestinal espontánea: ${fieldText(rec, "sip")}.`,
     "",
     "8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA",
-    `Apneas: ${fieldText(rec, "neuro.apnea")} | Convulsiones: ${fieldText(rec, "neuro.seizures")} | Hipotermia terapéutica: ${fieldText(rec, "neuro.therapeuticHypothermia")}.`,
-    `Neuroimagen: ${neuroTxt}.`,
-    `Hidrocefalia: ${fieldText(rec, "neuro.hydrocephalus")}${v["neuro.hydrocephalus"] === "Sí" ? ` (${fieldText(rec, "neuro.hydroSurgery")})` : ""}. ROP: ${rop.summary}.`,
+    ...neuroLines(rec, `Neuroimagen: ${neuroTxt}.`),
+    `ROP: ${rop.summary}.`,
     "",
     "9. ACCESOS VASCULARES Y OTRAS TERAPIAS",
     `Catéteres centrales: ${c.count ? `${c.count} episodios (${c.totalDays} días-catéter)` : "sin registros"}. Transfusiones: ${t.tx.length || "sin registros"}.`,
@@ -1019,7 +1019,7 @@ const SNAPSHOT_LABELS: Record<string, string> = {
   catheters: "Catéteres",
   ropExams: "Controles de ROP",
   metabEvents: "Alteraciones metabólicas",
-  neuroImaging: "Neuroimagen",
+  neuroImaging: "Neuroimagen y electrofisiología",
   cardioEvents: "Evaluación cardiovascular",
   jensen: "Clasificación DBP Jensen",
   nptDays: "Días de NPT",
@@ -1030,8 +1030,13 @@ const asText = (x: unknown) =>
   x === null || x === undefined ? "" : Array.isArray(x) ? x.join(",") : String(x);
 
 /** Contenido de una cronología para el desfasaje: un cambio en cualquier evento cuenta (no solo cuántos). */
-const eventSnapshot = (list: readonly NormalizedRecord[], keys: readonly string[]) =>
-  JSON.stringify(list.map((r) => keys.map((k) => (isEmpty(r[k]) ? "" : r[k]))));
+const eventSnapshot = (
+  list: readonly NormalizedRecord[],
+  keys: readonly string[] | ((r: NormalizedRecord) => readonly string[]),
+) =>
+  JSON.stringify(
+    list.map((r) => (typeof keys === "function" ? keys(r) : keys).map((k) => (isEmpty(r[k]) ? "" : r[k]))),
+  );
 
 export function admissionSnapshot(rec: ClinicalRecord): Snapshot {
   const snap: Snapshot = {};
@@ -1077,12 +1082,15 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
       "dva",
       "dvaDrugs",
     ]),
-    neuroImaging: eventSnapshot(rec.timelines.neuroimg, [
+    // El resultado del EEG se agrega solo a los estudios que lo tienen: así una foto anterior al corte 3
+    // de la tercera tanda sigue siendo igual si no cambió nada.
+    neuroImaging: eventSnapshot(rec.timelines.neuroimg, (r) => [
       "date",
       "type",
       "usFinding",
       "mriFinding",
       "ctFinding",
+      ...(ELECTRO_TYPES.includes(String(r.type ?? "")) ? ["eegFinding"] : []),
     ]),
     sysDiagnoses: systemDiagnoses(rec)
       .map((g) => `${g.system}: ${g.items.map(sysDxText).join("; ")}`)
@@ -1101,6 +1109,13 @@ export function epicrisisSnapshot(rec: ClinicalRecord, asOf: string): Snapshot {
   return snap;
 }
 
+/**
+ * Valor de la foto llevado al formato actual. «Sin cirugía» pasó a «Sin dispositivo» (docs/13 PED-29): la
+ * foto de un documento firmado no se reescribe, se interpreta acá para no marcar un cambio que no hubo.
+ */
+const snapshotValue = (key: string, v: string | undefined) =>
+  key === "neuro.hydroSurgery" && v === "Sin cirugía" ? "Sin dispositivo" : (v ?? "");
+
 export type DraftDiff = { field: string; label: string; prev: string; curr: string };
 
 /** Campos cuyo valor cambió desde el snapshot del borrador. */
@@ -1111,7 +1126,7 @@ export function computeDraftDiff(previous: Snapshot | null, current: Snapshot): 
       // Un dato que la foto del borrador no tenía (p. ej. una cronología del corte 3) no es un cambio:
       // un documento firmado antes no queda desfasado por un cambio de formato.
       .filter((k) => k in previous)
-      .filter((k) => (previous[k] ?? "") !== (current[k] ?? ""))
+      .filter((k) => snapshotValue(k, previous[k]) !== (current[k] ?? ""))
       .map((k) => ({
         field: k,
         label: SNAPSHOT_LABELS[k] ?? FIELD_BY_KEY.get(k)?.label ?? k,

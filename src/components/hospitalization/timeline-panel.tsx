@@ -62,6 +62,7 @@ export function TimelinePanel({
   // Diagnósticos por sistema: atajos que abren el formulario precargado, sin los ya cargados.
   const taken = new Set(list.map((r) => foldText(String(r.dx ?? ""))));
   const suggestions = canEdit ? (cfg.suggestions ?? []).filter((sg) => !taken.has(foldText(sg))) : [];
+  const derived = timelineDerived(kind, rec, asOf);
 
   const open = (id: string | null, preset = "") => {
     if (id) {
@@ -162,14 +163,16 @@ export function TimelinePanel({
             </div>
           </div>
         )}
-        <div className="derived-strip">
-          {timelineDerived(kind, rec, asOf).map(([l, v]) => (
-            <div className="derived-item" key={l}>
-              <span className="derived-label">{l}</span>
-              <span className="derived-val">{v}</span>
-            </div>
-          ))}
-        </div>
+        {derived.length > 0 && (
+          <div className="derived-strip">
+            {derived.map(([l, v]) => (
+              <div className="derived-item" key={l}>
+                <span className="derived-label">{l}</span>
+                <span className="derived-val">{v}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {suggestions.length > 0 && (
           <div className="dx-suggest" role="group" aria-label="Sugerencias de diagnóstico">
             <span className="field-hint">Sugerencias (abren el formulario; no se agregan solas):</span>

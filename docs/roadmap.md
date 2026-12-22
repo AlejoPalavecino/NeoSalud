@@ -21,7 +21,7 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | :--- | :--- | :--- |
 | Calculadora Kaiser | ✅ | Coincide con 40 casos de la calculadora oficial |
 | Resúmenes de cronologías (DBP, nutrición, catéteres, ROP) | ✅ | Idénticos a la maqueta en los 30 pacientes ficticios; preguntas de DBP para el médico |
-| Esquema de la ficha y las 7 cronologías | ✅ | 175 campos y 7 cronologías, contrastados con la maqueta |
+| Esquema de la ficha y las 7 cronologías | ✅ | 188 campos y las cronologías, contrastados con la maqueta |
 | Borradores de ingreso y epicrisis | ✅ | Mismo texto que la maqueta en los 30 pacientes (salvo tamaño al nacer y CRIB II) |
 | Estadísticas con tricotomía | ✅ | Mismas cifras que la maqueta en 18 combinaciones de filtros |
 | Tamaño al nacer | 🟡 Bloqueada en parte | INTERGROWTH-21st de 24 a 32+6 listo; faltan datos oficiales de Fenton 2025 e INTERGROWTH de 33 a 42 semanas |

@@ -21,8 +21,6 @@ const LEGACY: [any, string, Record<string, string>][] = [
   [p.hosp.cardio, "dapInvasive", { Quirúrgico: "Ligadura quirúrgica" }],
   // TET = tubo endotraqueal.
   [p.hosp, "surfactantRoute", { TET: "Por tubo en ventilación mecánica" }],
-  // «Sí» no dice qué tratamiento recibió la hidrocefalia: la cohorte lo deja sin responder, no lo deduce.
-  [p.hosp.neuro, "hydroSurgery", { Sí: "" }],
 ];
 for (const [obj, key, map] of LEGACY) if (obj && Object.hasOwn(map, obj[key])) obj[key] = map[obj[key]];
 // El texto firmado de la cohorte tiene los espacios completados con esta leyenda (prisma/seed-cohort.ts);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { clinicalContext } from "@/clinical-engine/context";
+import { clinicalContext, timelineContext } from "@/clinical-engine/context";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import { ALL_SECTIONS, type FieldValue } from "@/clinical-schema";
 import {
@@ -49,7 +49,7 @@ export function useRecordState({
     latest.current = values;
   }, [values]);
 
-  // Una sección que el servidor cambió por otro camino (p. ej. la hidrocefalia que se descarta al
+  // Una sección que el servidor cambió por otro camino (p. ej. la dilatación ventricular que se descarta al
   // borrar el último estudio de neuroimagen, docs/12 D20) llega con versión mayor al refrescar: se
   // toman sus valores para no mostrar un dato descartado ni chocar con la versión al guardar.
   useEffect(() => {
@@ -73,7 +73,7 @@ export function useRecordState({
   }, [initialVersions, base]);
 
   const ctx = useMemo(
-    () => ({ ...clinicalContext(values), neuroImaging: base.timelines.neuroimg.length > 0 }),
+    () => ({ ...clinicalContext(values), ...timelineContext(base.timelines) }),
     [values, base],
   );
   const rec: ClinicalRecord = useMemo(

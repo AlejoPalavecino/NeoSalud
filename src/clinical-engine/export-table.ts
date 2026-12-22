@@ -1,5 +1,5 @@
 import { timelineContext } from "./context";
-import { deriveCardio, deriveMetabolic, deriveNeuroImaging } from "./event-systems";
+import { deriveCardio, deriveElectro, deriveMetabolic, deriveNeuroImaging } from "./event-systems";
 import { ALL_SECTIONS, conditionMet, type FieldValue } from "@/clinical-schema";
 import { levelDays, type LevelStep } from "./care-levels";
 import { stayInput, systemDiagnoses, sysDxText } from "./drafts";
@@ -41,7 +41,18 @@ export type ExportOptions = {
 };
 
 /** Identificatorios que no salen en la exportación pseudonimizada. */
-export const IDENTIFYING = ["hc", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand"];
+export const IDENTIFYING = [
+  "hc",
+  "rnDni",
+  "motherName",
+  "motherDni",
+  "fatherName",
+  "birthTime",
+  "idBand",
+  // Texto libre de la hipotermia: podría identificar.
+  "neuro.hypoStopReason",
+  "neuro.rewarmingDetail",
+];
 
 const LEVEL_IDS = ["UCI", "UTI1", "UTI2", "CE"] as const;
 const LEVEL_LABELS: Record<string, string> = {
@@ -443,6 +454,18 @@ const DERIVED_COLUMNS: Derived[] = [
     label: "Leucomalacia periventricular",
     rule: "Alguna ecografía con LPV o RMN con LMPV",
     value: ({ rec }) => deriveNeuroImaging(rec).lpv,
+  },
+  {
+    key: "estudios_electrofisiologicos",
+    label: "Estudios electrofisiológicos (n)",
+    rule: "EEG, EEGa y VideoEEG de la cronología neurológica",
+    value: ({ rec }) => deriveElectro(rec).count || "",
+  },
+  {
+    key: "crisis_electricas",
+    label: "Crisis eléctricas (algún estudio)",
+    rule: "Algún EEG, EEGa o VideoEEG con crisis eléctricas; «No» solo con al menos un estudio informado («Pendiente» no cuenta)",
+    value: ({ rec }) => deriveElectro(rec).seizures,
   },
   // Sin observaciones: son texto libre y podrían identificar en la exportación anonimizada.
   {

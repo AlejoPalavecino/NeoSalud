@@ -1,6 +1,6 @@
 import { GROWTH_SERIES, LABS_SERIES, type SeriesData } from "@/clinical-engine/series";
 import { z } from "zod";
-import { clinicalContext } from "@/clinical-engine/context";
+import { clinicalContext, timelineContext } from "@/clinical-engine/context";
 import { pruneClosedBranches, type FieldValue } from "@/clinical-schema";
 import {
   pruneRecord,
@@ -13,6 +13,7 @@ import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
 import type { Db, Tx } from "@/server/db/client";
 import { VersionConflictError, type Actor } from "./census";
+import { neuroStudies } from "./record";
 
 // Registros de las cronologías (clinical_events) y tablas seriadas (sección «_series»).
 // Validar → podar campos que dejaron de corresponder → guardar con versión → auditar.
@@ -66,7 +67,7 @@ const isMigrated = (data: unknown) =>
   !!data && typeof data === "object" && (data as Record<string, unknown>)[MIGRATED_KEY] === "Sí";
 
 /**
- * Preguntas que dependen de una cronología (la hidrocefalia, con al menos un estudio de neuroimagen):
+ * Preguntas que dependen de una cronología (la dilatación ventricular, con al menos una ecografía, RMN o TAC):
  * si la cronología cambió y la rama se cerró, se descartan y se auditan (docs/12 D20).
  */
 async function pruneAfterTimelineChange(
@@ -76,14 +77,14 @@ async function pruneAfterTimelineChange(
   code: string,
   client: Client,
 ) {
-  const studies = await tx.clinicalEvent.count({ where: { admissionId, kind: "neuroimg" } });
+  const studies = await neuroStudies(tx, admissionId);
   const rows = await tx.recordSection.findMany({ where: { admissionId } });
   const values: Record<string, FieldValue> = {};
   for (const r of rows)
     if (!r.section.startsWith("_")) Object.assign(values, r.data as Record<string, FieldValue>);
   const { values: kept, discarded } = pruneClosedBranches(values, {
     ...clinicalContext(values),
-    neuroImaging: studies > 0,
+    ...timelineContext({ neuroimg: studies }),
   });
   if (!discarded.length) return;
   const gone = new Set(discarded.map((d) => d.key));

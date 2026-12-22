@@ -174,3 +174,12 @@ export async function loadAdmission(db: Db | Tx, admissionId: string): Promise<L
 
 /** Sección del esquema a la que pertenece cada clave del ingreso (para repartir datos al guardar). */
 export const ADMISSION_SECTION_IDS = ADMISSION_SECTIONS.map((s) => s.id);
+
+/** Tipo de cada estudio neurológico: de ahí sale si corresponde preguntar la dilatación ventricular. */
+export async function neuroStudies(tx: Tx, admissionId: string): Promise<{ type: unknown }[]> {
+  const rows = await tx.clinicalEvent.findMany({
+    where: { admissionId, kind: "neuroimg" },
+    select: { data: true },
+  });
+  return rows.map((r) => ({ type: (r.data as Record<string, unknown> | null)?.type }));
+}

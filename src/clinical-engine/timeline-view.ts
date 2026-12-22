@@ -1,4 +1,5 @@
 import {
+  ELECTRO_TYPES,
   CATHETER_TYPES,
   DX_TIMELINE_IDS,
   MODALITY_OPTIONS,
@@ -46,7 +47,9 @@ export function neuroFinding(r: NormalizedRecord): string {
       ? r.usFinding
       : r.type === "Resonancia magnética"
         ? r.mriFinding
-        : r.ctFinding;
+        : ELECTRO_TYPES.includes(String(r.type ?? ""))
+          ? r.eegFinding
+          : r.ctFinding;
   return empty(v) ? "" : String(v);
 }
 

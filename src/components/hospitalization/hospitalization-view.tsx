@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useState } from "react";
 import { fmtGa, fmtWeight } from "@/clinical-engine/format";
+import { deriveAnticonvulsants } from "@/clinical-engine/neuro";
 import type { ClinicalRecord } from "@/clinical-engine/record";
 import {
   appliesTo,
@@ -157,6 +158,7 @@ export function HospitalizationView({
                   onChange={onChange}
                   catalogFor={() => undefined}
                   status={statusPill(s.id)}
+                  after={s.id === "h-neuro" ? <AnticonvulsantNote values={values} /> : undefined}
                 />
               ),
             }))}
@@ -164,6 +166,20 @@ export function HospitalizationView({
         )}
       </div>
     </>
+  );
+}
+
+/** El fármaco que queda tiene que figurar entre los usados: se avisa, no se corrige solo (docs/13 D29). */
+function AnticonvulsantNote({ values }: { values: ClinicalRecord["values"] }) {
+  const { unlisted } = deriveAnticonvulsants(values);
+  if (!unlisted.length) return null;
+  return (
+    <div className="banner banner-warn" style={{ marginTop: 16 }}>
+      <div>
+        Queda con <strong>{unlisted.join(", ").toLowerCase()}</strong>, que no figura entre los
+        anticonvulsivantes 1 a 3: revisá los usados o el que queda.
+      </div>
+    </div>
   );
 }
 

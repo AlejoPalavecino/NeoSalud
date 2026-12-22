@@ -4,7 +4,7 @@
 - **Design:** #diseno-tecnico
 - **Approval:** approved (corte 1, 16/12/2026)
 
-Devolución del 15/12/2026 (dos audios y un mensaje). El 16/12/2026 el usuario pidió arrancar por el corte 1 en la maqueta, con las propuestas D24 y D31 tal como están en la spec. Los cortes 2 y 3 esperan las respuestas pendientes (M9, D25, D26, D30).
+Devolución del 15/12/2026 (dos audios y un mensaje). El 16/12/2026 el usuario pidió arrancar por el corte 1 en la maqueta, con las propuestas D24 y D31 tal como están en la spec. El corte 2 se hizo el 16/12/2026 y el corte 3 el 22/12/2026.
 
 ## Diseno tecnico
 
@@ -55,3 +55,18 @@ Devolución del 15/12/2026 (dos audios y un mensaje). El 16/12/2026 el usuario p
 - **Blocker:** none
 - **Pendiente del médico (M9):** el archivo con la corrección del texto de «+ Respiratorio». Los bloques conservan su texto y su encabezado «Soporte respiratorio · …»; el médico lo llama «cuidados respiratorios» y se ajusta cuando llegue el archivo.
 - **Para el producto:** `numberIndications`, `resolveIndications` y `respAddon` en `src/clinical-engine/drafts.ts`, más el encabezado de los complementos sin título. Agregar `indicationRespBlock` en `_meta`, con su auditoría y la foto del borrador. En `indication-picker.tsx`, sacar el bloqueo y sumar el selector. Revisar `pendingPlaceholders`, la hoja de indicaciones y los tests que esperan «1. …».
+
+### TASK-003 — Corte 3: neurología (PED-26 a PED-30)
+- **State:** DONE
+- **Depends on:** TASK-002
+- **Owner:** orchestrator
+- **Acceptance:** las de PED-26 a PED-30 en la spec: frase exacta de la hipotermia completa, EEGa con crisis en el resumen, tratamiento de las convulsiones con el fármaco que queda, dilatación ventricular con punciones y derivación, y párrafo neurológico en orden solo con lo registrado.
+- **Decisiones:** el 22/12/2026 el usuario pidió arrancar el corte 3; se tomaron D27–D30 como están en la spec. D28 y D30 siguen a confirmar con el médico.
+- **Evidence:** Local, 22/12/2026.
+  - `node maqueta/tests/verificar-pedidos-3.js`: 74 casos verdes (35 del corte 3): frases, valores sin responder, podas, crisis eléctricas («Pendiente» no es «No»), migración del tratamiento y pacientes demo.
+  - Las otras `verificar-*.js` verdes; la exportación pasa a 257 columnas (188 del esquema + 67 derivadas).
+  - Navegador (Chromium, Dra. Elena Torres), *Agustina Medina*: las ramas se abren y se cierran; aviso por un fármaco que no figura entre los usados; «Ninguno» desmarca el resto; cambiar el tipo de estudio descarta el hallazgo con auditoría; pasar convulsiones, hipotermia y dilatación a «No» descarta y audita sus respuestas. Un estado guardado con «Sin cirugía» abre como «Sin dispositivo». Sin desborde a 390 px y consola sin errores.
+  - Contraste (`tests/contrast`): 68 rojos a propósito hasta que el producto se ponga al día; el resto de los tests unitarios, verde.
+- **Blocker:** none
+- **De paso:** un caso del corte 1 de `verificar-pedidos-3.js` contaba días de CPAP hasta la fecha real y fallaba con el paso de los días; ahora usa una fecha fija.
+- **Para el producto:** campos nuevos en `src/clinical-schema/sections/hospitalization.ts`; tipos y resultado de EEG en `timelines.ts`; el contexto `neuroImaging` debe contar solo ecografía, RMN y TAC (`context.ts`, `census.ts`, `events.ts`, `use-record-state.tsx`); derivadas, borradores y exportación en `src/clinical-engine`. Migración de base: `neuro.hydroSurgery` pasa de texto a lista. Regenerar `prisma/demo-cohort.json`.

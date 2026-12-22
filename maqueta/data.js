@@ -548,7 +548,7 @@
             { id: "t3", day: 16, component: "Plaquetas", indication: "Plaquetopenia < 30.000", mlKg: 10, reaction: "No" }
           ],
           cardio: { echo: "Sí", chd: "No", dap: "Sí", dapMed: "Ibuprofeno", dapInvasive: "Quirúrgico" },
-          neuro: { apnea: "Sí", seizures: "No", cranialUs: "HIV grado III", mri: "LMPV focal", hydrocephalus: "Sí", hydroSurgery: "Sí" },
+          neuro: { apnea: "Sí", seizures: "No", cranialUs: "HIV grado III", mri: "LMPV focal", hydrocephalus: "Sí", evacTaps: "Sí", evacTapsCount: 3, hydroSurgery: ["Reservorio", "Derivación ventrículo-peritoneal"] },
           ropExams: [
             { id: "rop1", day: 35, stage: 1, zone: "II", plus: "No", treatment: "Control" },
             { id: "rop2", day: 52, stage: 2, zone: "II", plus: "No", treatment: "Control semanal" },
@@ -1191,7 +1191,7 @@
     }
     // Datos de demo coherentes: ningún subcampo con valor si su pregunta padre lo deja cerrado.
     const SCH = global.NEOSALUD_SCHEMA;
-    if (SCH) patients.forEach((p) => SCH.migrateAdmissionV4(p));
+    if (SCH) patients.forEach((p) => { SCH.migrateAdmissionV4(p); SCH.migrateNeuroV3(p); });
     if (COHORT && COHORT.fillV4Demo) patients.forEach((p, i) => COHORT.fillV4Demo(p, i));
     if (COHORT && COHORT.completeDemo) patients.forEach((p, i) => COHORT.completeDemo(p, i));
     if (COHORT && COHORT.deriveDemoAnswers) patients.forEach((p) => COHORT.deriveDemoAnswers(p));

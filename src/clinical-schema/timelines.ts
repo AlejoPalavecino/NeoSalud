@@ -301,6 +301,14 @@ export const DAP_INVASIVE = ["No", "Ligadura quirúrgica", "Cierre percutáneo (
 const DAP_DRUG_CYCLE = ["Ibuprofeno", "Paracetamol", "Indometacina", "Otro"];
 
 export const NEUROIMG_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
+/** Electrofisiología: va en la misma cronología (docs/13 PED-27; D28 a confirmar). */
+export const ELECTRO_TYPES = ["EEG", "EEGa", "VideoEEG"];
+export const EEG_FINDINGS = [
+  "Normal",
+  "Alterado sin crisis eléctricas",
+  "Con crisis eléctricas",
+  "Pendiente",
+];
 export const US_FINDINGS = [
   "Sin hallazgos",
   "HIV grado I",
@@ -647,14 +655,23 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
   },
   neuroimg: {
     id: "neuroimg",
-    title: "Neuroimagen",
-    sub: "Una fila por estudio; el peor hallazgo y los totales por tipo se calculan solos",
+    title: "Neuroimagen y electrofisiología",
+    sub: "Una fila por estudio (ecografía, RMN, TAC, EEG, EEGa o VideoEEG); el peor hallazgo, las crisis eléctricas y los totales se calculan solos",
     item: "estudio",
     addLabel: "Agregar estudio",
     hasCoverage: false,
     fields: [
       { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
-      { key: "type", label: "Tipo de estudio", type: "select", options: NEUROIMG_TYPES, required: true },
+      {
+        key: "type",
+        label: "Tipo de estudio",
+        type: "select",
+        options: [
+          ...NEUROIMG_TYPES,
+          ...ELECTRO_TYPES.map((t): Option => (t === "EEGa" ? [t, "EEGa (EEG de amplitud integrada)"] : t)),
+        ],
+        required: true,
+      },
       {
         key: "usFinding",
         label: "Hallazgo",
@@ -674,6 +691,13 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
         label: "Hallazgo",
         type: "text",
         showIf: { key: "type", eq: "Tomografía de cráneo" },
+      },
+      {
+        key: "eegFinding",
+        label: "Resultado",
+        type: "select",
+        options: EEG_FINDINGS,
+        showIf: { key: "type", in: ELECTRO_TYPES },
       },
       { key: "notes", label: "Observaciones", type: "text", wide: true },
     ],

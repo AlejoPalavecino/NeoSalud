@@ -10,7 +10,13 @@ import {
 import { fieldText, type ClinicalRecord } from "./record";
 import { stayInput } from "./drafts";
 import { num } from "./format";
-import { deriveCardio, deriveMetabolic, deriveNeuroImaging, priorAnswer } from "./event-systems";
+import {
+  deriveCardio,
+  deriveElectro,
+  deriveMetabolic,
+  deriveNeuroImaging,
+  priorAnswer,
+} from "./event-systems";
 import { appliesTo, HOSPITALIZATION_TABS, isActive, tabProgress } from "./unit";
 
 // Resumen de la internación (maqueta/app.js heSummaryHtml): una tarjeta por sistema con su estado y
@@ -48,6 +54,7 @@ export function hospitalizationSummary(
   const ans = (key: string) => fieldText(rec, key, "sin responder");
   const cv = deriveCardio(rec);
   const ni = deriveNeuroImaging(rec);
+  const eeg = deriveElectro(rec);
   const metab = deriveMetabolic(rec);
   const priorEcho = priorAnswer(rec, "cardio.echo");
   const priorUs = priorAnswer(rec, "neuro.usDone");
@@ -77,6 +84,11 @@ export function hospitalizationSummary(
             ? `sin estudios (antes: ecografía realizada ${priorUs})`
             : "sin estudios"
       }`,
+      ...(eeg.count
+        ? [
+            `Electrofisiología: ${eeg.count} estudio(s) · crisis eléctricas: ${eeg.seizures || "sin informar"}`,
+          ]
+        : []),
       `Apneas: ${ans("neuro.apnea")}`,
     ],
     metabolico: [

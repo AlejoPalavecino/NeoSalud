@@ -1,4 +1,5 @@
 import type { Context, Values } from "@/clinical-schema";
+import { NEUROIMG_TYPES } from "@/clinical-schema/timelines";
 import { num } from "./format";
 import { KAISER_MIN_GA_WEEKS } from "./kaiser";
 import { SCORE_RULES } from "./scores";
@@ -23,9 +24,11 @@ export function clinicalContext(values: Values): Context {
 }
 
 /**
- * Contexto que sale de las cronologías: la hidrocefalia se pregunta con al menos un estudio de
- * neuroimagen (docs/12 D20). Sin esto, la condición no se cumple y la pregunta queda oculta.
+ * Contexto que sale de las cronologías: la dilatación ventricular se pregunta con al menos una
+ * ecografía, RMN o TAC; los EEG comparten la cronología pero no la abren (docs/12 D20, docs/13 PED-27). Sin esto, la condición no se cumple y la pregunta queda oculta.
  */
-export function timelineContext(timelines: { neuroimg: readonly unknown[] }): Context {
-  return { neuroImaging: timelines.neuroimg.length > 0 };
+export function timelineContext(timelines: {
+  neuroimg: readonly Readonly<Record<string, unknown>>[];
+}): Context {
+  return { neuroImaging: timelines.neuroimg.some((r) => NEUROIMG_TYPES.includes(String(r.type ?? ""))) };
 }

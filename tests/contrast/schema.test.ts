@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ALL_FIELDS, allowedValues, FIELD_BY_KEY, pruneClosedBranches } from "@/clinical-schema";
+import { timelineContext } from "@/clinical-engine/context";
 import { loadMaqueta, setMaquetaValue, toValues } from "./maqueta";
 
 // Contraste con la maqueta: para cada paciente ficticio y cada pregunta que abre ramas, se cambia la
@@ -40,7 +41,9 @@ describe("contraste con la maqueta: poda de ramas", () => {
       for (const key of parents) {
         const f = FIELD_BY_KEY.get(key)!;
         const options =
-          f.type === "checkgroup" ? [[], ["Sin patología"]] : (allowedValues(f) ?? []).concat([""]);
+          f.type === "checkgroup"
+            ? [[], [f.exclusive ?? "Sin patología"]]
+            : (allowedValues(f) ?? []).concat([""]);
         for (const value of options) {
           const p = structuredClone(original);
           setMaquetaValue(p, key, value);
@@ -48,9 +51,9 @@ describe("contraste con la maqueta: poda de ramas", () => {
           const fromMaqueta = (maqueta.schema.discardClosedBranches(p) as { key: string }[])
             .map((d) => d.key)
             .sort();
-          // Como el servidor: la hidrocefalia depende de que haya estudios de neuroimagen (D20).
+          // Como el servidor: la dilatación ventricular depende de que haya ecografía, RMN o TAC (D20).
           const fromProduct = pruneClosedBranches(before, {
-            neuroImaging: (p.hosp?.neuroImaging ?? []).length > 0,
+            ...timelineContext({ neuroimg: p.hosp?.neuroImaging ?? [] }),
           })
             .discarded.map((d) => d.key)
             .sort();
@@ -60,5 +63,6 @@ describe("contraste con la maqueta: poda de ramas", () => {
       }
     }
     expect(comparisons).toBeGreaterThan(1000);
-  });
+    // Miles de comparaciones: con la máquina cargada supera los 5 s por defecto.
+  }, 20_000);
 });

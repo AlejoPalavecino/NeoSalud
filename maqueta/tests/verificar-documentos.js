@@ -87,7 +87,7 @@ const atCut = E.patientAtCut ? E.patientAtCut(cathP, "2026-11-15") : null;
 if (atCut) {
   check(atCut.hosp.catheters.length === 1 && atCut.hosp.catheters[0].removeDate === "", "corte de catéteres: uno colocado, sin retiro aún");
 }
-const pastNote = "las respuestas sin fecha (por ejemplo, NEC o hidrocefalia) muestran lo último cargado";
+const pastNote = "las respuestas sin fecha (por ejemplo, NEC, anticonvulsivantes o dilatación ventricular) muestran lo último cargado";
 check(E.generateInternmentSummary(inpatient, "2026-11-20").includes(pastNote), "con corte anterior a hoy avisa que las respuestas sin fecha son las últimas");
 check(!sum.includes(pastNote), "con corte hoy no hace falta el aviso");
 

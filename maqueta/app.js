@@ -113,6 +113,7 @@
       TL.upgradeRecords(p);
       TL.seedSeries(p);
       migrateLegacyAnswers(p);
+      SCHEMA.migrateNeuroV3(p);
       DATA.ensureCareFields(p, ENG.todayFor(p));
     });
     if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
@@ -636,7 +637,7 @@
     } else if (f.type === "checkgroup") {
       const list = Array.isArray(v) ? v : [];
       control = `<div class="check-grid" role="group" aria-labelledby="${id}-lab">
-        ${f.options.map((o, i) => `<label class="check-item${list.includes(o) ? " is-on" : ""}${o === f.exclusive ? " is-exclusive" : ""}">
+        ${/* Un valor cargado que no está en la lista se muestra igual y se puede quitar. */ f.options.concat(list.filter((x) => !f.options.includes(x))).map((o, i) => `<label class="check-item${list.includes(o) ? " is-on" : ""}${o === f.exclusive ? " is-exclusive" : ""}">
           <input type="checkbox" data-check="${f.key}" data-check-val="${esc(o)}" id="${id}-${i}" ${list.includes(o) ? "checked" : ""} ${dis} />
           <span>${esc(o)}</span></label>`).join("")}
       </div>`;
@@ -766,6 +767,14 @@
         ${item("Corioamnionitis histológica", chorioOpen ? ENG.fieldText(p, "chorioHisto") : "No aplica", "Patologías obstétricas")}
         ${item("Estreptococo grupo B", ENG.fieldText(p, "gbs"), "Serologías y tamizajes")}
       </div>`;
+  }
+
+  // El fármaco que queda tiene que figurar entre los usados: se avisa, no se corrige solo (docs/13 D29).
+  function anticonvulsantNoteHtml(p) {
+    const a = ENG.deriveAnticonvulsants(p);
+    return a.unlisted.length
+      ? `<div class="banner banner-warn" style="margin-top:16px"><div>Queda con <strong>${esc(a.unlisted.join(", ").toLowerCase())}</strong>, que no figura entre los anticonvulsivantes 1 a 3: revisá los usados o el que queda.</div></div>`
+      : "";
   }
 
   // Trastornos hipertensivos del embarazo: dato que agrupa SHIE y HTA crónica (base de datos y estadística).
@@ -1507,7 +1516,7 @@
     const sections = tabSections(p, tab.id);
     const placed = (x) => x.after && sections.some((sec) => sec.id === x.after);
     const panelsAfter = (secId) => shown.filter((x) => x.after === secId).map((x) => hospPanelHtml(x.id, p)).join("");
-    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, {}) + panelsAfter(sec.id)).join("");
+    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : "" }) + panelsAfter(sec.id)).join("");
     const panels = (before) => shown.filter((x) => !!x.before === before && !placed(x)).map((x) => hospPanelHtml(x.id, p)).join("");
     return panels(true) + questions + panels(false);
   }
@@ -1525,7 +1534,7 @@
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
       prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`],
-      neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`, `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
+      neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`, ...(ENG.deriveElectro(p).count ? [`Electrofisiología: ${ENG.deriveElectro(p).count} estudio(s) · crisis eléctricas: ${ENG.deriveElectro(p).seizures || "sin informar"}`] : []), `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
       accesos: [`${cath.count} catéter(es) · ${cath.totalDays} días-catéter`],
@@ -3121,14 +3130,14 @@
     for (const [module, sections] of modules) {
       for (const sec of sections) {
         for (const f of sec.fields) {
-          const domain = f.type === "select"
+          const domain = f.type === "checkgroup" ? f.options.join(" | ") : f.type === "select"
             ? [...optionPairs(f).map(([, lab]) => lab), ...Object.values(f.legacy || {})].join(" | ")
             : f.type === "number" ? [f.min !== undefined ? `mín ${f.min}` : "", f.max !== undefined ? `máx ${f.max}` : ""].filter(Boolean).join(" · ") || "Numérico"
               : f.type === "date" ? "dd/mm/aaaa" : "Texto libre";
-          const condOf = (c) => c.anyOf ? c.anyOf.map(condOf).join(" o ")
+          const condOf = (c) => c.timeline ? "hay al menos una ecografía, RMN o TAC" : c.anyOf ? c.anyOf.map(condOf).join(" o ")
             : `«${(SCHEMA.FIELD_BY_KEY[c.key] || {}).label || c.key}» ${c.notEq ? "≠ " + c.notEq : c.has ? "incluye " + c.has : "= " + (c.eq || (c.in || []).join(" / "))}`;
           const cond = f.showIf ? ` · Solo si ${condOf(f.showIf)}` : "";
-          rows.push({ key: f.key, label: f.label, module: `${module} · ${sec.title}`, type: f.type, domain: domain + cond, status: f.core ? "Núcleo" : "A confirmar" });
+          rows.push({ key: f.key, label: f.label, module: `${module} · ${sec.title}`, type: f.type, domain: domain + cond + (f.formerLabel ? ` · Antes: «${f.formerLabel}»` : ""), status: f.core ? "Núcleo" : "A confirmar" });
         }
       }
     }

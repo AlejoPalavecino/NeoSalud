@@ -9,7 +9,7 @@ import {
   sectionSchema,
   type FieldValue,
 } from "@/clinical-schema";
-import { clinicalContext } from "@/clinical-engine/context";
+import { clinicalContext, timelineContext } from "@/clinical-engine/context";
 import { ISOLATION_TYPES, levelMoveKind } from "@/clinical-engine/care-levels";
 import { num } from "@/clinical-engine/format";
 import type { Prisma } from "@/generated/prisma/client";
@@ -17,7 +17,7 @@ import type { Role } from "@/generated/prisma/enums";
 import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
 import type { Db, Tx } from "@/server/db/client";
-import { arDate, isoDate, META_SECTION } from "./record";
+import { arDate, isoDate, META_SECTION, neuroStudies } from "./record";
 
 // Censo e internaciones (docs/10 §2.2 «census»). Cada función: validar → podar → guardar con versión
 // → auditar, en una transacción. La autorización la hace quien llama (Server Action con requirePermission).
@@ -297,11 +297,11 @@ export async function saveSection(
       if (v === null || v === undefined) delete merged[f.key];
       else merged[f.key] = v;
     }
-    // La hidrocefalia depende de que haya estudios de neuroimagen (docs/12 D20).
-    const studies = await tx.clinicalEvent.count({ where: { admissionId, kind: "neuroimg" } });
+    // La dilatación ventricular depende de que haya ecografía, RMN o TAC (docs/12 D20).
+    const studies = await neuroStudies(tx, admissionId);
     const { values, discarded } = pruneClosedBranches(merged, {
       ...clinicalContext(merged),
-      neuroImaging: studies > 0,
+      ...timelineContext({ neuroimg: studies }),
     });
 
     // Dato único: lo tomado de Recepciones se carga una sola vez y no se edita en la ficha.

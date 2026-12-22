@@ -83,10 +83,14 @@
   // Neuroimagen (PED-14, 10/12/2026): un estudio por fila. Los hallazgos de ecografía y RMN son los
   // de las preguntas anteriores; la TAC se describe como texto.
   const NEUROIMG_TYPES = ["Ecografía cerebral", "Resonancia magnética", "Tomografía de cráneo"];
+  // Electrofisiología (docs/13 PED-27, D28 a confirmar): va en la misma cronología.
+  const ELECTRO_TYPES = ["EEG", "EEGa", "VideoEEG"];
+  const EEG_FINDINGS = ["Normal", "Alterado sin crisis eléctricas", "Con crisis eléctricas", "Pendiente"];
+  const isElectro = (r) => ELECTRO_TYPES.includes(r.type);
   const US_FINDINGS = ["Sin hallazgos", "HIV grado I", "HIV grado II", "HIV grado III", "HIV grado IV",
     "Leucomalacia periventricular", "Otro hallazgo", "Pendiente"];
   const MRI_FINDINGS = ["Sin hallazgos", "LMPV focal", "LMPV quística", "Hemorragia parenquimatosa", "Otra lesión", "Pendiente"];
-  const findingOf = (r) => (r.type === "Ecografía cerebral" ? r.usFinding : r.type === "Resonancia magnética" ? r.mriFinding : r.ctFinding) || "";
+  const findingOf = (r) => (r.type === "Ecografía cerebral" ? r.usFinding : r.type === "Resonancia magnética" ? r.mriFinding : isElectro(r) ? r.eegFinding : r.ctFinding) || "";
   // Respuesta anterior a la cronología que no pasó a evento («No», «Desconocido», «No aplica»…, D14).
   const prior = (v) => v !== undefined && v !== null && v !== "";
   // Eventos migrados de una pregunta vieja (MEC-B): sin fecha si no la había (D15).
@@ -393,14 +397,16 @@
     },
 
     neuroimg: {
-      list: "neuroImaging", title: "Neuroimagen", item: "estudio", addLabel: "Agregar estudio",
-      sub: "Una fila por estudio; el peor hallazgo y los totales por tipo se calculan solos",
+      list: "neuroImaging", title: "Neuroimagen y electrofisiología", item: "estudio", addLabel: "Agregar estudio",
+      sub: "Una fila por estudio (ecografía, RMN, TAC, EEG, EEGa o VideoEEG); el peor hallazgo, las crisis eléctricas y los totales se calculan solos",
       fields: [
         { key: "date", label: "Fecha", type: "date", required: true, legacyOptional: true },
-        { key: "type", label: "Tipo de estudio", type: "select", options: NEUROIMG_TYPES, required: true },
+        { key: "type", label: "Tipo de estudio", type: "select", required: true,
+          options: [...NEUROIMG_TYPES, ...ELECTRO_TYPES.map((t) => (t === "EEGa" ? [t, "EEGa (EEG de amplitud integrada)"] : t))] },
         { key: "usFinding", label: "Hallazgo", type: "select", options: US_FINDINGS, showIf: (r) => r.type === "Ecografía cerebral" },
         { key: "mriFinding", label: "Hallazgo", type: "select", options: MRI_FINDINGS, showIf: (r) => r.type === "Resonancia magnética" },
         { key: "ctFinding", label: "Hallazgo", type: "text", showIf: (r) => r.type === "Tomografía de cráneo" },
+        { key: "eegFinding", label: "Resultado", type: "select", options: EEG_FINDINGS, showIf: isElectro },
         { key: "notes", label: "Observaciones", type: "text", wide: true }
       ],
       columns: [
@@ -595,5 +601,5 @@
     }
   }
 
-  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, isDrug, METAB_ALTERATIONS, metabUnit, NEUROIMG_TYPES, findingOf, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
+  global.NEOSALUD_TIMELINES = { TIMELINES, DX_SYSTEMS, catalogMatch, isDrug, METAB_ALTERATIONS, metabUnit, NEUROIMG_TYPES, ELECTRO_TYPES, EEG_FINDINGS, findingOf, MODALITIES, GROWTH, LABS, upgradeRecords, seedSeries, growthVelocities, dayOf, isoOf };
 })(window);
