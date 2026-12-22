@@ -1,0 +1,42 @@
+# HTTPS y proxy de NeoSalud. El certificado de Let's Encrypt se pide y se renueva solo.
+{
+	# Los errores del proxy no guardan la dirección pedida ni los encabezados (cookies, ID del paciente).
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+			}
+		}
+	}
+}
+
+{$NEOSALUD_DOMINIO} {
+	tls {$NEOSALUD_TLS} {
+		protocols tls1.3
+	}
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Robots-Tag "noindex, nofollow"
+		-Server
+		-Via
+		defer
+	}
+
+	# Las planillas de importación llegan a 2 MB (next.config.ts acepta 3 MB).
+	request_body {
+		max_size 4MB
+	}
+
+	# Reglas propias de un ambiente (por ejemplo, la clave extra de preprod).
+	import /etc/caddy/extra/*.caddy
+
+	reverse_proxy app:3000 {
+		# Caddy descarta el X-Forwarded-For que mande el navegador (no hay proxies de confianza) y pone la
+		# IP real: la app la usa para el límite de intentos.
+		header_up -X-Real-IP
+	}
+}

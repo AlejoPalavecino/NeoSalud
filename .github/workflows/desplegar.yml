@@ -1,0 +1,86 @@
+# Publicación y despliegue (docs/10 §6): CI en verde en main → imágenes en GHCR → preprod → aprobación
+# manual → prod. La misma imagen pasa de preprod a prod.
+#
+# Los pasos de despliegue quedan apagados hasta configurar cada ambiente en GitHub
+# (docs/guia-produccion.md §4). Sin VPS, solo publica las imágenes.
+name: Publicar y desplegar
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desplegar
+  cancel-in-progress: false
+
+env:
+  COMMIT: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  imagen:
+    # Solo un push a main de este repositorio: el CI de un pull request (o de un fork con una rama
+    # llamada «main») no publica nada.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Descargar el commit probado
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+          persist-credentials: false
+
+      - name: Compilar y publicar
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          imagen="ghcr.io/${REPO,,}"
+          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+          docker build --target migrate -t "$imagen-migrate:$COMMIT" .
+          docker build --target runtime -t "$imagen:$COMMIT" .
+          docker push -q "$imagen-migrate:$COMMIT"
+          docker push -q "$imagen:$COMMIT"
+
+  preprod:
+    needs: imagen
+    if: vars.DESPLIEGUE_PREPROD == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: preprod
+    steps: &desplegar
+      - name: Desplegar por SSH
+        env:
+          CLAVE: ${{ secrets.SSH_CLAVE }}
+          # Línea de known_hosts de la VPS: evita entregarle el despliegue a otro servidor.
+          HOST_CONOCIDO: ${{ secrets.SSH_KNOWN_HOSTS }}
+          HOST: ${{ vars.SSH_HOST }}
+          PUERTO: ${{ vars.SSH_PUERTO }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$CLAVE" >~/.ssh/despliegue
+          chmod 600 ~/.ssh/despliegue
+          printf '%s\n' "$HOST_CONOCIDO" >~/.ssh/known_hosts
+          ssh -i ~/.ssh/despliegue -p "$PUERTO" -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 \
+            "despliegue@$HOST" "$COMMIT"
+
+  prod:
+    needs: preprod
+    if: vars.DESPLIEGUE_PROD == 'si'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # «prod» exige un revisor en Settings → Environments: ahí se aprueba cada pase.
+    environment: prod
+    steps: *desplegar

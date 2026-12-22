@@ -1,0 +1,117 @@
+# NeoSalud en la VPS: preprod o prod (docs/guia-produccion.md). Un ambiente por VPS.
+#
+# No se levanta a mano: lo hace bin/desplegar.sh, que respalda, migra, controla y vuelve atrás si falla.
+# Las variables salen de /etc/neosalud/neosalud.env (modelo: neosalud.env.ejemplo).
+name: neosalud-vps
+
+x-comun: &comun
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  # journald: fail2ban lee de ahí los accesos fallidos, y systemd limita el espacio que ocupan los logs.
+  logging:
+    driver: ${NEOSALUD_LOG_DRIVER:-journald}
+    options:
+      tag: "{{.Name}}"
+
+services:
+  db:
+    <<: *comun
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: neosalud
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      POSTGRES_DB: neosalud
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    # Sin «ports»: la base nunca se publica (docs/04 §2).
+    networks: [datos]
+    shm_size: 256m
+    mem_limit: 2g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neosalud -d neosalud"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  gotenberg:
+    <<: *comun
+    image: gotenberg/gotenberg:8
+    networks: [datos]
+    cap_drop: [ALL]
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # De un solo uso, con el dueño de la base. Lo corre desplegar.sh antes de cambiar la app.
+  migrate:
+    <<: *comun
+    image: ${NEOSALUD_IMAGE:?}-migrate:${NEOSALUD_TAG:?}
+    profiles: [herramientas]
+    restart: "no"
+    environment:
+      NEOSALUD_ENV: ${NEOSALUD_ENV:?}
+      DATABASE_URL: postgresql://neosalud:${DB_OWNER_PASSWORD:?}@db:5432/neosalud
+      APP_DB_PASSWORD: ${DB_APP_PASSWORD:?}
+      NEOSALUD_SECRET_KEY: ${NEOSALUD_SECRET_KEY:?}
+    networks: [datos]
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    <<: *comun
+    image: ${NEOSALUD_IMAGE:?}:${NEOSALUD_TAG:?}
+    environment:
+      NEOSALUD_ENV: ${NEOSALUD_ENV:?}
+      # Usuario restringido: no cambia tablas ni la bitácora ya escrita (src/server/db/app-role.ts).
+      DATABASE_URL: postgresql://neosalud_app:${DB_APP_PASSWORD:?}@db:5432/neosalud
+      NEOSALUD_SECRET_KEY: ${NEOSALUD_SECRET_KEY:?}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-30}
+      GOTENBERG_URL: http://gotenberg:3000
+      TRUST_PROXY: "true"
+    networks: [datos, web]
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/.next/cache:uid=100,gid=101
+    cap_drop: [ALL]
+    mem_limit: 1g
+    depends_on:
+      db: { condition: service_healthy }
+      gotenberg: { condition: service_healthy }
+
+  caddy:
+    <<: *comun
+    image: caddy:2-alpine
+    # Solo IPv4: con IPv6, Docker reemplaza la IP del visitante por la suya y el límite de intentos
+    # por IP trataría a todos como uno solo. Por eso el dominio no lleva registro AAAA.
+    ports:
+      - "0.0.0.0:${HTTP_PORT:-80}:80"
+      - "0.0.0.0:${HTTPS_PORT:-443}:443"
+    environment:
+      NEOSALUD_DOMINIO: ${NEOSALUD_DOMINIO:?}
+      NEOSALUD_TLS: ${NEOSALUD_TLS:?}
+    volumes:
+      # La carpeta y no el archivo suelto: si git reemplaza el archivo, el contenedor ve el nuevo.
+      - ./caddy:/etc/caddy:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web, salida]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    mem_limit: 256m
+    depends_on:
+      app: { condition: service_healthy }
+
+# «internal»: esos contenedores no tienen salida a internet. Solo Caddy la tiene, para el certificado.
+networks:
+  datos: { internal: true }
+  web: { internal: true }
+  salida: {}
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

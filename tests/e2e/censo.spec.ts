@@ -145,8 +145,8 @@ test("Administración: alta de usuario con contraseña temporal y bitácora", as
   await page.getByLabel(/Usuario para ingresar/).fill(username);
   await nativeSelect(page, /^Rol/).selectOption("NURSING");
   await page.getByRole("button", { name: "Dar de alta" }).click();
-  await expect(page.locator(".alert-warn")).toContainText(username);
-  await expect(page.locator(".alert-warn .mono.text-lg")).toHaveText(/^\w{5}-\w{5}-\w{5}$/);
+  await expect(page.locator(".alert-warn[role=status]")).toContainText(username);
+  await expect(page.locator(".alert-warn[role=status] .mono.text-lg")).toHaveText(/^\w{5}-\w{5}-\w{5}$/);
   await page.getByRole("tab", { name: "Auditoría" }).click();
   await expect(page.locator("table")).toContainText("Alta de usuario");
 });

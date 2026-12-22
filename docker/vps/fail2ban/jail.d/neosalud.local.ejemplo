@@ -1,0 +1,25 @@
+# endurecer.sh lo copia a /etc/fail2ban/jail.d/neosalud.local y no vuelve a pisarlo.
+[DEFAULT]
+# IMPORTANTE: agregar la IP pública del hospital. Todas sus computadoras salen por la misma; sin esto,
+# unos errores de contraseña en la guardia podrían dejar a todo el servicio sin acceso.
+ignoreip = 127.0.0.1/8 ::1
+
+[sshd]
+enabled = true
+port = PUERTO_SSH
+backend = systemd
+maxretry = 4
+findtime = 10m
+bantime = 1h
+
+[neosalud]
+enabled = true
+backend = systemd
+filter = neosalud
+# Más alto que el límite de la propia app (20 en 15 min): fail2ban frena a quien insiste.
+maxretry = 40
+findtime = 1h
+bantime = 6h
+# Los puertos que publica Docker no pasan por INPUT: el bloqueo va en DOCKER-USER.
+banaction = iptables-allports
+chain = DOCKER-USER

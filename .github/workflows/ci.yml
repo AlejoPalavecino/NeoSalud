@@ -84,3 +84,26 @@ jobs:
 
       - name: Recorridos de punta a punta
         run: pnpm e2e
+
+  # Ensayo de la VPS (docs/guia-produccion.md) en una máquina descartable: instalación limpia, HTTPS,
+  # backup cifrado, restauración y vuelta atrás.
+  vps:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v7
+
+      - name: Herramientas
+        run: sudo apt-get update -q && sudo apt-get install -y -q age rclone shellcheck
+
+      - name: Revisar los scripts
+        run: shellcheck -x -P docker/vps/bin docker/vps/bin/*.sh docker/vps/pruebas/*.sh docker/migrate.sh
+
+      - name: Compilar las imágenes
+        run: |
+          docker build --target migrate -t "local/neosalud-migrate:$GITHUB_SHA" .
+          docker build --target runtime -t "local/neosalud:$GITHUB_SHA" .
+
+      - name: Ensayo completo
+        run: docker/vps/pruebas/probar.sh local/neosalud "$GITHUB_SHA"
