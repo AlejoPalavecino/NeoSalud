@@ -59,3 +59,21 @@ describe("Server Actions", () => {
     expect(missing, `Acciones sin requirePermission/requireUser:\n${missing.join("\n")}`).toEqual([]);
   });
 });
+
+describe("Rutas de la API", () => {
+  // Las de salud no exponen datos: las usan Docker, el despliegue y el monitoreo sin sesión.
+  const PUBLIC = ["src/app/api/health/route.ts", "src/app/api/health/base/route.ts"];
+  const SESSION = [
+    "currentSession(",
+    "handleDocumentDownload(",
+    "handleSummaryDownload(",
+    "handleIndicationsDownload(",
+  ];
+
+  it("cada ruta verifica la sesión, salvo las de salud", () => {
+    const routes = files("src/app/api").filter((f) => f.endsWith("/route.ts"));
+    expect(routes.length).toBeGreaterThan(PUBLIC.length);
+    const open = routes.filter((f) => !SESSION.some((g) => readFileSync(f, "utf8").includes(g)));
+    expect(open.sort()).toEqual([...PUBLIC].sort());
+  });
+});

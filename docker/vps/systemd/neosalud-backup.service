@@ -1,0 +1,9 @@
+[Unit]
+Description=NeoSalud: backup cifrado de la base
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/neosalud/docker/vps/bin/respaldar.sh
+TimeoutStartSec=1h

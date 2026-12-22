@@ -25,6 +25,9 @@ Base documental de arquitectura, producto, UX/UI y decisiones técnicas para **N
 | [Roadmap](./roadmap.md) | Por dónde va el producto, qué falta y qué está bloqueado. | Vigente |
 | [Guía de instalación local](./guia-instalacion-local.md) | Cómo correr el producto en una computadora con Docker, usuarios de prueba y 2FA de demostración. | Disponible |
 | [Guía de pruebas (QA / QC)](./guia-pruebas-qa.md) | Plan de pruebas por pantalla para una PC local: persistencia, permisos, cálculos, importación y exportación, y cómo anotar hallazgos. | Disponible |
+| [Guía de producción](./guia-produccion.md) | Instalar la VPS, desplegar, respaldar y restaurar; checklist antes de cargar datos reales. | Disponible |
+| [Revisión de seguridad](./revision-seguridad.md) | Hallazgos corregidos y riesgos que quedan. | 22/12/2026 |
+| [Plan de contingencia](./plan-contingencia.md) | Qué hacer en la guardia si el sistema no funciona. | Borrador, a aprobar por el servicio |
 | [Guía de Uso de la Maqueta](./guia-uso-maqueta.md) | Qué mostrar y qué preguntarle al servicio en cada sección, cómo leer las etiquetas «A confirmar» y guion de 15 minutos para la reunión de validación. | Disponible |
 | [Registro de ADRs](./adr/README.md) | Decisiones arquitectónicas duraderas con alternativas, costos, riesgos y condiciones de revisión. | 5 aprobados |
 

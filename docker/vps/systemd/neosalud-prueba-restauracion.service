@@ -1,0 +1,9 @@
+[Unit]
+Description=NeoSalud: prueba de restauración del último backup externo
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/neosalud/docker/vps/bin/probar-restauracion.sh
+TimeoutStartSec=2h

@@ -1,0 +1,7 @@
+# Preproducción usa usuarios y 2FA de demostración que están publicados en el repositorio: sin esta
+# clave extra, cualquiera podría entrar. Copiar como «preprod.caddy» y reemplazar el hash:
+#   docker run --rm -it caddy:2-alpine caddy hash-password
+@protegido not path /api/health /api/health/base
+basic_auth @protegido {
+	servicio REEMPLAZAR_POR_EL_HASH
+}

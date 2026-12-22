@@ -1,11 +1,12 @@
 import type { Role } from "@/generated/prisma/enums";
 import { writeAudit } from "@/server/audit/audit";
-import type { Db } from "@/server/db/client";
+import type { Db, Tx } from "@/server/db/client";
 import { env } from "@/server/env";
 import { randomBytes } from "node:crypto";
 import { decrypt, encrypt, randomToken, sha256 } from "@/server/security/crypto";
 import { hashPassword, passwordProblem, verifyPassword } from "@/server/security/password";
 import { LOGIN_POLICY } from "./policy";
+import { logFailedAccess } from "./security-log";
 import { checkTotp, newTotpSecret, totpQrSvg } from "./totp";
 
 // Autenticación (docs/10 §5, ADR-005): contraseña Argon2id + 2FA obligatorio para todos.
@@ -79,6 +80,42 @@ export function createAuthService(db: Db) {
     await db.loginAttempt.create({
       data: { username, ip: client.ip ?? null, success, reason: reason ?? null },
     });
+    if (!success) logFailedAccess(client.ip, reason);
+  }
+
+  /**
+   * Suma un fallo al usuario y lo bloquea al llegar al máximo. El incremento lo hace la base, así
+   * varios intentos simultáneos cuentan todos. Devuelve si quedó bloqueado.
+   */
+  async function registerFailure(
+    tx: Tx,
+    user: { id: string; username: string; role: Role },
+    client: Client,
+    reason: string,
+  ): Promise<boolean> {
+    const { failedLogins } = await tx.user.update({
+      where: { id: user.id },
+      data: { failedLogins: { increment: 1 } },
+      select: { failedLogins: true },
+    });
+    await tx.loginAttempt.create({
+      data: { username: user.username, ip: client.ip ?? null, success: false, reason },
+    });
+    if (failedLogins < LOGIN_POLICY.maxUserFailures) return false;
+    await tx.user.update({
+      where: { id: user.id },
+      data: { failedLogins: 0, lockedUntil: new Date(Date.now() + LOGIN_POLICY.userLockMinutes * 60_000) },
+    });
+    await writeAudit(tx, {
+      userId: user.id,
+      role: user.role,
+      action: "auth.locked",
+      entity: "user",
+      entityId: user.id,
+      ip: client.ip,
+      diff: { minutes: LOGIN_POLICY.userLockMinutes, reason },
+    });
+    return true;
   }
 
   async function login(usernameRaw: string, password: string, client: Client): Promise<LoginResult> {
@@ -86,7 +123,14 @@ export function createAuthService(db: Db) {
 
     if (client.ip) {
       const ipFailures = await db.loginAttempt.count({
-        where: { ip: client.ip, success: false, at: { gte: minutesAgo(LOGIN_POLICY.ipWindowMinutes) } },
+        where: {
+          ip: client.ip,
+          success: false,
+          at: { gte: minutesAgo(LOGIN_POLICY.ipWindowMinutes) },
+          // Los rechazos por el propio bloqueo no cuentan: si no, insistir lo prolongaría sin fin, y en
+          // el hospital muchas computadoras salen a internet con la misma IP.
+          OR: [{ reason: null }, { reason: { not: "ip_blocked" } }],
+        },
       });
       if (ipFailures >= LOGIN_POLICY.maxIpFailures) {
         await recordAttempt(username, client, false, "ip_blocked");
@@ -107,37 +151,15 @@ export function createAuthService(db: Db) {
     }
 
     if (!(await verifyPassword(user.passwordHash, password))) {
-      const failures = user.failedLogins + 1;
-      const lock = failures >= LOGIN_POLICY.maxUserFailures;
-      await db.$transaction(async (tx) => {
-        await tx.user.update({
-          where: { id: user.id },
-          data: {
-            failedLogins: lock ? 0 : failures,
-            lockedUntil: lock ? new Date(Date.now() + LOGIN_POLICY.userLockMinutes * 60_000) : undefined,
-          },
-        });
-        await tx.loginAttempt.create({
-          data: { username, ip: client.ip ?? null, success: false, reason: "bad_password" },
-        });
-        if (lock) {
-          await writeAudit(tx, {
-            userId: user.id,
-            role: user.role,
-            action: "auth.locked",
-            entity: "user",
-            entityId: user.id,
-            ip: client.ip,
-            diff: { minutes: LOGIN_POLICY.userLockMinutes },
-          });
-        }
-      });
+      const lock = await db.$transaction((tx) => registerFailure(tx, user, client, "bad_password"));
+      logFailedAccess(client.ip, "bad_password");
       return { ok: false, reason: lock ? "locked" : GENERIC_FAIL };
     }
 
     const token = randomToken();
     await db.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
+      // Los fallos se ponen en cero recién al completar el 2FA: si alcanzara con la contraseña, quien la
+      // conozca podría volver a entrar cada pocos intentos y probar códigos sin límite.
       await tx.session.create({
         data: {
           id: sha256(token),
@@ -218,46 +240,36 @@ export function createAuthService(db: Db) {
     deviceToken: string | null | undefined,
     client: Client,
   ): Promise<{ ok: true; deviceToken: string; newDevice: boolean } | { ok: false }> {
-    const user = await db.user.findUniqueOrThrow({ where: { id: session.user.id } });
-    if (!user.totpSecretEnc) return { ok: false };
-    const clean = code.trim();
-    let method: "totp" | "recovery" | null = null;
-    let recoveryId: string | null = null;
-
-    if (await checkTotp(decrypt(user.totpSecretEnc, key()), clean)) {
-      method = "totp";
-    } else {
-      const codeHash = sha256(clean.toUpperCase().replace(/[\s-]/g, ""));
-      const rc = await db.recoveryCode.findFirst({ where: { userId: user.id, codeHash, usedAt: null } });
-      if (rc) {
-        method = "recovery";
-        recoveryId = rc.id;
+    const result = await db.$transaction(async (tx) => {
+      // Fila del usuario tomada: los códigos se verifican de a uno, aunque lleguen juntos.
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${session.user.id}::uuid FOR UPDATE`;
+      const user = await tx.user.findUniqueOrThrow({ where: { id: session.user.id } });
+      if (!user.totpSecretEnc) return { ok: false as const };
+      if (user.lockedUntil && user.lockedUntil > new Date()) {
+        await tx.session.deleteMany({ where: { id: session.id } });
+        return { ok: false as const };
       }
-    }
 
-    if (!method) {
-      await db.$transaction(async (tx) => {
-        await tx.loginAttempt.create({
-          data: { username: user.username, ip: client.ip ?? null, success: false, reason: "bad_2fa" },
-        });
-        const failures = user.failedLogins + 1;
-        const lock = failures >= LOGIN_POLICY.maxUserFailures;
-        await tx.user.update({
-          where: { id: user.id },
-          data: {
-            failedLogins: lock ? 0 : failures,
-            lockedUntil: lock ? new Date(Date.now() + LOGIN_POLICY.userLockMinutes * 60_000) : undefined,
-          },
-        });
+      const clean = code.trim();
+      let method: "totp" | "recovery" | null = null;
+      if (await checkTotp(decrypt(user.totpSecretEnc, key()), clean)) {
+        method = "totp";
+      } else {
+        const codeHash = sha256(clean.toUpperCase().replace(/[\s-]/g, ""));
+        const rc = await tx.recoveryCode.findFirst({ where: { userId: user.id, codeHash, usedAt: null } });
+        if (rc) {
+          method = "recovery";
+          await tx.recoveryCode.update({ where: { id: rc.id }, data: { usedAt: new Date() } });
+        }
+      }
+
+      if (!method) {
+        const lock = await registerFailure(tx, user, client, "bad_2fa");
         if (lock) await tx.session.deleteMany({ where: { id: session.id } });
-      });
-      return { ok: false };
-    }
+        return { ok: false as const, failed: true };
+      }
 
-    return db.$transaction(async (tx) => {
-      if (recoveryId)
-        await tx.recoveryCode.update({ where: { id: recoveryId }, data: { usedAt: new Date() } });
-      await tx.user.update({ where: { id: user.id }, data: { failedLogins: 0 } });
+      await tx.user.update({ where: { id: user.id }, data: { failedLogins: 0, lockedUntil: null } });
       await tx.session.update({
         where: { id: session.id },
         data: { mfaVerified: true, lastSeenAt: new Date() },
@@ -273,6 +285,9 @@ export function createAuthService(db: Db) {
       const device = await registerDevice(tx, session.user, deviceToken, client);
       return { ok: true as const, ...device };
     });
+    if (result.ok) return result;
+    if (result.failed) logFailedAccess(client.ip, "bad_2fa");
+    return { ok: false };
   }
 
   /** Alta de 2FA: genera (o reutiliza) el secreto pendiente de la sesión y devuelve el QR. */
@@ -314,7 +329,12 @@ export function createAuthService(db: Db) {
     return db.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: session.user.id },
-        data: { totpSecretEnc: encrypt(secret, key()), totpEnabledAt: new Date() },
+        data: {
+          totpSecretEnc: encrypt(secret, key()),
+          totpEnabledAt: new Date(),
+          failedLogins: 0,
+          lockedUntil: null,
+        },
       });
       await tx.recoveryCode.deleteMany({ where: { userId: session.user.id } });
       await tx.recoveryCode.createMany({
@@ -444,21 +464,11 @@ export function createAuthService(db: Db) {
       await db.user.update({ where: { id: userId }, data: { failedLogins: 0 } });
       return true;
     }
-    const failures = user.failedLogins + 1;
-    const lock = failures >= LOGIN_POLICY.maxUserFailures;
     await db.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          failedLogins: lock ? 0 : failures,
-          lockedUntil: lock ? new Date(Date.now() + LOGIN_POLICY.userLockMinutes * 60_000) : undefined,
-        },
-      });
-      await tx.loginAttempt.create({
-        data: { username: user.username, ip: client.ip ?? null, success: false, reason: "bad_reauth" },
-      });
+      const lock = await registerFailure(tx, user, client, "bad_reauth");
       if (lock) await tx.session.deleteMany({ where: { userId } });
     });
+    logFailedAccess(client.ip, "bad_reauth");
     return false;
   }
 

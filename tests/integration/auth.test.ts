@@ -188,4 +188,81 @@ describe.skipIf(!hasDb)("autenticación", () => {
     expect(await auth.getSession(a.sessionToken)).not.toBeNull();
     expect(await auth.getSession(b.sessionToken)).toBeNull();
   });
+
+  // --- Refuerzos de la etapa 7 (docs/revision-seguridad.md) ---
+
+  it("saber la contraseña no permite probar códigos 2FA sin límite", async () => {
+    await createUser();
+    // Cambia de IP en cada intento y vuelve a entrar antes de llegar al bloqueo.
+    for (let i = 0; i < LOGIN_POLICY.maxUserFailures; i++) {
+      const c = { ip: `10.1.0.${i}`, userAgent: "vitest" };
+      const r = await auth.login("medica", PASSWORD, c);
+      if (!r.ok) throw new Error("bloqueado antes de tiempo");
+      expect(await auth.verifySecondFactor(await sessionFor(r.sessionToken), "000000", null, c)).toEqual({
+        ok: false,
+      });
+    }
+    expect(await auth.login("medica", PASSWORD, client)).toEqual({ ok: false, reason: "locked" });
+  });
+
+  it("con el usuario bloqueado, una sesión pendiente anterior no completa el 2FA", async () => {
+    await createUser();
+    const r = await auth.login("medica", PASSWORD, client);
+    if (!r.ok) throw new Error("login");
+    const pending = await sessionFor(r.sessionToken);
+    for (let i = 0; i < LOGIN_POLICY.maxUserFailures; i++) await auth.login("medica", "mal", client);
+    expect(await auth.verifySecondFactor(pending, await generate({ secret: SECRET }), null, client)).toEqual({
+      ok: false,
+    });
+  });
+
+  it("los códigos probados en paralelo cuentan todos para el bloqueo", async () => {
+    const u = await createUser();
+    const r = await auth.login("medica", PASSWORD, client);
+    if (!r.ok) throw new Error("login");
+    const s = await sessionFor(r.sessionToken);
+    await Promise.all(
+      Array.from({ length: LOGIN_POLICY.maxUserFailures }, () =>
+        auth.verifySecondFactor(s, "000000", null, client),
+      ),
+    );
+    const after = await db.user.findUniqueOrThrow({ where: { id: u.id } });
+    expect(after.lockedUntil?.getTime()).toBeGreaterThan(Date.now());
+    expect(await db.auditLog.count({ where: { action: "auth.locked", entityId: u.id } })).toBe(1);
+  });
+
+  it("completar el ingreso pone en cero los fallos anteriores", async () => {
+    const u = await createUser();
+    await auth.login("medica", "mal", client);
+    const r = await auth.login("medica", PASSWORD, client);
+    if (!r.ok) throw new Error("login");
+    const s = await sessionFor(r.sessionToken);
+    await auth.verifySecondFactor(s, await generate({ secret: SECRET }), null, client);
+    expect((await db.user.findUniqueOrThrow({ where: { id: u.id } })).failedLogins).toBe(0);
+  });
+
+  it("los intentos rechazados por IP bloqueada no prolongan el bloqueo", async () => {
+    // En el hospital todas las PC salen por la misma IP: insistir no puede dejar afuera a todo el servicio.
+    await createUser();
+    const vencido = new Date(Date.now() - (LOGIN_POLICY.ipWindowMinutes + 1) * 60_000);
+    const ip = "10.9.9.8";
+    await db.loginAttempt.createMany({
+      data: Array.from({ length: LOGIN_POLICY.maxIpFailures }, () => ({
+        username: "x",
+        ip,
+        success: false,
+        reason: "unknown_user",
+        at: vencido,
+      })),
+    });
+    await db.loginAttempt.createMany({
+      data: Array.from({ length: LOGIN_POLICY.maxIpFailures }, () => ({
+        username: "medica",
+        ip,
+        success: false,
+        reason: "ip_blocked",
+      })),
+    });
+    expect(await auth.login("medica", PASSWORD, { ip })).toMatchObject({ ok: true });
+  });
 });
