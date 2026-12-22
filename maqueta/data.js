@@ -303,15 +303,33 @@
       "Interconsultas: _____.",
       "Pendientes: _____."
     ].join("\n") },
+    // docs/14 PED-39: modelo, no complemento. Sin nivel: no se propone solo.
+    { id: "tpl-icter", kind: "base", name: "Modelo Ictericia", example: true, confirm: true, active: true, text: [
+      "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
+      "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
+      "Hidratación y lactancia frecuente; control de peso y diuresis."
+    ].join("\n") },
     // «Respiratorio» no tiene texto propio: suma el bloque de la modalidad actual del paciente.
     { id: "tpl-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", active: true, text: "" },
-    { id: "tpl-resp-vmi", kind: "resp-block", modalities: ["VMC", "VAFO", "ECMO"], name: "Respiratorio · VMI", active: true, text: [
+    { id: "tpl-resp-vmi", kind: "resp-block", modalities: ["VMC", "ECMO"], name: "Respiratorio · Ventilación mecánica (VMI)", active: true, text: [
       "Soporte respiratorio · VMI:",
       "A/C con VG _____ ml/kg; PEEP _____ cmH2O; PIM máxima _____ cmH2O; FR _____/min; Ti _____ s; flujo 6 l/min; FiO2 para saturación objetivo.",
       "Alarmas: VMR máximo _____ l/min; VMR mínimo _____ l/min; FR >_____/min."
     ].join("\n") },
-    { id: "tpl-resp-vni", kind: "resp-block", modalities: ["CPAP", "NIPPV", "BiPAP"], name: "Respiratorio · VNI", active: true, text: [
-      "Soporte respiratorio · VNI:",
+    // docs/14 PED-38: cada soporte es una opción. El Word del servicio trae una sola línea para CPAP y
+    // NIPPV: se copia igual en los dos y el médico borra lo que no corresponda. Alta frecuencia y halo
+    // no están en el Word: quedan a completar, sin inventar parámetros. Halo se elige a mano: un «O2»
+    // registrado no dice si fue por halo.
+    { id: "tpl-resp-vafo", kind: "resp-block", modalities: ["VAFO"], name: "Respiratorio · Alta frecuencia (VAFO)", confirm: true, active: true, text: [
+      "Soporte respiratorio · Alta frecuencia (VAFO):",
+      "Parámetros: _____."
+    ].join("\n") },
+    { id: "tpl-resp-vni", kind: "resp-block", modalities: ["CPAP"], name: "Respiratorio · CPAP", confirm: true, active: true, text: [
+      "Soporte respiratorio · CPAP:",
+      "CPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo."
+    ].join("\n") },
+    { id: "tpl-resp-nippv", kind: "resp-block", modalities: ["NIPPV", "BiPAP"], name: "Respiratorio · CPAP ciclado (NIPPV)", confirm: true, active: true, text: [
+      "Soporte respiratorio · CPAP ciclado (NIPPV):",
       "CPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo."
     ].join("\n") },
     { id: "tpl-resp-cnaf", kind: "resp-block", modalities: ["CNAF"], name: "Respiratorio · CNAF", active: true, text: [
@@ -322,10 +340,9 @@
       "Soporte respiratorio · Naricera de bajo flujo:",
       "Flujo _____ l/min; FiO2 para saturación objetivo."
     ].join("\n") },
-    { id: "tpl-icter", kind: "addon", name: "Ictericia", example: true, confirm: true, active: true, text: [
-      "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
-      "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
-      "Hidratación y lactancia frecuente; control de peso y diuresis."
+    { id: "tpl-resp-halo", kind: "resp-block", modalities: [], name: "Respiratorio · Halo", confirm: true, active: true, text: [
+      "Soporte respiratorio · Halo:",
+      "Parámetros: _____."
     ].join("\n") },
     // PED-18: precarga las indicaciones del egreso. Texto de ejemplo hasta recibir el del servicio (M8).
     { id: "tpl-alta", kind: "discharge", name: "Indicaciones al alta", example: true, confirm: true, active: true, text: [

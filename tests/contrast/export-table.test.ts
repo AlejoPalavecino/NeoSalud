@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildExportTable, deriveAntibioticDays, deriveLevelDays } from "@/clinical-engine/export-table";
 import { ALL_FIELDS } from "@/clinical-schema";
 import { prepareLikeApp } from "./maqueta";
+import { assertStillPending, exportWithoutPending } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta (maqueta/engine.js buildExportTable) en los 30 pacientes ficticios, más los
@@ -33,7 +34,8 @@ describe("contraste con la maqueta: exportación con todas las variables", () =>
     ["identificada", false, EXCLUDED_ALWAYS],
     ["pseudonimizada", true, [...EXCLUDED_ALWAYS, ...EXCLUDED_ANON]],
   ] as const)("%s: mismas cabeceras y celdas en los 30 pacientes", (_name, anon, skip) => {
-    const m = ENG.buildExportTable(patients, { anon });
+    assertStillPending();
+    const m = exportWithoutPending(ENG.buildExportTable(patients, { anon }));
     const t = buildExportTable(records, { anon, asOf: REF_DATE });
     expect(t.headers).toEqual(m.headers);
     expect(t.derived).toEqual(m.derived);

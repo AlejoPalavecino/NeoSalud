@@ -70,7 +70,7 @@ const lvl = (p) => (p.levelHistory || []).map((h) => h.level);
 check(has((p) => Number(p.gaWeeks) <= 26 && p.status === "egresado" && ["UCI", "UTI1", "UTI2", "CE"].every((l) => lvl(p).includes(l))), "falta el prematuro extremo que recorre los cuatro niveles hasta el alta");
 check(has((p) => Number(p.gaWeeks) >= 30 && Number(p.gaWeeks) <= 32 && (p.hosp.iaasEpisodes || []).some((e) => /sepsis/i.test(e.syndrome || ""))), "falta el prematuro moderado con sepsis tardía");
 check(has((p) => p.isolation && p.isolation.active && (p.isolation.types || []).includes("Protector")), "falta el aislamiento protector");
-check(has((p) => (p.admission.indicationAddons || []).includes("tpl-icter") && p.sector === "CE"), "falta el ingreso por ictericia en cuidados especiales");
+check(has((p) => p.admission.indicationProfile === "tpl-icter" && p.sector === "CE"), "falta el ingreso por ictericia en cuidados especiales");
 check(has((p) => p.status === "fallecido"), "falta el fallecido");
 check(has((p) => p.status === "ingreso_incompleto"), "falta el ingreso pendiente");
 check(has((p) => p.hosp.neuro && p.hosp.neuro.therapeuticHypothermia === "Sí"), "falta la asfixia con hipotermia terapéutica");

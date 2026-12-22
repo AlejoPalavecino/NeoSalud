@@ -125,16 +125,9 @@
     return Math.max(0.1, Math.min(99.9, p));
   }
 
-  // Z-score y percentil de una medida (weight | length | hc) contra una referencia (fenton | intergrowth).
-  function calcGrowth(refKey, metric, gaWeeks, gaDays, sex, value) {
+  // Media y DE de una medida a una edad (en semanas, con decimales), ajustadas por sexo.
+  function growthMoments(refKey, metric, ga, sex) {
     const ref = GROWTH_REF[refKey];
-    const w = num(gaWeeks);
-    const d = num(gaDays) || 0;
-    const v = num(value);
-    if (w === null || v === null) return { ready: false, reason: "sin dato" };
-    if (sex !== "F" && sex !== "M") return { ready: false, reason: "requiere sexo F o M" };
-    const ga = w + d / 7;
-    if (ga < ref.range[0] || ga >= ref.range[1] + 1) return { ready: false, reason: "fuera de rango de la referencia" };
     const table = ref[metric];
     const baseW = Math.max(ref.range[0], Math.min(ref.range[1], Math.floor(ga)));
     const nextW = Math.min(ref.range[1], baseW + 1);
@@ -145,6 +138,20 @@
       const [adj, sdAdj] = ref.female[metric];
       if (metric === "weight") { mean *= adj; sd *= sdAdj; } else { mean += adj; sd *= sdAdj; }
     }
+    return { mean, sd };
+  }
+
+  // Z-score y percentil de una medida (weight | length | hc) contra una referencia (fenton | intergrowth).
+  function calcGrowth(refKey, metric, gaWeeks, gaDays, sex, value) {
+    const ref = GROWTH_REF[refKey];
+    const w = num(gaWeeks);
+    const d = num(gaDays) || 0;
+    const v = num(value);
+    if (w === null || v === null) return { ready: false, reason: "sin dato" };
+    if (sex !== "F" && sex !== "M") return { ready: false, reason: "requiere sexo F o M" };
+    const ga = w + d / 7;
+    if (ga < ref.range[0] || ga >= ref.range[1] + 1) return { ready: false, reason: "fuera de rango de la referencia" };
+    const { mean, sd } = growthMoments(refKey, metric, ga, sex);
     const z = (v - mean) / sd;
     return { ready: true, zScore: Number(z.toFixed(2)), percentile: Number(zToPercentile(z).toFixed(1)) };
   }
@@ -749,7 +756,8 @@
     if (inRisk === null && !exams.length) {
       return { inRisk: null, worstStage: null, treated: false, summary: "No se puede definir el riesgo: faltan EG o peso al nacer" };
     }
-    if (inRisk === false) return { inRisk: false, summary: "Fuera de riesgo (No aplica)" };
+    // Fuera de riesgo, pero con controles cargados igual (docs/14 PED-42): se informan.
+    if (inRisk === false && !exams.length) return { inRisk: false, summary: "Fuera de riesgo (No aplica)" };
     if (!exams.length) return { inRisk: true, worstStage: null, treated: false, summary: "Sin controles registrados (deuda de registro)" };
     let worst = exams[0];
     let treated = false;
@@ -758,7 +766,7 @@
       if (/láser|laser|anti-vegf|cirug/i.test(ex.treatment || "")) treated = true;
     }
     return {
-      inRisk: true,
+      inRisk: inRisk !== false,
       worstStage: Number(worst.stage),
       zone: worst.zone,
       plus: worst.plus,
@@ -1141,7 +1149,9 @@
     const bases = tpls.filter((t) => t.kind === "base");
     const chosen = bases.find((t) => t.id === a.indicationProfile);
     const byLevel = bases.find((t) => (t.levels || []).includes(p.sector));
-    const base = chosen || byLevel || null;
+    // Un modelo sin nivel (Ictericia, docs/14 PED-39) lleva su nombre como encabezado si no trae uno.
+    const picked = chosen || byLevel || null;
+    const base = picked && !(picked.levels || []).length ? withHeading(picked) : picked;
     const resp = hasRespiratorySupport(p);
     const modality = currentRespModality(p);
     // «Respiratorio» ya no pide soporte registrado (docs/13 PED-23): la indicación puede escribirse
@@ -1191,7 +1201,7 @@
   function withHeading(t) {
     const lines = String(t.text || "").split("\n").map((x) => x.trim()).filter(Boolean);
     if (!lines.length || isIndicationHeading(lines[0])) return t;
-    return Object.assign({}, t, { text: [`${t.name}:`, ...lines].join("\n") });
+    return Object.assign({}, t, { text: [`${t.name.replace(/^Modelo /, "")}:`, ...lines].join("\n") });
   }
 
   // ---------------------------------------------------------------------------
@@ -1234,8 +1244,10 @@
       .flatMap(([mod, secs]) => secs.flatMap((sec) => sec.fields.map((f) => ({ f, sec, mod }))));
   }
 
-  function sectionApplies(p, applies) {
+  // «offRoutine»: la sección se ofrece igual fuera de su contexto; existe si alguien la respondió.
+  function sectionApplies(p, applies, sec) {
     if (!applies) return true;
+    if (sec && sec.offRoutine && schemaRef() && sec.fields.some((f) => schemaRef().readField(p, f) !== "")) return true;
     const ga = num(p.gaWeeks);
     const bw = num(p.birthWeight);
     const active = p.status === "hospitalizado" || p.status === "ingreso_incompleto";
@@ -1270,8 +1282,8 @@
     ["iaas_episodios", "Episodios de IAAS", "Línea de IAAS", (p) => { const e = (p.hosp && p.hosp.iaasEpisodes) || []; return e.length ? e.length : p.hosp && p.hosp.iaasCoverage === "completa" ? 0 : ""; }],
     ["sepsis_tardia", "Sepsis tardía", "Episodio de IAAS con cuadro «Sepsis»", (p) => { const e = (p.hosp && p.hosp.iaasEpisodes) || []; return e.some((x) => x.syndrome === "Sepsis") ? "Sí" : p.hosp && p.hosp.iaasCoverage === "completa" ? "No" : ""; }],
     ["dias_antibioticos", "Días de antibióticos", "Suma de días de tratamiento de los episodios", deriveAntibioticDays],
-    ["rop_peor_estadio", "ROP · peor estadio", "Controles oftalmológicos (en riesgo: < 32 sem o ≤ 1.500 g)", (p) => { const r = deriveRopWorst(p); return r.inRisk === false ? "NA" : r.worstStage || (r.inRisk ? "SD" : ""); }],
-    ["rop_tratada", "ROP · tratada", "Algún control con tratamiento", (p) => { const r = deriveRopWorst(p); return r.inRisk === false ? "NA" : r.worstStage ? (r.treated ? "Sí" : "No") : ""; }],
+    ["rop_peor_estadio", "ROP · peor estadio", "Controles oftalmológicos (en riesgo: < 32 sem o ≤ 1.500 g)", (p) => { const r = deriveRopWorst(p); return r.inRisk === false && r.worstStage === undefined ? "NA" : r.worstStage || (r.inRisk ? "SD" : ""); }],
+    ["rop_tratada", "ROP · tratada", "Algún control con tratamiento", (p) => { const r = deriveRopWorst(p); return r.inRisk === false && r.worstStage === undefined ? "NA" : r.worstStage ? (r.treated ? "Sí" : "No") : ""; }],
     ["dias_npt", "Días de nutrición parenteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.complete || n.nptDays ? n.nptDays : ""; }],
     ["dia_inicio_enteral", "Día de inicio enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.enteralStartDay === null ? "" : n.enteralStartDay; }],
     ["dia_100cc_kg", "Día de 100 cc/kg/día enteral", "Línea de tiempo nutricional", (p) => { const n = deriveNutrition(p); return n.day100cc === null ? "" : n.day100cc; }],
@@ -1308,7 +1320,9 @@
   // Identificatorios que no salen en la exportación pseudonimizada.
   const IDENTIFYING = ["hc", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand",
     // Texto libre de la hipotermia: podría identificar.
-    "neuro.hypoStopReason", "neuro.rewarmingDetail"];
+    "neuro.hypoStopReason", "neuro.rewarmingDetail",
+    // Texto libre de las pesquisas.
+    "screenFeiNote", "screenOeaNote", "screenAbrNote"];
 
   function buildExportTable(patients, opts) {
     const anon = !!(opts && opts.anon);
@@ -1320,7 +1334,7 @@
     const rows = patients.map((p, idx) => {
       const lead = anon ? [`ANON-${String(idx + 1).padStart(4, "0")}`] : [p.id, p.fullName || ""];
       const prim = fields.map(({ f, sec }) => {
-        if (!sectionApplies(p, sec.applies) || (S && !S.conditionMet(p, f))) return "NA";
+        if (!sectionApplies(p, sec.applies, sec) || (S && !S.conditionMet(p, f))) return "NA";
         const v = cell(S ? S.readField(p, f) : "");
         if (f.type !== "date" || !v) return v;
         return anon ? `${String(v).slice(5, 7)}/${String(v).slice(0, 4)}` : fmtDate(v);
@@ -1674,7 +1688,9 @@
           "10. CONDICIÓN AL EGRESO",
           `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""} | Peso: ${valOrMissing(d.weightG, "g")} | Talla: ${valOrMissing(d.lengthCm, "cm")} | PC: ${valOrMissing(d.hcCm, "cm")}.`,
           `Alimentación: ${fieldText(p, "feeding")} | Oxígeno domiciliario: ${fieldText(p, "homeO2")}.`,
-          `Pesquisas: FEI ${fieldText(p, "screenFei")} · OEA ${fieldText(p, "screenOea")} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
+          `Pesquisas: FEI ${fieldText(p, "screenFei")} · OEA ${fieldText(p, "screenOea")}${d.screenAbr ? ` · ABR ${fieldText(p, "screenAbr")}` : ""} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
+          ...[["FEI", "screenFei"], ["OEA", "screenOea"], ["ABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
+            .map(([lab, k]) => `${lab}${d[`${k}Date`] ? ` del ${fmtDate(d[`${k}Date`])}` : ""}${d[`${k}Note`] ? `: ${d[`${k}Note`]}` : ""}.`),
           `Vacunas: BCG ${fieldText(p, "vacBcg", valOrMissing(d.vaccines))} · Hepatitis B ${fieldText(p, "vacHbv")}.`
         ];
 
@@ -1939,6 +1955,7 @@
     sexLabel,
     calcFenton2025,
     calcGrowth,
+    growthMoments,
     calcBirthSize,
     GROWTH_REF,
     SCORE_RULES,
@@ -1973,6 +1990,8 @@
     generateEpicrisisDraft,
     admissionNarrative,
     generateInternmentSummary,
+    supplementsLine,
+    sectionApplies,
     indicationsSheet,
     indicationsSection,
     patientAtCut,

@@ -242,6 +242,11 @@
   const JENSEN = ["Sin DBP", "Grado 1 · cánula ≤ 2 L/min", "Grado 2 · cánula > 2 L/min o soporte no invasivo",
     "Grado 3 · ventilación mecánica invasiva", "No evaluable"];
 
+  const NOT_DECEASED = { key: "condition", notEq: "Fallecido" };
+  const FEI_OPTIONS = ["Tomada · resultado normal", "Tomada · resultado alterado (en seguimiento)", "Tomada · sin resultado aún", "No tomada"];
+  const OEA_OPTIONS = ["Pasa ambos oídos", "No pasa oído derecho", "No pasa oído izquierdo", "No pasa ambos oídos · derivar a ORL", "Realizada en otro centro", "No realizada"];
+  const ABR_OPTIONS = ["Normal en ambos oídos", "Alterado · derivar a ORL", "Realizado · sin resultado aún", "No realizado"];
+
   const HOSP_SECTIONS = [
     // ---------- Respiratorio ----------
     {
@@ -371,19 +376,40 @@
       ]
     },
 
-    // ---------- Prematurez ----------
+    // ---------- Prematurez y screening (docs/14 PED-42) ----------
+    // offRoutine: fuera de < 32 sem o < 1.500 g se ofrece igual, sin contar como pendiente.
     {
-      id: "h-prem-labs", tab: "prematurez", applies: "preterm", title: "Exámenes quincenales del prematuro",
+      id: "h-prem-labs", tab: "prematurez", applies: "preterm", offRoutine: true, title: "Exámenes quincenales del prematuro",
       sub: "Días 15 a 120 (± 4 días): hemograma, metabolismo óseo, función renal, hígado y hierro",
       fields: [
         { key: "biweeklyLabs", scope: "h", label: "Registra los exámenes quincenales", type: "yesno", core: true }
       ]
     },
     {
-      id: "h-rop", tab: "prematurez", applies: "preterm", title: "Retinopatía del prematuro",
+      id: "h-rop", tab: "prematurez", applies: "preterm", offRoutine: true, title: "Retinopatía del prematuro",
       sub: "Los controles se cargan abajo; el peor estadio se calcula solo",
       fields: [
         { key: "ropScreening", scope: "h", label: "Evaluación de ROP realizada", type: "yesno", core: true }
+      ]
+    },
+    // FEI y OEA se guardaban con el egreso y conservan su clave y su lugar (scope "d"): cambia dónde se
+    // cargan, no el dato. dueAtDischarge: en un internado todavía no están pendientes.
+    {
+      id: "h-screening", tab: "prematurez", dueAtDischarge: true, title: "Pesquisas neonatales",
+      sub: "Pesquisa endócrino-metabólica (Ley 26.279) e hipoacusia (Ley 25.415). Se cargan acá una sola vez y se leen en el egreso",
+      fields: [
+        { key: "screenFei", scope: "d", rowStart: true, label: "Pesquisa endócrino-metabólica (FEI)", type: "select", core: true,
+          options: FEI_OPTIONS, showIf: NOT_DECEASED },
+        { key: "screenFeiDate", scope: "d", label: "Fecha de la FEI", type: "date", optional: true, showIf: { key: "screenFei", in: FEI_OPTIONS.slice(0, 3) } },
+        { key: "screenFeiNote", scope: "d", label: "Observaciones de la FEI", type: "text", optional: true, showIf: { key: "screenFei", in: FEI_OPTIONS } },
+        { key: "screenOea", scope: "d", rowStart: true, label: "Otoemisiones acústicas (OEA)", type: "select", core: true,
+          options: OEA_OPTIONS, showIf: NOT_DECEASED },
+        { key: "screenOeaDate", scope: "d", label: "Fecha de las OEA", type: "date", optional: true, showIf: { key: "screenOea", in: OEA_OPTIONS.slice(0, 5) } },
+        { key: "screenOeaNote", scope: "d", label: "Observaciones de las OEA", type: "text", optional: true, showIf: { key: "screenOea", in: OEA_OPTIONS } },
+        { key: "screenAbr", scope: "d", rowStart: true, label: "Potenciales auditivos (ABR)", type: "select", core: false,
+          options: ABR_OPTIONS, showIf: NOT_DECEASED },
+        { key: "screenAbrDate", scope: "d", label: "Fecha de los ABR", type: "date", optional: true, showIf: { key: "screenAbr", in: ABR_OPTIONS.slice(0, 3) } },
+        { key: "screenAbrNote", scope: "d", label: "Observaciones de los ABR", type: "text", optional: true, showIf: { key: "screenAbr", in: ABR_OPTIONS } }
       ]
     },
 
@@ -495,7 +521,7 @@
 
   // Egreso (scope "d" → p.discharge). Si la condición es «Fallecido» se abre la rama de
   // fallecimiento y se ocultan los datos que solo aplican a un egreso vivo.
-  const ALIVE = { key: "condition", notEq: "Fallecido" };
+  const ALIVE = NOT_DECEASED;
   const DISCHARGE_SECTIONS = [
     {
       id: "d-egreso", title: "Datos de egreso",
@@ -539,14 +565,8 @@
     },
     {
       id: "d-pesquisas", title: "Pesquisas y vacunas al alta",
-      sub: "Pesquisa neonatal (Ley 26.279), hipoacusia (Ley 25.415), cardiopatías, reflejo rojo y calendario nacional",
+      sub: "Cardiopatías, reflejo rojo y calendario nacional. FEI, OEA y ABR vienen de «Prematurez y screening»",
       fields: [
-        { key: "screenFei", scope: "d", label: "Pesquisa endócrino-metabólica (FEI)", type: "select", core: true,
-          options: ["Tomada · resultado normal", "Tomada · resultado alterado (en seguimiento)", "Tomada · sin resultado aún", "No tomada"],
-          showIf: ALIVE },
-        { key: "screenOea", scope: "d", label: "Otoemisiones acústicas (OEA)", type: "select", core: true,
-          options: ["Pasa ambos oídos", "No pasa oído derecho", "No pasa oído izquierdo", "No pasa ambos oídos · derivar a ORL", "Realizada en otro centro", "No realizada"],
-          showIf: ALIVE },
         { key: "screenOximetry", scope: "d", label: "Oximetría de pulso pre y posductal", type: "select", core: true,
           options: ["Normal", "Alterada · derivar a cardiología", "No realizada"], showIf: ALIVE },
         { key: "screenRedReflex", scope: "d", label: "Reflejo rojo", type: "select", core: true,

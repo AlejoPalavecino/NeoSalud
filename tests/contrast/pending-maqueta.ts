@@ -1,0 +1,57 @@
+import { expect } from "vitest";
+import { ALL_FIELDS } from "@/clinical-schema";
+
+// Cambios de la maqueta que esperan la validación del médico y todavía no están en el producto
+// (docs/14 PED-39 y PED-42; tablero maqueta-pedidos-reunion-diciembre, TASK-011). Se descuentan de la
+// maqueta con nombre propio y todo lo demás se sigue comparando igual. Al llevarlos a src/ se borra
+// este archivo: assertStillPending falla para que no quede tapando diferencias.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+/** Columnas de las pesquisas que solo existen en la maqueta. */
+const NEW_FIELDS = [
+  "screenFeiDate",
+  "screenFeiNote",
+  "screenOeaDate",
+  "screenOeaNote",
+  "screenAbr",
+  "screenAbrDate",
+  "screenAbrNote",
+];
+/** Pesquisas que la maqueta mudó del egreso a «Prematurez y screening». */
+const MOVED_FIELDS = ["screenFei", "screenOea"];
+export const SCREENING_SECTION = "h-screening";
+
+export function assertStillPending() {
+  const inProduct = ALL_FIELDS.map((x: any) => x.field?.key ?? x.f?.key ?? x.key);
+  expect(inProduct, "ALL_FIELDS expone las claves").toContain("screenFei");
+  expect(
+    inProduct.filter((k: string) => NEW_FIELDS.includes(k)),
+    "el producto ya tiene las pesquisas: borrar pending-maqueta.ts",
+  ).toEqual([]);
+}
+
+/** Exportación de la maqueta sin las columnas nuevas y con FEI y OEA en su lugar anterior. */
+export function exportWithoutPending(table: {
+  headers: [string, string][];
+  rows: unknown[][];
+  derived: any;
+}) {
+  const keys = table.headers.map((h) => h[0]);
+  const order = keys.map((_, i) => i).filter((i) => ![...NEW_FIELDS, ...MOVED_FIELDS].includes(keys[i]!));
+  const at = order.findIndex((i) => keys[i] === "screenOximetry");
+  order.splice(at, 0, ...MOVED_FIELDS.map((k) => keys.indexOf(k)));
+  return {
+    derived: table.derived,
+    headers: order.map((i) => table.headers[i]!),
+    rows: table.rows.map((r) => order.map((i) => r[i])),
+  };
+}
+
+/** Encabezado que la maqueta suma al modelo Ictericia, en el único paciente ficticio que lo usa. */
+export function draftWithoutPending(patientId: string, lines: string[]) {
+  if (patientId !== "NEO-2026-000012") return lines;
+  expect(lines.filter((l) => l === "6.1 Ictericia:")).toHaveLength(1);
+  return lines.filter((l) => l !== "6.1 Ictericia:");
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
