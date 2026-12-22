@@ -1,6 +1,6 @@
 # Roadmap del producto
 
-Estado al 02/12/2026 (actualizado al cerrar la etapa 6). Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
+Estado al 22/12/2026. Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
 
 Cada etapa se cierra cuando corre en una computadora local con datos ficticios y coincide con la maqueta. La VPS (HostGator, San Pablo) se prepara al final.
 
@@ -13,7 +13,7 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | 4 | Hospitalización | ✅ Terminada | «Hospitalización y epicrisis» con lista y resumen; pestañas por sistema con avance; las 7 cronologías con tabla, resumen calculado, cobertura, avisos y editor; evaluación nutricional y exámenes quincenales |
 | 5 | Egreso y epicrisis | ✅ Terminada | Datos de egreso con ramas; epicrisis generada desde la internación, editable y con desfasaje; lo que falta para firmar y lo sin responder con enlace; firma con 2FA que cierra la internación (Egresado o Fallecido, cuna libre); enmienda, versiones y PDF |
 | 6 | Estadísticas, exportación e importación | ✅ Terminada | Estadísticas con filtros y 7 pestañas, cada tasa con su denominador y separando «fuera de riesgo» de «dato pendiente»; Excel Maestro de 7 hojas, CSV, CSV pseudonimizado, JSON y diccionario; importación de planillas Excel con barrera de 3 identificadores y bandeja de revisión |
-| 7 | Puesta en producción | ⏳ Al final | VPS HostGator, HTTPS, backups probados, revisión de seguridad, usuarios reales, capacitación |
+| 7 | Puesta en producción | 🟡 Preparada; falta la VPS | Listo y ensayado: despliegue con vuelta atrás, HTTPS, backups cifrados con restauración probada, endurecimiento y revisión de seguridad ([guía](./guia-produccion.md)). Falta: contratar la VPS, usuarios reales, capacitación y aprobar el [plan de contingencia](./plan-contingencia.md) |
 
 ## Etapa 1 en detalle
 
@@ -37,3 +37,4 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | 4 preguntas sobre definiciones de DBP y 2 sobre tasas de IAAS | Médico | Clasificación de DBP y densidades de incidencia definitivas |
 | Lista de financiadores y plantillas de indicaciones | Médico | Catálogos reales (docs/09 §13.2) |
 | Conformidad con alojar los datos en Brasil | Hospital | Carga de datos reales (etapa 7) |
+| VPS, dominio y almacenamiento externo para backups | Hospital | Instalar preprod y prod (etapa 7) |

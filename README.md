@@ -2,7 +2,7 @@
 
 Sistema de control clínico y gestión para Servicios de Neonatología / UCIN.
 
-> **Estado (02/12/2026):** producto con las etapas 0 a 6 terminadas, en pruebas en computadoras locales con **datos ficticios** ([roadmap](docs/roadmap.md)). Falta la puesta en producción (etapa 7). No contiene ni debe contener datos reales de pacientes.
+> **Estado (22/12/2026):** producto con las etapas 0 a 6 terminadas, en pruebas en computadoras locales con **datos ficticios** ([roadmap](docs/roadmap.md)). La puesta en producción (etapa 7) está preparada y ensayada; falta contratar la VPS ([guía](docs/guia-produccion.md)). No contiene ni debe contener datos reales de pacientes.
 
 ## Maqueta navegable
 
