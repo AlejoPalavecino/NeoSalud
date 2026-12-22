@@ -1,7 +1,8 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/server/db/client";
-import { env } from "@/server/env";
+import { env, isServerEnv } from "@/server/env";
+import { validIp } from "./security-log";
 import { createAuthService, type Client, type CurrentSession } from "./service";
 
 // Puente entre el servicio de autenticación y Next (cookies, encabezados, redirecciones).
@@ -12,10 +13,7 @@ export const SESSION_COOKIE = "neosalud_session";
 export const DEVICE_COOKIE = "neosalud_device";
 
 function secureCookies(): boolean {
-  const override = process.env.COOKIE_SECURE;
-  if (override === "true") return true;
-  if (override === "false") return false;
-  return env().NEOSALUD_ENV === "preprod" || env().NEOSALUD_ENV === "prod";
+  return env().COOKIE_SECURE ?? isServerEnv(env().NEOSALUD_ENV);
 }
 
 export async function setSessionCookie(token: string) {
@@ -46,12 +44,14 @@ export async function readDeviceCookie() {
   return (await cookies()).get(DEVICE_COOKIE)?.value ?? null;
 }
 
-/** IP y navegador del pedido. La IP de X-Forwarded-For solo se usa detrás del proxy propio (TRUST_PROXY=true). */
+/**
+ * IP y navegador del pedido. La IP sale de X-Forwarded-For solo detrás del proxy propio
+ * (TRUST_PROXY=true): sin él, cualquiera podría inventar ese encabezado y esquivar el límite por IP.
+ */
 export async function currentClient(): Promise<Client> {
   const h = await headers();
-  const forwarded = process.env.TRUST_PROXY === "true" ? h.get("x-forwarded-for") : null;
-  const ip = forwarded?.split(",").at(-1)?.trim() || h.get("x-real-ip") || null;
-  return { ip, userAgent: h.get("user-agent") };
+  const forwarded = env().TRUST_PROXY ? h.get("x-forwarded-for") : null;
+  return { ip: validIp(forwarded?.split(",").at(-1)), userAgent: h.get("user-agent") };
 }
 
 export async function currentSession(): Promise<CurrentSession | null> {
