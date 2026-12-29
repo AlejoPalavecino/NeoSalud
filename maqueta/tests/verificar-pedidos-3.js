@@ -64,7 +64,8 @@ const epi = E.generateEpicrisisDraft(sup);
 ok("epicrisis: solo los suplementos registrados", epi.includes("Suplementos: hierro (DDV 28), vitaminas A-C-D (DDV 14)."));
 ok("epicrisis: calcio vacío no aparece como 0", !/calcio/.test(epi.split("Suplementos:")[1].split("\n")[0]));
 const none = D.createBlankPatient({ id: "FICT-SUP2", fullName: "Ficticio", birthDate: "2026-11-01", admitDate: "2026-11-01" });
-ok("epicrisis sin suplementos: lo dice", E.generateEpicrisisDraft(none).includes("Suplementos: sin inicio registrado."));
+ok("resumen sin suplementos: lo dice", E.generateInternmentSummary(none, "2026-11-22").includes("Suplementos: sin inicio registrado."));
+ok("epicrisis sin suplementos: no los nombra (docs/16 PED-57)", !/Suplementos/.test(E.generateEpicrisisDraft(none)));
 
 // ---- Corte 2 · PED-23 (Respiratorio sin habilitación, D25) y PED-24 (6.1–6.5 y guiones, D26) ----
 const TPLS = D.createSeedState().indicationTemplates;
@@ -117,7 +118,8 @@ const neu = (neuro, studies, extra) => {
   p.hosp = Object.assign(p.hosp || {}, { neuro: Object.assign({}, neuro), neuroImaging: (studies || []).map((r, i) => Object.assign({ id: `n${i}` }, r)) }, extra || {});
   return p;
 };
-const sec8 = (p, cut) => (cut ? E.generateInternmentSummary(p, cut) : E.generateEpicrisisDraft(p)).split("8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA\n")[1].split("\n\n")[0].split("\n");
+// Frases completas, con «sin responder»: las del resumen. Las de la epicrisis, en verificar-pedidos-7.js.
+const sec8 = (p, cut) => (cut ? E.generateInternmentSummary(p, cut) : E.generateEpicrisisDraft(p, { complete: true })).split("8. EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA\n")[1].split("\n\n")[0].split("\n");
 const COMPLETA = "Completa (72 h según protocolo)";
 const INTERR = "Interrumpida antes de las 72 h";
 const hypo = (n) => sec8(neu(Object.assign({ therapeuticHypothermia: "Sí" }, n))).find((l) => l.startsWith("Recibe"));

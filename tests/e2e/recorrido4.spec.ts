@@ -92,10 +92,10 @@ test("recorrido 4: epicrisis del prematuro extremo igual a la maqueta, editada y
       },
     };
   }
-  const expected = epicrisisWithOldNames(String(m.engine.generateEpicrisisDraft(base))).replaceAll(
-    "_____",
-    SEEDED,
-  );
+  // «complete»: el producto todavía no tiene la epicrisis concisa (docs/16 PED-57).
+  const expected = epicrisisWithOldNames(
+    String(m.engine.generateEpicrisisDraft(base, { complete: true })),
+  ).replaceAll("_____", SEEDED);
   expect(lines(got)).toEqual(lines(expected));
 
   // Edición a mano: se guarda sola.

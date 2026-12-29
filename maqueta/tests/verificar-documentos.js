@@ -15,13 +15,16 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 const seed = D.createSeedState();
 const patients = seed.patients;
 patients.forEach((p) => { p.hosp = p.hosp || {}; TL.upgradeRecords(p); TL.seedSeries(p); D.ensureCareFields(p, E.REF_DATE); });
+// El armado completo (con «sin responder») es el del resumen de internación; la epicrisis concisa se
+// verifica en verificar-pedidos-7.js.
+const complete = (p) => E.generateEpicrisisDraft(p, { complete: true });
 const section3 = (text) => text.split("3. MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL\n")[1].split("\n4. EVOLUCIÓN")[0];
 
 // 1) PED-17 · con ingreso firmado, el punto 3 es el texto del ingreso (1 a 5) sin «6. INDICACIONES».
 const signed = clone(patients[0]);
 const admText = E.generateAdmissionDraft(signed, seed.indicationTemplates).replace("Estado general y piel: _____", "Estado general y piel: activo, rosado");
 signed.admissionDraft = { text: admText, validated: true, validatedBy: "Dra. Ficticia", validatedAt: "2026-11-02 10:00" };
-const s3 = section3(E.generateEpicrisisDraft(signed));
+const s3 = section3(complete(signed));
 check(s3.includes("Tomado del ingreso firmado el 02/11/2026 10:00 por Dra. Ficticia."), "punto 3 dice de dónde sale el texto");
 check(s3.includes("Estado general y piel: activo, rosado"), "punto 3 conserva lo que el médico escribió en el ingreso");
 for (const [n, t] of [[1, "ANTECEDENTES MATERNOS"], [2, "PARTO Y RECEPCIÓN"], [3, "ANAMNESIS"], [4, "EXAMEN FÍSICO DE INGRESO"], [5, "DIAGNÓSTICOS DE INGRESO"]]) {
@@ -39,19 +42,19 @@ check(dxLines.length > 1 && dxLines.every((l) => s3.split("\n").includes(l)), "l
 check(!/^3\.[2-9] P\d/m.test(s3), "ningún diagnóstico se convierte en «3.N»");
 const typed = clone(signed);
 typed.admissionDraft.text = admText.replace("Neurológico: _____", "Neurológico:\n1. Hipotonía leve");
-check(section3(E.generateEpicrisisDraft(typed)).split("\n").includes("1. Hipotonía leve"), "una línea numerada escrita por el médico queda tal cual");
+check(section3(complete(typed)).split("\n").includes("1. Hipotonía leve"), "una línea numerada escrita por el médico queda tal cual");
 
 // 2) PED-17 · sin ingreso firmado, frases fijas con los datos; lo no registrado dice «sin responder».
 const draft = clone(patients[0]);
 draft.admissionDraft = { text: admText, validated: false };
-const n3 = section3(E.generateEpicrisisDraft(draft));
+const n3 = section3(complete(draft));
 check(!n3.includes("Tomado del ingreso"), "un borrador de ingreso no se copia");
 check(/^Paciente de sexo (femenino|masculino) que nace por /.test(n3), `párrafo narrativo: ${n3.slice(0, 80)}`);
 const empty = clone(patients[0]);
 Object.assign(empty, { sex: "", gaWeeks: "", gaDays: "", birthWeight: "" });
 Object.assign(empty.admission, { deliveryType: "", resuscitation: "", apgar1: "", apgar5: "", diagnoses: [] });
 empty.admissionDraft = { validated: false };
-const e3 = section3(E.generateEpicrisisDraft(empty));
+const e3 = section3(complete(empty));
 for (const t of ["de sexo sin responder", "tipo sin responder", "edad gestacional sin responder", "peso al nacer sin responder", "Reanimación en sala de partos: sin responder", "Apgar: sin responder", "Motivo de ingreso: sin responder"]) {
   check(e3.includes(t), `sin datos, el párrafo dice «${t}»`);
 }
@@ -59,7 +62,7 @@ check(!/\bNo requiere|normal\b/i.test(e3), "sin datos no afirma normalidad ni «
 // Un ingreso firmado cuyo texto ya no tiene los títulos vuelve a las frases fijas.
 const edited = clone(signed);
 edited.admissionDraft.text = "Texto libre sin títulos";
-check(/^Paciente de sexo/.test(section3(E.generateEpicrisisDraft(edited))), "ingreso firmado sin títulos: frases fijas");
+check(/^Paciente de sexo/.test(section3(complete(edited))), "ingreso firmado sin títulos: frases fijas");
 
 // 3) PED-19 · resumen sin alta: no tiene egreso, lleva la leyenda y respeta la fecha de corte.
 const inpatient = patients.find((p) => p.status === "hospitalizado" && (p.hosp.respEvents || []).length > 1);

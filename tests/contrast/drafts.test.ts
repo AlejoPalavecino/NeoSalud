@@ -29,8 +29,10 @@ describe("contraste con la maqueta: borradores", () => {
     expect(lines(admissionWithoutCodes(adm))).toEqual(
       lines(maqueta.engine.generateAdmissionDraft(p, templates)),
     );
+    // El producto todavía arma la epicrisis completa: se compara con ese armado de la maqueta hasta que
+    // tome la concisa (docs/16 PED-57). Ahí se saca «complete».
     expect(lines(generateEpicrisisDraft(rec, "2026-11-22"))).toEqual(
-      lines(epicrisisWithOldNames(maqueta.engine.generateEpicrisisDraft(p))),
+      lines(epicrisisWithOldNames(maqueta.engine.generateEpicrisisDraft(p, { complete: true }))),
     );
   });
 

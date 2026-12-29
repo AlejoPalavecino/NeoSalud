@@ -24,6 +24,7 @@ Base documental de arquitectura, producto, UX/UI y decisiones técnicas para **N
 | [12 · Pedidos del médico, segunda tanda](./12-pedidos-medico-diciembre-2.md) | Devolución del 10/12: diagnósticos por pestaña, eventos de cardio/neuroimagen/metabólico, hematología, epicrisis narrativa, resumen sin alta, ingreso en Word y hoja de indicaciones para enfermería y farmacia. | Decisiones D8–D13 aprobadas · 2 pendientes del médico |
 | [14 · Pedidos del médico: reunión y archivos](./14-pedidos-medico-reunion-diciembre.md) | Lista de la reunión: modificar, crear y eliminar (PED-33 a 45); preguntas para validar. | En la maqueta · preguntas respondidas |
 | [15 · Respuestas del médico](./15-respuestas-medico-diciembre.md) | Respuestas del 28/12 y pedidos nuevos (PED-46 a 56): dosis, peso de trabajo, hoja de indicaciones y logo del hospital, pesquisas, Obstetricia; preguntas P17 a P25 y plan. | En la maqueta · a validar con el médico |
+| [16 · Epicrisis concisa e indicaciones al alta](./16-epicrisis-concisa-e-indicaciones-al-alta.md) | Pedidos del 29/12 (PED-57 y 58): epicrisis solo con lo positivo, botón y hoja de indicaciones al alta, y preguntas que quedan |
 | [Roadmap](./roadmap.md) | Por dónde va el producto, qué falta y qué está bloqueado. | Vigente |
 | [Guía de instalación local](./guia-instalacion-local.md) | Cómo correr el producto en una computadora con Docker, usuarios de prueba y 2FA de demostración. | Disponible |
 | [Guía de pruebas (QA / QC)](./guia-pruebas-qa.md) | Plan de pruebas por pantalla para una PC local: persistencia, permisos, cálculos, importación y exportación, y cómo anotar hallazgos. | Disponible |
@@ -38,7 +39,7 @@ Base documental de arquitectura, producto, UX/UI y decisiones técnicas para **N
 ## Principios innegociables del proyecto
 
 1. **Dato clínico único:** cada hecho se registra una sola vez; de ahí derivan ingresos, epicrisis, resúmenes por sistema, tasas y exportaciones.
-2. **Honestidad determinística (sin IA en Fase 1):** el sistema nunca rellena omisiones como «normal». Lo no consignado se informa como tal.
+2. **Honestidad determinística (sin IA en Fase 1):** el sistema nunca rellena omisiones como «normal». Lo no consignado se informa como tal en la ficha; la epicrisis lleva solo lo positivo y aclara al pie que lo que no figura no está descartado (docs/16).
 3. **Cero datos huérfanos:** al cambiar una respuesta condicional en un formulario, las subramas ocultas se descartan de manera limpia y auditada.
 4. **Firma médica humana:** los borradores generados no validan ingresos ni egresos automáticamente; cualquier edición posterior en la ficha dispara aviso de desfasaje.
 5. **Rigor epidemiológico:** todo indicador separa explícitamente *Dato*, *No aplica (fuera de riesgo)* y *En riesgo sin dato (deuda de registro)*.

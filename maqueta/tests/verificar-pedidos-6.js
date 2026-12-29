@@ -118,9 +118,9 @@ eq("ampliada: Sí o No, no obligatoria", [field("screenFeiExt").type, field("scr
   const p = baby();
   Object.assign(p.discharge, { condition: "Alta a domicilio", screenFei: "Tomada · resultado normal", screenOea: "Pasa ambos oídos" });
   const line = () => E.generateEpicrisisDraft(p).split("\n").find((l) => l.startsWith("Pesquisas:"));
-  ok("epicrisis: lo no respondido de ampliada y AABR no se nombra", line().startsWith("Pesquisas: endocrino-metabólica Tomada · resultado normal · EOA Pasa ambos oídos · Oximetría"));
+  eq("epicrisis: lo no respondido no se nombra", line(), "Pesquisas: endocrino-metabólica Tomada · resultado normal · EOA Pasa ambos oídos.");
   Object.assign(p.discharge, { screenFeiExt: "Sí", screenAbr: "No pasa / refiere" });
-  ok("epicrisis: ampliada y AABR", line().includes("· ampliada Sí · EOA Pasa ambos oídos · AABR No pasa / refiere ·"));
+  ok("epicrisis: ampliada y AABR", line().includes("· ampliada Sí · EOA Pasa ambos oídos · AABR No pasa / refiere."));
 }
 
 // ---- PED-54 · ingreso sin códigos ----

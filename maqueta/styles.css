@@ -3000,7 +3000,10 @@ input[type="file"] { max-width: 100%; }
 .dx-suggest { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
 .dx-suggest .field-hint { flex-basis: 100%; }
 
-/* PED-18: barra «Usar plantilla» de indicaciones al alta. */
+/* PED-18 y PED-58: barra y hoja de indicaciones al alta. */
+.dis-ind-edit { margin-bottom: 12px; }
+.dis-ind-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; margin-top: 6px; }
+.dis-ind-issues ul { margin: 0 0 12px; padding-left: 18px; color: var(--warn-ink); font-size: var(--fs-sm); }
 .tpl-use-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: -8px 0 16px; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 13px; }
 .doc-preview { background: #fff; border: 1px solid var(--border-strong); padding: 20px; font-family: var(--font-mono); font-size: 12.5px; line-height: 1.6; white-space: pre-wrap; max-height: 60vh; overflow: auto; }
 /* Hoja de paro y vademécum (docs/14) */
