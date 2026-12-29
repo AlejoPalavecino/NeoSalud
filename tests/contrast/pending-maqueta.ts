@@ -73,13 +73,6 @@ export function admissionWithoutCodes(text: string) {
     .replace(/^(\d+\. .+?) · SNOMED CT [^·\n]+ · CIE-10 [^·\n]+$/gm, "$1");
 }
 
-/** Epicrisis de la maqueta con los nombres anteriores de las pesquisas y sin la ampliada (PED-53). */
-export const epicrisisWithOldNames = (text: string) =>
-  text.replace(
-    /^Pesquisas: endocrino-metabólica (.+?)(?: · ampliada [^·]+)? · EOA (.+)$/m,
-    "Pesquisas: FEI $1 · OEA $2",
-  );
-
 /** Hoja de indicaciones del producto sin el aviso de formato provisorio, que la maqueta ya no lleva (PED-51). */
 export function sheetWithoutPending(sheet: string | null) {
   if (sheet === null) return null;

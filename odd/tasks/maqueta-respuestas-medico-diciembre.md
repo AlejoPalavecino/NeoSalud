@@ -67,6 +67,6 @@
 - **State:** BLOCKED
 - **Depends on:** TASK-006
 - **Owner:** orchestrator
-- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` borrado y contraste completo en verde. Incluye corregir la velocidad de talla y CC en `src/clinical-engine/series.ts` (ver TASK-004).
+- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` y `pending-epicrisis.ts` borrados y contraste completo en verde. Incluye corregir la velocidad de talla y CC en `src/clinical-engine/series.ts` (ver TASK-004).
 - **Evidence:** pending
 - **Blocker:** validación médica de la maqueta. Reemplaza a TASK-011 de `maqueta-pedidos-reunion-diciembre.md`.

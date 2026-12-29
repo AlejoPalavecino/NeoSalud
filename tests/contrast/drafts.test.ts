@@ -5,7 +5,8 @@ import {
   generateInternmentSummary,
   indicationsSheet,
 } from "@/clinical-engine/drafts";
-import { admissionWithoutCodes, epicrisisWithOldNames, sheetWithoutPending } from "./pending-maqueta";
+import { epicrisisWithOldNames } from "./pending-epicrisis";
+import { admissionWithoutCodes, sheetWithoutPending } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta: borradores de ingreso y epicrisis de los 30 pacientes ficticios, línea por

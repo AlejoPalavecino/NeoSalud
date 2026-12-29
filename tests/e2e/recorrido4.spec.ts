@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { generate } from "otplib";
 import { DEMO_PASSWORD, DEMO_TOTP_SECRET } from "../../prisma/demo-users";
 import { loadMaqueta, prepareLikeApp } from "../contrast/maqueta";
+import { epicrisisWithOldNames } from "../contrast/pending-epicrisis";
 import { login } from "./helpers";
 
 // Recorrido 4 de docs/02: epicrisis sin redactar de cero. Prematuro extremo de la cohorte ficticia
@@ -91,7 +92,10 @@ test("recorrido 4: epicrisis del prematuro extremo igual a la maqueta, editada y
       },
     };
   }
-  const expected = String(m.engine.generateEpicrisisDraft(base)).replaceAll("_____", SEEDED);
+  const expected = epicrisisWithOldNames(String(m.engine.generateEpicrisisDraft(base))).replaceAll(
+    "_____",
+    SEEDED,
+  );
   expect(lines(got)).toEqual(lines(expected));
 
   // Edición a mano: se guarda sola.
