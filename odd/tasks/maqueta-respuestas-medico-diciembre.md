@@ -1,0 +1,71 @@
+# Feature: Maqueta · Respuestas del médico (28/12/2026)
+
+- **Spec:** docs/15-respuestas-medico-diciembre.md
+- **Design:** #diseno-tecnico
+- **Approval:** pedido directo de la conversación del 29/12/2026: analizar, planificar y desarrollar en la maqueta
+
+## Diseno tecnico
+
+- Solo `maqueta/`. El producto se pone al día después de validar (TASK-007).
+- El peso de trabajo es una función pura de `arrest.js`; la usan la hoja de paro, la de indicaciones y Nutrición. Se guarda en `hosp.workWeights` (historial, no se pisa).
+- La hoja de indicaciones se arma una sola vez como modelo de filas (`xlsx.js`) y de ahí salen el Excel y la versión imprimible.
+- Las claves guardadas no cambian (`screenFei`, `screenOea`, `screenAbr`): cambia lo que se ve.
+- El rol de Obstetricia suma dos permisos, «Cargar recepciones» y «Ver historias clínicas». Los roles existentes los tienen según lo que ya podían hacer.
+
+## Tasks
+
+### TASK-001 — Hoja de paro: correcciones, peso de trabajo y formato (PED-46, 47, 48)
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §3, filas 46 a 48.
+- **Evidence:** pending
+- **Blocker:** none
+
+### TASK-002 — Logo e institución (PED-49)
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §3, fila 49.
+- **Evidence:** pending
+- **Blocker:** none
+
+### TASK-003 — Indicaciones: textos y hoja del servicio (PED-50, 51)
+- **State:** TODO
+- **Depends on:** TASK-001, TASK-002
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §3, filas 50 y 51.
+- **Evidence:** pending
+- **Blocker:** none
+
+### TASK-004 — Nutrición, pesquisas y texto del ingreso (PED-52, 53, 54)
+- **State:** TODO
+- **Depends on:** TASK-001
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §3, filas 52 a 54.
+- **Evidence:** pending
+- **Blocker:** none
+
+### TASK-005 — Obstetricia y foto de Recepciones (PED-55, 56)
+- **State:** TODO
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §3, filas 55 y 56.
+- **Evidence:** pending
+- **Blocker:** none
+
+### TASK-006 — Cerrar las preguntas que quedan
+- **State:** BLOCKED
+- **Depends on:** TASK-001, TASK-003, TASK-004, TASK-005
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §5 sin preguntas abiertas.
+- **Evidence:** pending
+- **Blocker:** respuestas del médico (P17 a P24) y decisión de Alejo sobre la foto (P25).
+
+### TASK-007 — Llevar PED-33 a PED-56 al producto
+- **State:** BLOCKED
+- **Depends on:** TASK-006
+- **Owner:** orchestrator
+- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` borrado y contraste completo en verde.
+- **Evidence:** pending
+- **Blocker:** validación médica de la maqueta. Reemplaza a TASK-011 de `maqueta-pedidos-reunion-diciembre.md`.
