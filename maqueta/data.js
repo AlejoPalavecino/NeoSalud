@@ -79,6 +79,8 @@
 
   // Permisos que administra la jefatura (docs/08 §2) y para qué sirve cada rol.
   const PERMISSIONS = [
+    ["viewClinical", "Ver historias clínicas", "Inicio, fichas, estadísticas y exportación"],
+    ["receptions", "Cargar recepciones", "Libro de recepción de nacimientos"],
     ["createPatient", "Ingresar pacientes", "Alta rápida y ficha de ingreso"],
     ["editClinical", "Cargar datos clínicos", "Ficha, sistemas, cronologías y egreso"],
     ["signDraft", "Firmar", "Validar ingresos y epicrisis"],
@@ -92,6 +94,7 @@
     guardia: "Ingresa y evoluciona pacientes en la guardia; firma, sin exportar la base completa.",
     residente: "Carga ingresos y evoluciones; las firma un médico de planta o de guardia.",
     enfermeria: "Ingresa pacientes y registra soporte, accesos, transfusiones y controles; no firma.",
+    obstetricia: "Carga las recepciones de los nacimientos. No ve historias clínicas ni interna.",
     direccion: "Consulta historias, tableros y estadísticas sin modificar nada."
   };
   // Nombre de cada rol (la función, no la persona) y orden en que se muestran.
@@ -101,17 +104,21 @@
     guardia: "Guardia médica",
     residente: "Residencia",
     enfermeria: "Enfermería",
+    obstetricia: "Obstetricia",
     direccion: "Dirección · solo consulta"
   };
-  const ROLE_ORDER = ["jefatura", "planta", "guardia", "residente", "enfermeria", "direccion"];
+  const ROLE_ORDER = ["jefatura", "planta", "guardia", "residente", "enfermeria", "obstetricia", "direccion"];
 
   // Usuarios iniciales además de los perfiles de demostración.
   const EXTRA_USERS = [
     { id: "u-residente", name: "Dra. Sofía Ruiz", matricula: "MN 175.033", initials: "SR", roleId: "residente", active: true },
-    { id: "u-enfermeria-2", name: "Lic. Ana Paz", matricula: "ME 51.877", initials: "AP", roleId: "enfermeria", active: true }
+    { id: "u-enfermeria-2", name: "Lic. Ana Paz", matricula: "ME 51.877", initials: "AP", roleId: "enfermeria", active: true },
+    { id: "u-obstetricia", name: "Dra. Julia Ferreyra", matricula: "MN 151.204", initials: "JF", roleId: "obstetricia", active: true }
   ];
   const EXTRA_ROLES = [
-    { id: "residente", label: "Residente", permissions: { createPatient: true, editClinical: true, signDraft: false, importFiles: false, exportFull: false, admin: false } }
+    { id: "residente", label: "Residente", permissions: { createPatient: true, editClinical: true, signDraft: false, importFiles: false, exportFull: false, admin: false } },
+    // docs/15 PED-55: solo Recepciones.
+    { id: "obstetricia", label: "Obstetricia", permissions: { viewClinical: false, receptions: true, createPatient: false, editClinical: false, signDraft: false, importFiles: false, exportFull: false, admin: false } }
   ];
 
   // Niveles de cuidado (no sectores físicos): el bebé se clasifica por lo que requiere y cambia
@@ -303,11 +310,22 @@
       "Interconsultas: _____.",
       "Pendientes: _____."
     ].join("\n") },
-    // docs/14 PED-39: modelo, no complemento. Sin nivel: no se propone solo.
-    { id: "tpl-icter", kind: "base", name: "Modelo Ictericia", example: true, confirm: true, active: true, text: [
-      "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
-      "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
-      "Hidratación y lactancia frecuente; control de peso y diuresis."
+    // Texto del médico del 28/12/2026 (docs/15 PED-50). Solo para quien ingresa por ictericia, siempre en
+    // cuidados básicos: no se ofrece en UCI ni UTI (onlyLevels) y no se propone solo (sin levels).
+    { id: "tpl-icter", kind: "base", onlyLevels: ["CE"], name: "Modelo Ictericia", active: true, text: [
+      "FEN (fluidos, electrolitos y nutrición):",
+      "Pecho a libre demanda y/o complemento con LH extraída / fórmula _____, _____ ml cada _____ h.",
+      "Apoyo y evaluación de lactancia.",
+      "Cuidados de enfermería y fototerapia:",
+      "Cuna; mantener ambiente térmico neutro.",
+      "Fototerapia LED según protocolo del servicio. Registrar hora de inicio: _____.",
+      "Decúbito supino, máxima superficie cutánea expuesta y protección ocular.",
+      "Control de temperatura y signos vitales cada _____ h.",
+      "Registro de alimentación, diuresis y deposiciones; peso al ingreso y diario.",
+      "Pausas breves para alimentación, higiene y contacto familiar, según situación clínica.",
+      "Exámenes e interconsultas:",
+      "Control de bilirrubinemia a las 6 h de iniciada la fototerapia; posteriores cada 6–12 h, según respuesta.",
+      "Otros estudios / interconsultas: _____."
     ].join("\n") },
     // «Respiratorio» no tiene texto propio: suma el bloque de la modalidad actual del paciente.
     { id: "tpl-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", active: true, text: "" },
@@ -316,10 +334,9 @@
       "A/C con VG _____ ml/kg; PEEP _____ cmH2O; PIM máxima _____ cmH2O; FR _____/min; Ti _____ s; flujo 6 l/min; FiO2 para saturación objetivo.",
       "Alarmas: VMR máximo _____ l/min; VMR mínimo _____ l/min; FR >_____/min."
     ].join("\n") },
-    // docs/14 PED-38: cada soporte es una opción. El Word del servicio trae una sola línea para CPAP y
-    // NIPPV: se copia igual en los dos y el médico borra lo que no corresponda. Alta frecuencia y halo
-    // no están en el Word: quedan a completar, sin inventar parámetros. Halo se elige a mano: un «O2»
-    // registrado no dice si fue por halo.
+    // docs/14 PED-38: cada soporte es una opción. El servicio usa una sola línea para CPAP y NIPPV: se
+    // copia igual en los dos y el médico borra lo que no corresponda (docs/15 P21). De alta frecuencia
+    // no mandó texto: queda a completar, sin inventar parámetros (P22). El halo está en desuso (PED-50).
     { id: "tpl-resp-vafo", kind: "resp-block", modalities: ["VAFO"], name: "Respiratorio · Alta frecuencia (VAFO)", confirm: true, active: true, text: [
       "Soporte respiratorio · Alta frecuencia (VAFO):",
       "Parámetros: _____."
@@ -340,10 +357,6 @@
       "Soporte respiratorio · Naricera de bajo flujo:",
       "Flujo _____ l/min; FiO2 para saturación objetivo."
     ].join("\n") },
-    { id: "tpl-resp-halo", kind: "resp-block", modalities: [], name: "Respiratorio · Halo", confirm: true, active: true, text: [
-      "Soporte respiratorio · Halo:",
-      "Parámetros: _____."
-    ].join("\n") },
     // PED-18: precarga las indicaciones del egreso. Texto de ejemplo hasta recibir el del servicio (M8).
     { id: "tpl-alta", kind: "discharge", name: "Indicaciones al alta", example: true, confirm: true, active: true, text: [
       "Lactancia materna a demanda; si no es posible, fórmula según indicación.",
@@ -362,6 +375,12 @@
     "tpl-basico": "Cuna con control de temperatura por turno.",
     "tpl-resp": "Soporte respiratorio según modalidad indicada; SatO2 objetivo 90–95 %."
   };
+  // Texto de ejemplo de Ictericia hasta el 28/12/2026: sin editar, pasa al del médico (docs/15 PED-50).
+  const EXAMPLE_ICTER_TEXT = [
+    "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
+    "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
+    "Hidratación y lactancia frecuente; control de peso y diuresis."
+  ].join("\n");
   // Plantillas por patología de versiones anteriores de la maqueta (se reemplazan al migrar).
   const LEGACY_TEMPLATE_IDS = ["tpl-prem32", "tpl-sepsis", "tpl-hmd", "tpl-dr"];
   const MICROORGANISMS = [
@@ -1285,7 +1304,6 @@
     return {
       version: STATE_VERSION,
       activeRoleId: "planta",
-      institutionName: "Clínica Materno-Infantil · Servicio de Neonatología",
       sessionTimeoutMin: 25,
       serviceBeds: SERVICE_BEDS,
       levelProtocol: "",
@@ -1317,6 +1335,7 @@
     INDICATION_TEMPLATES,
     LEGACY_TEMPLATE_IDS,
     EXAMPLE_TEMPLATE_FIRST_LINES,
+    EXAMPLE_ICTER_TEXT,
     LEVEL_PROTOCOL_SUMMARY,
     MICROORGANISMS,
     ANTIBIOTICS,

@@ -110,25 +110,27 @@ Eco antes de las 14 semanas y desde las 14 (PED-22); indicaciones con guiones y 
 
 ## 4. Para confirmar con el médico
 
+> **Respondidas el 28/12/2026.** Las respuestas y lo que cambió están en [docs/15](./15-respuestas-medico-diciembre.md). La tabla queda como registro de lo que se preguntó. Las preguntas nuevas siguen desde P17, en docs/15 §5.
+
 | # | Pregunta | Qué hace hoy la maqueta |
 | :--- | :--- | :--- |
-| 1 🔴 | **Dobutamina:** la hoja calcula con ampollas de 50 mg/mL; el vademécum tiene 250 mg/20 mL (12,5 mg/mL). Con esa ampolla, el volumen de la hoja da **un cuarto** de la dosis. ¿Cuál usan? | Usa 50 mg/mL y avisa en la hoja |
-| 2 🔴 | **Dobutamina:** a 1 mL/h pasan 20 µg/kg/min y el rango de la fila es 1-14. ¿Es a propósito? | Usa 20 y avisa |
-| 3 🔴 | **Peso:** en la reunión pidió actualizarlo cada semana. ¿Antes de recuperar el peso al nacer, se usa el último o el de nacimiento? | Propone el último; se puede elegir |
-| 4 🔴 | **Infusiones:** ¿24 mL es el volumen **final**, con la droga incluida? | Calcula para 24 mL finales y dice «a confirmar» |
+| 1 ✅ | **Dobutamina:** la hoja calcula con ampollas de 50 mg/mL; el vademécum tiene 250 mg/20 mL (12,5 mg/mL). Con esa ampolla, el volumen de la hoja da **un cuarto** de la dosis. ¿Cuál usan? | Usa 50 mg/mL y avisa en la hoja |
+| 2 ✅ | **Dobutamina:** a 1 mL/h pasan 20 µg/kg/min y el rango de la fila es 1-14. ¿Es a propósito? | Usa 20 y avisa |
+| 3 ✅ | **Peso:** en la reunión pidió actualizarlo cada semana. ¿Antes de recuperar el peso al nacer, se usa el último o el de nacimiento? | Propone el último; se puede elegir |
+| 4 ✅ | **Infusiones:** ¿24 mL es el volumen **final**, con la droga incluida? | Calcula para 24 mL finales y dice «a confirmar» |
 | 4b ✅ | **Peso del día:** resuelto en la reunión. Se actualiza cada semana | Control con fecha libre (PED-36); avisa si tiene más de 7 días |
-| 5 🟡 | **Surfactante:** los volúmenes valen para 80 mg/mL. El vademécum también tiene de 25 y 30 mg/mL. ¿Se agregan? | Solo 80 mg/mL, aclarado |
-| 6 🟡 | **Adenosina:** ¿0,033 mL/kg (Excel) o 0,1 ÷ 3 exacto? Difieren 1 %. | 0,033 |
-| 7 🟡 | **Decimales:** ¿con cuántos quiere ver los volúmenes? | Dos; tres si es menor de 0,1 |
-| 8 🟡 | **Tubo:** el Excel llegaba a 4,0 mm por encima de 3.500 g y el PDF termina en 3,5. ¿Está bien? | 3,5 mm |
-| 9 🟡 | **Segunda hoja del Excel** («Cálculo de drogas»: sedación, furosemida, insulina…). ¿También va? | No está |
-| 10 🟡 | **Vademécum:** ¿quién lo mantiene y qué medicamentos son de Neonatología? Hay 5 filas repetidas y errores de tipeo. | Ninguno marcado; repetidos filtrables |
-| 11 🟡 | **Cuadrícula de enfermería:** ¿a qué hora empieza el día? | De 8 a 7 |
-| 12 🟡 | **Screening:** ¿las opciones de resultado de ABR son las que usan? | Normal, alterado, sin resultado, no realizado |
-| 13 🟡 | **Ictericia:** a los que ya tenían un modelo UCI o UTI más Ictericia, ¿qué les corresponde? | Conservan UCI o UTI |
-| 14 🟡 | **Modelo Ictericia:** al dejar de sumarse al Básico, la sección 6 queda con sus 3 líneas. ¿Cuál es el texto completo (alimentación, cuidados, controles)? | Las 3 líneas que ya había |
-| 15 🟡 | **Halo:** con oxígeno registrado, ¿la app debe proponer Halo? | No: se elige a mano |
-| 16 🔴 | **Rocuronio:** el listado dice 0,1 mg/kg, igual que el vecuronio. La [guía neonatal ANMF](https://www.seslhd.health.nsw.gov.au/sites/default/files/groups/Royal_Hospital_for_Women/Neonatal/Neomed/Rocuronium_ANMFv2.2_20260618.pdf) y el [Brigham and Women's](https://www.brighamandwomens.org:443/assets/BWH/pediatric-newborn-medicine/pdfs/premedication-endotracheal.pdf) usan 0,6 mg/kg para intubar. ¿Es correcto? | Usa 0,1 mg/kg, como el listado |
+| 5 ✅ | **Surfactante:** los volúmenes valen para 80 mg/mL. El vademécum también tiene de 25 y 30 mg/mL. ¿Se agregan? | Solo 80 mg/mL, aclarado |
+| 6 ✅ | **Adenosina:** ¿0,033 mL/kg (Excel) o 0,1 ÷ 3 exacto? Difieren 1 %. | 0,033 |
+| 7 ✅ | **Decimales:** ¿con cuántos quiere ver los volúmenes? | Dos; tres si es menor de 0,1 |
+| 8 ✅ | **Tubo:** el Excel llegaba a 4,0 mm por encima de 3.500 g y el PDF termina en 3,5. ¿Está bien? | 3,5 mm |
+| 9 ✅ | **Segunda hoja del Excel** («Cálculo de drogas»: sedación, furosemida, insulina…). ¿También va? | No está |
+| 10 ✅ | **Vademécum:** ¿quién lo mantiene y qué medicamentos son de Neonatología? Hay 5 filas repetidas y errores de tipeo. | Ninguno marcado; repetidos filtrables |
+| 11 ✅ | **Cuadrícula de enfermería:** ¿a qué hora empieza el día? | De 8 a 7 |
+| 12 ✅ | **Screening:** ¿las opciones de resultado de ABR son las que usan? | Normal, alterado, sin resultado, no realizado |
+| 13 ✅ | **Ictericia:** a los que ya tenían un modelo UCI o UTI más Ictericia, ¿qué les corresponde? | Conservan UCI o UTI |
+| 14 ✅ | **Modelo Ictericia:** al dejar de sumarse al Básico, la sección 6 queda con sus 3 líneas. ¿Cuál es el texto completo (alimentación, cuidados, controles)? | Las 3 líneas que ya había |
+| 15 ✅ | **Halo:** con oxígeno registrado, ¿la app debe proponer Halo? | No: se elige a mano |
+| 16 ✅ | **Rocuronio:** el listado dice 0,1 mg/kg, igual que el vecuronio. La [guía neonatal ANMF](https://www.seslhd.health.nsw.gov.au/sites/default/files/groups/Royal_Hospital_for_Women/Neonatal/Neomed/Rocuronium_ANMFv2.2_20260618.pdf) y el [Brigham and Women's](https://www.brighamandwomens.org:443/assets/BWH/pediatric-newborn-medicine/pdfs/premedication-endotracheal.pdf) usan 0,6 mg/kg para intubar. ¿Es correcto? | Usa 0,1 mg/kg, como el listado |
 
 ### 4.1 Qué cambiar con cada respuesta
 
@@ -152,7 +154,7 @@ La maqueta marca estos puntos con «Pendiente de decisión» y el **mismo númer
 | 15 | `maqueta/data.js`, modalidades del bloque Halo |
 | 16 | `maqueta/arrest.js`, `BOLUSES` › rocuronio: `dose` y `doseText`, y su caso en `verificar-pedidos-4.js` |
 
-Falta recibir: **A** logo · **B** Excel de indicaciones en blanco · **C** textos de CPAP, CPAP ciclado, alta frecuencia y halo.
+Recibido: **A** logo · **B** Excel de indicaciones en blanco · **C** textos respiratorios. Falta el de alta frecuencia (P22); el halo ya no se usa.
 
 ## 5. Después de validar
 

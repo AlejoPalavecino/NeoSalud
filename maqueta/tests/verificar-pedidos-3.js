@@ -99,12 +99,12 @@ ok("bloque CNAF elegido a mano: 6.5 Soporte respiratorio · CNAF", c6.includes("
 ok("sin los bloques de VMI ni VNI", !c6.some((l) => /VMI|VNI/.test(l)));
 eq("elegir el bloque no crea eventos respiratorios", (respCnaf.hosp.respEvents || []).length, 0);
 
-// docs/14 PED-39: Ictericia es un modelo y lleva su nombre como encabezado.
-const withVmc = ind({ indicationProfile: "tpl-icter", indicationAddons: ["tpl-resp"] });
+// docs/15 PED-50: Ictericia es un modelo de cuidados básicos, con sus tres bloques.
+const withVmc = Object.assign(ind({ indicationProfile: "tpl-icter", indicationAddons: ["tpl-resp"] }), { sector: "CE" });
 withVmc.hosp.respEvents = [{ id: "r1", day: 0, date: "2026-11-01", modality: "VMC" }];
 const v6 = sec6(withVmc);
 const heads = v6.filter((l) => /^6\.\d /.test(l));
-eq("modelo Ictericia 6.1 y Respiratorio 6.2", heads, ["6.1 Ictericia:", "6.2 Soporte respiratorio · VMI:"]);
+eq("modelo Ictericia 6.1 a 6.3 y Respiratorio 6.4", heads, ["6.1 FEN (fluidos, electrolitos y nutrición):", "6.2 Cuidados de enfermería y fototerapia:", "6.3 Exámenes e interconsultas:", "6.4 Soporte respiratorio · VMI:"]);
 const elegido = ind({ indicationAddons: ["tpl-resp"], indicationRespBlock: "tpl-resp-cn" });
 elegido.hosp.respEvents = [{ id: "r1", day: 0, date: "2026-11-01", modality: "VMC" }];
 ok("el bloque elegido manda sobre la modalidad registrada", sec6(elegido).includes("6.5 Soporte respiratorio · Naricera de bajo flujo:"));

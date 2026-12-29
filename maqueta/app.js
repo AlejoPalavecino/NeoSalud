@@ -5,6 +5,7 @@
   const TL = window.NEOSALUD_TIMELINES;
   const COHORT = window.NEOSALUD_COHORT;
   const ARREST = window.NEOSALUD_ARREST;
+  const BRAND = window.NEOSALUD_BRAND;
   const CATALOGS = window.NEOSALUD_CATALOGS;
   const DOCV = window.NEOSALUD_DOCVIEW;
   const XLSX = window.NEOSALUD_XLSX;
@@ -93,6 +94,7 @@
         .concat(DATA.EXTRA_USERS.map((u) => Object.assign({}, u)));
       st.activeUserId = `u-${st.activeRoleId || "planta"}`;
     }
+    upgradeRoles(st);
     st.roles.forEach((r) => { if (DATA.ROLE_LABELS[r.id]) r.label = DATA.ROLE_LABELS[r.id]; });
     st.roles.sort((a, b) => DATA.ROLE_ORDER.indexOf(a.id) - DATA.ROLE_ORDER.indexOf(b.id));
     if (!st.financiers) st.financiers = JSON.parse(JSON.stringify(DATA.FINANCIERS));
@@ -113,6 +115,9 @@
     if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
     if (!Array.isArray(st.receptions)) st.receptions = null; // se genera al final, con los pacientes ya preparados
     if (st.levelProtocol === undefined) st.levelProtocol = "";
+    // docs/15 PED-49. null = Jefatura lo quitó: no se vuelve a poner.
+    if (st.institutionLogo === undefined) st.institutionLogo = BRAND.logo;
+    if (!st.institutionName || st.institutionName === BRAND.OLD_NAME) st.institutionName = BRAND.name;
     st.patients.forEach((p) => {
       SCHEMA.migrateAdmissionV4(p);
       p.hosp = p.hosp || {};
@@ -122,7 +127,9 @@
       SCHEMA.migrateNeuroV3(p);
       DATA.ensureCareFields(p, ENG.todayFor(p));
     });
-    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
+    upgradeScreening(st);
+    plainAdmissionDiagnoses(st);
+    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => u.roleId !== "obstetricia" && /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
 
@@ -132,8 +139,8 @@
     const first = (t) => String(t.text || "").split("\n")[0].trim();
     st.indicationTemplates = st.indicationTemplates.map((t) => {
       const fresh = DATA.INDICATION_TEMPLATES.find((x) => x.id === t.id);
-      const stale = t.example && DATA.EXAMPLE_TEMPLATE_FIRST_LINES[t.id] === first(t);
-      return fresh && stale ? Object.assign({}, fresh, { name: t.name, active: t.active }) : t;
+      const stale = t.id === "tpl-icter" ? t.text === DATA.EXAMPLE_ICTER_TEXT : t.example && DATA.EXAMPLE_TEMPLATE_FIRST_LINES[t.id] === first(t);
+      return fresh && stale ? Object.assign({}, fresh, { name: t.name === "Ictericia" ? fresh.name : t.name, active: t.active }) : t;
     });
     // docs/14 PED-38 y PED-39: los bloques toman las modalidades nuevas e Ictericia pasa a modelo. El
     // texto que el servicio haya editado se respeta.
@@ -147,10 +154,10 @@
           text: untouched ? fresh.text : String(t.text).replace(OLD_VNI, fresh.text.split("\n")[0]) });
       }
       if (t.id === "tpl-resp-vmi" && (t.modalities || []).includes("VAFO")) return Object.assign({}, t, { modalities: fresh.modalities, name: t.name === "Respiratorio · VMI" ? fresh.name : t.name });
-      if (t.id === "tpl-resp-halo") return Object.assign({}, t, { modalities: fresh.modalities });
-      if (t.id === "tpl-icter" && t.kind === "addon") return Object.assign({}, t, { kind: "base", name: t.name === "Ictericia" ? fresh.name : t.name });
+      if (t.id === "tpl-icter" && (t.kind === "addon" || !t.onlyLevels)) return Object.assign({}, t, { kind: "base", onlyLevels: fresh.onlyLevels, name: t.name === "Ictericia" ? fresh.name : t.name });
       return t;
     });
+    retireHalo(st);
     const respAt = st.indicationTemplates.findIndex((t) => t.id === "tpl-resp");
     const missing = DATA.INDICATION_TEMPLATES.filter((t) => t.kind === "resp-block" && !st.indicationTemplates.some((x) => x.id === t.id)).map((t) => Object.assign({}, t));
     if (missing.length) st.indicationTemplates.splice(respAt >= 0 ? respAt + 1 : st.indicationTemplates.length, 0, ...missing);
@@ -181,6 +188,67 @@
       snapshotFix(p);
       (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Ictericia pasó a modelo",
         target: `${p.id} (${p.fullName})`, detail: toModel ? "«+ Ictericia» → Modelo Ictericia" : "Se quitó el complemento «+ Ictericia»; se conserva el modelo elegido" });
+    });
+  }
+
+  // docs/15 PED-50: el halo está en desuso. Quien lo tenía elegido queda sin bloque respiratorio, con
+  // auditoría; la foto del borrador acompaña el cambio para no marcarlo como modificado.
+  function retireHalo(st) {
+    const HALO = "tpl-resp-halo";
+    st.indicationTemplates = st.indicationTemplates.filter((t) => t.id !== HALO);
+    st.patients.forEach((p) => {
+      const a = p.admission || {};
+      if (a.indicationRespBlock !== HALO) return;
+      a.indicationRespBlock = "";
+      const snap = p.admissionDraft && p.admissionDraft.snapshot;
+      if (snap && snap.indicationRespBlock === HALO) snap.indicationRespBlock = "";
+      (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Halo en desuso",
+        target: `${p.id} (${p.fullName})`, detail: "Se quitó «Halo» del soporte a indicar" });
+    });
+  }
+
+  // docs/15 PED-55: los roles que ya existían conservan lo que podían hacer; se suma Obstetricia con su
+  // usuario de demostración.
+  function upgradeRoles(st) {
+    if (!st.roles.some((r) => r.id === "obstetricia")) {
+      const role = DATA.EXTRA_ROLES.find((r) => r.id === "obstetricia");
+      st.roles.push({ id: role.id, label: role.label, permissions: Object.assign({}, role.permissions) });
+      if (!st.users.some((u) => u.id === "u-obstetricia")) st.users.push(Object.assign({}, DATA.EXTRA_USERS.find((u) => u.id === "u-obstetricia")));
+    }
+    st.roles.forEach(({ permissions: p }) => {
+      if (p.viewClinical === undefined) p.viewClinical = true;
+      if (p.receptions === undefined) p.receptions = !!p.createPatient;
+    });
+  }
+
+  // docs/15 PED-53: respuestas de los potenciales auditivos en las palabras del servicio. «Sin resultado
+  // aún» no tiene equivalente: queda sin responder, con lo descartado en la auditoría.
+  function upgradeScreening(st) {
+    const MAP = { "Normal en ambos oídos": "Pasa", "Alterado · derivar a ORL": "No pasa / refiere", "Realizado · sin resultado aún": "" };
+    st.patients.forEach((p) => {
+      const d = p.discharge || {};
+      const old = d.screenAbr;
+      if (!(old in MAP)) return;
+      d.screenAbr = MAP[old];
+      const lost = d.screenAbr ? [] : [["screenAbrDate", "fecha", ENG.fmtDate], ["screenAbrNote", "observaciones", String]].filter(([k]) => d[k]).map(([k, lab, fmt]) => { const v = fmt(d[k]); d[k] = ""; return `${lab}: ${v}`; });
+      const snap = p.epicrisisDraft && p.epicrisisDraft.snapshot;
+      if (snap && snap.screenAbr === old) snap.screenAbr = d.screenAbr;
+      (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Opciones de AABR",
+        target: `${p.id} (${p.fullName})`, detail: `${old} → ${d.screenAbr || "Sin responder"}${lost.length ? ` · Subcampos descartados: ${lost.join(", ")}` : ""}` });
+    });
+  }
+
+  // docs/15 PED-54: los borradores sin firmar que ya estaban generados pierden los códigos de la sección 5.
+  // Un ingreso firmado no se toca.
+  function plainAdmissionDiagnoses(st) {
+    const clean = (text) => String(text || "")
+      .replace("5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)", "5. DIAGNÓSTICOS DE INGRESO")
+      .replace(/^(\d+\. .+?) · SNOMED CT [^·\n]+ · CIE-10 [^·\n]+$/gm, "$1");
+    st.patients.forEach((p) => {
+      const dr = p.admissionDraft;
+      if (!dr || dr.validated || !dr.text) return;
+      dr.text = clean(dr.text);
+      if (dr.generatedText) dr.generatedText = clean(dr.generatedText);
     });
   }
 
@@ -353,6 +421,15 @@
     return r === "ingreso";
   }
 
+  // Secciones a las que llega el usuario activo: sin «Ver historias clínicas», solo Recepciones (y
+  // Administración si administra). Vale para el menú y para cualquier enlace.
+  function canSee(section) {
+    const perms = activeRole().permissions;
+    if (section === "admin") return !!perms.admin;
+    return perms.viewClinical || section === "recepciones";
+  }
+  const canAdmit = () => { const { createPatient, viewClinical } = activeRole().permissions; return !!(createPatient && viewClinical); };
+
   function navigate(route, patientId) {
     if (patientId) ui.selectedPatientId = patientId;
     // Internación y egreso viven en la sección «Hospitalización y epicrisis».
@@ -412,8 +489,8 @@
       { id: "estadisticas", label: "Estadísticas", icon: "chart", count: null },
       { id: "exportacion", label: "Exportar", icon: "download", count: null },
       { id: "configuracion", label: "Configuración", icon: "settings", count: null },
-      r.permissions.admin ? { id: "admin", label: "Administración", icon: "users", count: null } : null
-    ].filter(Boolean);
+      { id: "admin", label: "Administración", icon: "users", count: null }
+    ].filter((it) => canSee(it.id));
     const current = navSection(ui.route);
     document.getElementById("rail-nav").innerHTML = items.map((it) => `
       <button class="nav-item ${current === it.id ? "active" : ""}" type="button" data-nav="${it.id}" ${current === it.id ? 'aria-current="page"' : ""}>
@@ -731,32 +808,20 @@
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
 
-  // ===================== DECISIONES PENDIENTES (docs/14 §4) =====================
-  // Mismo número que en docs/14 §4 y en el mensaje al médico. Al resolverse una, se quita de esta
+  // ===================== DECISIONES PENDIENTES (docs/15 §5) =====================
+  // Mismo número que en docs/15 §5 y en el mensaje al médico. Al resolverse una, se quita de esta
   // lista y con eso desaparecen sus carteles.
   const DECISIONS = [
-    { n: 1, urgent: true, where: "Hoja de paro", text: "Dobutamina: la hoja calcula con ampollas de 50 mg/mL y el vademécum dice 12,5 mg/mL. ¿Cuál se usa?" },
-    { n: 2, urgent: true, where: "Hoja de paro", text: "Dobutamina: a 1 mL/h pasan 20 µg/kg/min y el rango es de 1 a 14. ¿Es a propósito?" },
-    { n: 3, urgent: true, where: "Hoja de paro", text: "Hasta recuperar el peso al nacer, ¿se calcula con el último peso o con el de nacimiento? Hoy propone el último." },
-    { n: 4, urgent: true, where: "Hoja de paro", text: "Infusiones: ¿los 24 mL son el volumen final, con la droga incluida? Hoy se calcula así." },
-    { n: 16, urgent: true, where: "Hoja de paro", text: "Rocuronio: el listado dice 0,1 mg/kg, igual que el vecuronio. Las guías neonatales consultadas usan cerca de 0,6 mg/kg para intubar. ¿Es correcto?" },
-    { n: 5, where: "Hoja de paro", text: "Surfactante: hoy solo de 80 mg/mL. ¿Se agregan los de 25 y 30 mg/mL?" },
-    { n: 6, where: "Hoja de paro", text: "Adenosina: ¿0,033 mL/kg, como hoy, o 0,1 dividido 3?" },
-    { n: 7, where: "Hoja de paro", text: "¿Con cuántos decimales se muestran los volúmenes? Hoy son dos, o tres si es menos de 0,1 mL." },
-    { n: 8, where: "Hoja de paro", text: "Tubo para más de 3.500 g: ¿3,5 mm, como hoy, o 4,0 mm?" },
-    { n: 9, where: "Hoja de paro", text: "¿Se agrega la segunda hoja del Excel (sedación, furosemida, insulina y otras)? Hoy no está." },
-    { n: 10, where: "Vademécum", text: "¿Quién lo mantiene y qué medicamentos son de Neonatología? Hoy no hay ninguno marcado." },
-    { n: 11, where: "Ficha de ingreso › Descargar indicaciones", text: "Cuadrícula de enfermería: ¿a qué hora empieza el día? Hoy va de 8 a 7." },
-    { n: 12, where: "Hospitalización › Prematurez y screening", text: "Potenciales auditivos (ABR): ¿sirven las opciones normal, alterado, sin resultado y no realizado?" },
-    { n: 13, where: "Ficha de ingreso › Indicaciones", text: "Si un bebé tenía UCI o UTI más Ictericia, ¿qué modelo le corresponde? Hoy conserva UCI o UTI." },
-    { n: 14, where: "Ficha de ingreso › Indicaciones", text: "Modelo Ictericia: hoy tiene solo 3 líneas. ¿Cuál es el texto completo?" },
-    { n: 15, where: "Ficha de ingreso › Indicaciones", text: "Con oxígeno registrado, ¿el sistema propone halo? Hoy se elige a mano." }
+    { n: 17, urgent: true, where: "Hoja de paro", text: "Survanta: ¿4 mL/kg (100 mg/kg) en cada dosis? Es la del prospecto; faltó decirnos cuál usan." },
+    { n: 18, urgent: true, where: "Hoja de paro", text: "Vasopresina: en un mensaje el rango es 0,0002 a 0,0012 y en otro «0.002 a 0.0012», que está al revés. Hoy muestra 0,0002 - 0,0012 UI/kg/min. ¿Es correcto?" },
+    { n: 23, urgent: true, where: "Hoja de paro", text: "Infusiones: en la respuesta dice «los 4 ml». ¿Son los 24 mL de la hoja? Hoy se calcula para 24." },
+    { n: 19, where: "Hoja de paro", text: "Decimales: va uno, como en la hoja de referencia, salvo en los volúmenes menores de 1 mL. Con uno solo, la adenosina de un bebé de 600 g diría 0 mL. ¿Está bien así?" },
+    { n: 20, where: "Ficha de ingreso › Descargar indicaciones", text: "«N.º caso» del Excel: ¿es la historia clínica u otro número? Hoy lleva la HC." },
+    { n: 21, where: "Ficha de ingreso › Indicaciones", text: "CPAP: ¿el renglón va con PIM, FR y Ti, o esos son solo de NIPPV? Hoy es el mismo en los dos, como lo mandaron." },
+    { n: 22, where: "Ficha de ingreso › Indicaciones", text: "Alta frecuencia: falta el texto. Hoy queda «_____» para completar." },
+    { n: 24, where: "Epicrisis", text: "Los códigos CIE-10 se sacaron del texto del ingreso. ¿Se sacan también de la epicrisis?" }
   ];
-  const DECISION_ASSETS = [
-    { n: "A", where: "Configuración y documentos", text: "El logo de la institución." },
-    { n: "B", where: "Ficha de ingreso › Descargar indicaciones", text: "El Excel de indicaciones en blanco. El formato de hoy es provisorio." },
-    { n: "C", where: "Ficha de ingreso › Indicaciones", text: "Los textos de CPAP, CPAP ciclado, alta frecuencia y halo. Los de hoy son de ejemplo." }
-  ];
+  const DECISION_ASSETS = [];
   const pickDecisions = (ids) => DECISIONS.concat(DECISION_ASSETS).filter((d) => ids.includes(d.n));
   const decisionLabel = (d) => typeof d.n === "number" ? `Pregunta ${d.n}` : `Falta recibir ${d.n}`;
   // Marca corta al lado del dato.
@@ -981,7 +1046,7 @@
         <h3 class="modal-subtitle" id="ind-title">Indicaciones</h3>
         <div class="ind-row" role="group" aria-label="Modelo de indicaciones">
           <span class="ind-label">Modelo</span>
-          ${tpls.filter((t) => t.kind === "base").map(baseBtn).join("")}
+          ${tpls.filter((t) => t.kind === "base" && ENG.modelAllowed(t, p.sector)).map(baseBtn).join("")}
         </div>
         <div class="ind-row" role="group" aria-label="Complementos de indicaciones">
           <span class="ind-label">Sumar</span>
@@ -990,7 +1055,7 @@
         <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${esc(respNote)}</p>
         ${examples.length ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo en: ${esc(examples.join(", "))}. Se edita en Configuración.</p>` : ""}
         <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
-        ${decisionNote(13, 14, 15, "C")}
+        ${decisionNote(21, 22)}
       </section>`;
   }
 
@@ -1435,11 +1500,29 @@
     const canEdit = activeRole().permissions.editClinical;
     const data = p.hosp[cfg.store] || {};
     const stay = ENG.getPatientStayDays(p);
-    const rows = cfg.rows.map((r) => Object.assign({}, r, { t: r.target(p) })).filter((r) => r.t !== null);
-    const vel = which === "growth" ? TL.growthVelocities(p) : {};
+    const growth = which === "growth";
+    // Los controles de otra fecha se intercalan con los fijos según el día de vida (docs/15 PED-52).
+    const free = growth ? (p.hosp.weightControls || []).filter((c) => c.date).map((c) => ({ id: `libre-${c.id}`, free: c, at: TL.dayOf(p, c.date) })) : [];
+    const rows = cfg.rows.map((r) => Object.assign({}, r, { t: r.target(p) })).filter((r) => r.t !== null)
+      .map((r) => Object.assign(r, { at: growth && (data[r.id] || {}).date ? TL.dayOf(p, data[r.id].date) : r.t })).concat(free);
+    if (growth) rows.sort((a, b) => a.at - b.at);
+    const vel = growth ? TL.growthVelocities(p, true) : {};
+    const calcCells = (v) => ["gkgd", "gweek", "lweek", "hcweek"].map((k) => `<td class="num calc">${v[k] ?? "—"}</td>`).join("");
     const dis = canEdit ? "" : "disabled";
     const outOfWindow = [];
     const body = rows.map((r) => {
+      if (r.free) {
+        const c = r.free;
+        const seen = (v) => (v === "" || v === undefined || v === null ? "—" : Number(v).toLocaleString("es-AR"));
+        const shown = { weight: seen(c.weight), length: seen(c.length), hc: seen(c.hc) };
+        return `
+        <tr class="is-free">
+          <th scope="row"><span>Día ${esc(r.at)}</span>${c.note ? `<span class="field-hint free-note">${esc(c.note)}</span>` : ""}</th>
+          <td><span class="free-date">${esc(ENG.fmtDate(c.date))}${canEdit ? `<button class="link-btn" type="button" data-tl-edit="weight" data-tl-id="${esc(c.id)}" aria-label="Editar el control del ${esc(ENG.fmtDate(c.date))}">Editar</button>` : ""}</span></td>
+          ${cfg.inputs.map(([key]) => `<td class="num">${shown[key] ?? ""}</td>`).join("")}
+          ${calcCells(vel[r.id] || {})}
+        </tr>`;
+      }
       const c = data[r.id] || {};
       const future = r.t > stay && !c.date;
       let warn = "";
@@ -1458,7 +1541,7 @@
           <td><input class="input input-cell" type="date" aria-label="${esc(r.label)} · fecha" data-series="${which}" data-row="${r.id}" data-key="date" value="${esc(c.date || "")}" ${dis} />${warn ? `<span class="cell-warn">${esc(warn)}</span>` : ""}</td>
           ${cfg.inputs.map(([key]) => cell(key)).join("")}
           ${cfg.note ? `<td><input class="input input-cell input-note" type="text" aria-label="${esc(r.label)} · observaciones" data-series="${which}" data-row="${r.id}" data-key="note" value="${esc(c.note || "")}" ${dis} /></td>` : ""}
-          ${which === "growth" ? `<td class="num calc">${v.gkgd ?? "—"}</td><td class="num calc">${v.gweek ?? "—"}</td><td class="num calc">${v.lweek ?? "—"}</td><td class="num calc">${v.hcweek ?? "—"}</td>` : ""}
+          ${growth ? calcCells(v) : ""}
         </tr>`;
     }).join("");
     const head = `<tr><th>Control</th><th>Fecha</th>${cfg.inputs.map(([, l, u]) => `<th>${esc(l)}${u ? `<span class="th-unit">${esc(u)}</span>` : ""}</th>`).join("")}${cfg.note ? "<th>Observaciones</th>" : ""}${which === "growth" ? `<th class="calc">Ganancia<span class="th-unit">g/kg/día</span></th><th class="calc">Ganancia<span class="th-unit">g/semana</span></th><th class="calc">Talla<span class="th-unit">cm/semana</span></th><th class="calc">CC<span class="th-unit">cm/semana</span></th>` : ""}</tr>`;
@@ -1468,9 +1551,10 @@
           <div>
             <h2 class="panel-title">${which === "growth" ? "Evaluación nutricional seriada" : "Exámenes quincenales del prematuro"}</h2>
             <p class="panel-sub">${which === "growth"
-              ? "Los z-score se copian de la calculadora Fenton; las velocidades (columnas sombreadas) se calculan contra el control anterior o el nacimiento"
+              ? "Los 5 controles fijos y los de cualquier otra fecha, en orden. Los z-score se copian de la calculadora Fenton; las velocidades (columnas sombreadas) se calculan contra el control anterior o el nacimiento"
               : `Cada control tiene su día esperado con margen de ± ${cfg.window} días; fuera de la ventana el dato vale pero no es comparable`}</p>
           </div>
+          ${growth && canEdit ? `<button class="btn btn-secondary btn-sm" type="button" data-tl-add="weight">Agregar control con otra fecha</button>` : ""}
         </div>
         <div class="panel-body tight">
           ${outOfWindow.length ? `<div class="banner banner-warn"><div>Fuera de la ventana: ${esc(outOfWindow.join(", "))}.</div></div>` : ""}
@@ -1482,6 +1566,7 @@
   // Panel de una pestaña: cronología o tabla seriada.
   function hospPanelHtml(id, p) {
     if (id === "curves") return growthCurvesHtml(p);
+    if (id === "workweight") return workWeightPanelHtml(p);
     return id === "growth" || id === "labs" ? seriesHtml(id, p) : timelineHtml(id, p);
   }
 
@@ -1514,7 +1599,7 @@
     { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }, { id: "dxResp" }] },
     { id: "cardio", label: "Cardiovascular", panels: [{ id: "cardio" }, { id: "dxCardio" }] },
     { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
-    { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "weight", after: "h-growth" }, { id: "growth", when: "growthSeries", after: "h-growth" }, { id: "curves", after: "h-growth" }] },
+    { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries", or: (p) => (p.hosp.weightControls || []).length > 0, after: "h-growth" }, { id: "curves", after: "h-growth" }, { id: "workweight", after: "h-growth" }] },
     { id: "prematurez", label: "Prematurez y screening", panels: [{ id: "labs", when: "biweeklyLabs", after: "h-prem-labs" }, { id: "rop", when: "ropScreening", after: "h-rop" }] },
     { id: "neuro", label: "Neurológico", panels: [{ id: "neuroimg", after: "h-neuro" }, { id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
@@ -1654,7 +1739,7 @@
     }
     // Cada registro aparece cuando la pregunta que lo habilita vale «Sí» (como en la referencia).
     // Va antes de las preguntas (before), después de una sección dada (after) o al final.
-    const shown = (tab.panels || []).filter((x) => !x.when || p.hosp[x.when] === "Sí");
+    const shown = (tab.panels || []).filter((x) => !x.when || p.hosp[x.when] === "Sí" || (x.or && x.or(p)));
     const inContext = tabSections(p, tab.id);
     // Fuera de su población (p. ej. ROP en un RN de término) se ofrece igual, sin contar como pendiente.
     const sections = SCHEMA.HOSP_SECTIONS.filter((x) => x.tab === tab.id && (x.offRoutine || inContext.includes(x)));
@@ -1662,7 +1747,7 @@
     const offNote = off.length ? `<div class="banner banner-info"><div><strong>${off.map((x) => esc(x.title)).join(" y ")}:</strong> de rutina se piden en menores de 32 semanas o de 1.500 g. Nació con ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays, "EG sin dato"))} y ${esc(ENG.fmtWeight(p.birthWeight, "peso sin dato"))}. Se pueden cargar igual, o dejar sin responder: no cuentan como pendientes.</div></div>` : "";
     const placed = (x) => x.after && sections.some((sec) => sec.id === x.after);
     const panelsAfter = (secId) => shown.filter((x) => x.after === secId).map((x) => hospPanelHtml(x.id, p)).join("");
-    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : sec.id === "h-screening" ? decisionNote(12) : "" }) + panelsAfter(sec.id)).join("");
+    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : "" }) + panelsAfter(sec.id)).join("");
     const panels = (before) => shown.filter((x) => !!x.before === before && !placed(x)).map((x) => hospPanelHtml(x.id, p)).join("");
     return offNote + panels(true) + questions + panels(false);
   }
@@ -1679,7 +1764,7 @@
       cardio: (() => { const cv = ENG.deriveCardio(p); return [`Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo ? `0 (antes: realizado ${h.cardio.echo})` : "0")}`, `Ductus: ${val(cv.dap)}${cv.dap === "Sí" && cv.cyclesKnown ? ` · ${cv.cycles} ciclo(s)` : ""}`]; })(),
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
-      prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`, `FEI: ${val(p.discharge.screenFei)}`, `OEA: ${val(p.discharge.screenOea)}`],
+      prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`, `Endocrino-metabólica: ${val(p.discharge.screenFei)}`, `EOA: ${val(p.discharge.screenOea)}`],
       neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`, ...(ENG.deriveElectro(p).count ? [`Electrofisiología: ${ENG.deriveElectro(p).count} estudio(s) · crisis eléctricas: ${ENG.deriveElectro(p).seizures || "sin informar"}`] : []), `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
@@ -1736,7 +1821,7 @@
           <span class="brand-mark login-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
           <div>
             <h1 class="login-title">NeoSalud · Neonatología</h1>
-            <p class="login-sub">${esc(state.institution?.name || "Servicio de Neonatología")} · Entorno de demostración con datos ficticios</p>
+            <p class="login-sub">${esc(state.institutionName)} · Entorno de demostración con datos ficticios</p>
           </div>
         </header>
         <p class="login-lead">Elegí con qué perfil querés entrar. Debajo de cada uno figura qué puede hacer; los permisos los administra la jefatura del servicio.</p>
@@ -2179,6 +2264,8 @@
     return (state.receptions || []).find((r) => r.id === link.id) || null;
   }
 
+  const REC_PHOTO_ORIGINS = ["Cartilla individual", "Libro de partos", "Carnet perinatal"]; // docs/15 PED-56
+
   function recFields() {
     return COHORT.REC_PATIENT_KEYS.concat(COHORT.REC_KEYS).map((k) => SCHEMA.FIELD_BY_KEY[k]).filter(Boolean);
   }
@@ -2201,7 +2288,8 @@
 
   function viewRecepciones() {
     const r = activeRole();
-    const canAdd = r.permissions.createPatient;
+    const canAdd = r.permissions.receptions;
+    const clinical = r.permissions.viewClinical;
     const all = state.receptions || [];
     const q = fold(ui.recSearch || "");
     const dest = ui.recDest || "all";
@@ -2217,13 +2305,13 @@
     const recKpi = (label, value, note) => `
       <div class="kpi kpi-static"><span class="kpi-label">${esc(label)}</span><span class="kpi-value num">${value}</span><span class="kpi-note">${esc(note)}</span></div>`;
     return `
-      <div class="page-head">
+      <div class="page-header">
         <div>
           <h1 class="page-title">Recepciones</h1>
-          <p class="page-desc">Libro de recepción de nacimientos: todos los recién nacidos recibidos en sala de partos, se internen o no. Si se internan, «Internar» abre el ingreso con estos datos ya cargados.</p>
+          <p class="page-desc">Libro de recepción de nacimientos: todos los recién nacidos recibidos en sala de partos, se internen o no. ${clinical ? "Si se internan, «Internar» abre el ingreso con estos datos ya cargados." : "Si el destino es Neonatología, el equipo de Neonatología lo interna con estos datos, sin volver a cargarlos."}</p>
         </div>
         <div class="page-actions">
-          ${canAdd ? `<button class="btn btn-secondary" type="button" data-rec-new="foto">Cargar foto de la planilla</button>
+          ${canAdd ? `<button class="btn btn-secondary" type="button" data-rec-new="foto">Pasar datos de una foto</button>
           <button class="btn btn-primary" type="button" data-rec-new="formulario">Nueva recepción</button>` : ""}
         </div>
       </div>
@@ -2251,13 +2339,15 @@
               <tbody>
                 ${list.map((x) => {
                   const p = x.patientId ? state.patients.find((pp) => pp.id === x.patientId) : null;
-                  const action = p
+                  const action = !clinical
+                    ? (p ? `<span class="status-pill status-hosp">Internado</span>` : x.destination === "Neonatología" ? `<span class="field-hint">A internar</span>` : "")
+                    : p
                     ? `<button class="btn btn-ghost btn-sm" type="button" data-open-patient="${esc(p.id)}" data-target-route="ingreso">Ver ingreso</button>`
-                    : x.destination === "Neonatología" && canAdd
+                    : x.destination === "Neonatología" && canAdmit()
                       ? `<button class="btn btn-secondary btn-sm" type="button" data-rec-admit="${esc(x.id)}">Internar</button>`
                       : "";
                   return `<tr>
-                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? ` <span class="badge-soft" title="Transcripta de la foto de la planilla">foto</span>` : ""}</td>
+                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? `<div class="field-hint" title="Transcripta de la foto">Foto${x.photoOrigin ? `: ${esc(x.photoOrigin.toLowerCase())}` : ""}</div>` : ""}</td>
                     <td>${esc(x.f.motherName || "—")}</td>
                     <td>${esc(recDisplay(x, "sex"))}</td>
                     <td class="num">${esc(ENG.fmtGa(x.f.gaWeeks, x.f.gaDays, "—"))}</td>
@@ -2265,7 +2355,7 @@
                     <td class="num">${esc(`${x.f.apgar1 === "" ? "—" : x.f.apgar1} / ${x.f.apgar5 === "" ? "—" : x.f.apgar5}`)}</td>
                     <td>${esc(recDisplay(x, "resuscitation"))}</td>
                     <td>${esc(x.destination || "—")}${x.level ? ` · ${esc(sectorName(x.level))}` : ""}</td>
-                    <td>${esc(x.receivedBy || "—")}</td>
+                    <td>${esc(x.receivedBy || "—")}${x.loadedBy && x.loadedBy !== x.receivedBy ? `<div class="field-hint">Cargó ${esc(x.loadedBy)}</div>` : ""}</td>
                     <td>${action}</td>
                   </tr>`;
                 }).join("") || `<tr><td colspan="10" class="empty-state">No hay recepciones con ese filtro.</td></tr>`}
@@ -2315,13 +2405,15 @@
         <div class="field"><label for="rec-time">Hora</label><input class="input" id="rec-time" type="time" value="${esc(extra.time || "")}" /></div>
         ${fields.map(ctl).join("")}
         <div class="field"><label for="rec-destination">Destino <span class="req">*</span></label><select class="select" id="rec-destination" data-rextra="destination"><option value="">Sin responder</option>${REC_DESTINATIONS.map((d) => `<option ${d === extra.destination ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
-        ${extra.destination === "Neonatología" ? `<div class="field"><label for="rec-level">Nivel de cuidados</label><select class="select" id="rec-level"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === extra.level ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>` : ""}
+        ${extra.destination === "Neonatología" && canAdmit() ? `<div class="field"><label for="rec-level">Nivel de cuidados</label><select class="select" id="rec-level"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === extra.level ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>` : ""}
         <div class="field"><label for="rec-by">Recibió</label><input class="input" id="rec-by" value="${esc(extra.receivedBy || "")}" /></div>
       </div>`;
     return withPhoto
-      ? `<p class="field-hint" style="margin:0 0 12px">Sacale una foto a la planilla y pasá los datos al formulario. La foto queda solo en esta ventana: no se guarda ni se envía.</p>
-         <div class="rec-photo-split"><div>${recPhotoHtml()}</div><div>${form}</div></div>`
-      : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». Con destino Neonatología, «Internar» abre el ingreso con estos datos.</p>${form}`;
+      ? `<div class="banner banner-warn" style="margin-bottom:12px"><div><strong>La aplicación no lee la foto.</strong> Sirve para tenerla al lado mientras pasás los datos al formulario. Queda solo en esta ventana: no se guarda ni se envía.</div></div>
+         <div class="rec-photo-split"><div>
+           <div class="field"><label for="rec-origin">¿De dónde es la foto? <span class="req">*</span></label><select class="select" id="rec-origin"><option value="">Elegir</option>${REC_PHOTO_ORIGINS.map((o) => `<option ${o === extra.photoOrigin ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>
+           ${recPhotoHtml()}</div><div>${form}</div></div>`
+      : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». ${canAdmit() ? "Con destino Neonatología, «Internar» abre el ingreso con estos datos." : "Con destino Neonatología, lo interna el equipo de Neonatología con estos datos."}</p>${form}`;
   }
 
   function recPhotoHtml() {
@@ -2342,6 +2434,7 @@
     ui.recDraft.vals = Object.assign(ui.recDraft.vals, vals);
     ui.recDraft.extra = extra;
     document.getElementById("modal-body").innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, true);
+    enhanceSelects(document.getElementById("modal-body"));
   }
 
   function readReceptionForm() {
@@ -2355,15 +2448,16 @@
       time: document.getElementById("rec-time")?.value || "",
       destination: document.getElementById("rec-destination")?.value || "",
       level: document.getElementById("rec-level")?.value || "",
-      receivedBy: (document.getElementById("rec-by")?.value || "").trim()
+      receivedBy: (document.getElementById("rec-by")?.value || "").trim(),
+      photoOrigin: document.getElementById("rec-origin")?.value || ""
     };
     return { vals, extra };
   }
 
   function openReceptionModal(source, vals, extra) {
-    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.latestToday(), receivedBy: activeRole().name } };
+    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.latestToday(), receivedBy: canAdmit() ? activeRole().name : "" } };
     openModal(
-      source === "foto" ? "Nueva recepción desde la foto de la planilla" : "Nueva recepción",
+      source === "foto" ? "Nueva recepción desde una foto" : "Nueva recepción",
       receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, source === "foto"),
       `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
        ${source === "foto" ? `<button class="btn btn-secondary" type="button" id="rec-save-next">Guardar y pasar otro renglón</button>` : ""}
@@ -2486,11 +2580,11 @@
     render();
   }
 
-  // Dato único: FEI, OEA y ABR se cargan en Prematurez y screening; acá se leen.
+  // Dato único: las pesquisas metabólica y auditivas se cargan en Prematurez y screening; acá se leen.
   function screeningReadoutHtml(p) {
     const d = p.discharge;
     if (d.condition === "Fallecido") return "";
-    return `<div class="screen-read">${[["FEI", "screenFei"], ["OEA", "screenOea"], ["ABR", "screenAbr"]].map(([lab, k]) => `<div><span class="derived-label">${lab}</span><strong>${esc(d[k] || "Sin responder")}</strong>${d[`${k}Date`] ? `<span class="field-hint">${esc(ENG.fmtDate(d[`${k}Date`]))}</span>` : ""}</div>`).join("")}
+    return `<div class="screen-read">${[["Endocrino-metabólica", "screenFei"], ["Endocrino-metabólica ampliada", "screenFeiExt"], ["EOA", "screenOea"], ["AABR", "screenAbr"]].map(([lab, k]) => `<div><span class="derived-label">${lab}</span><strong>${esc(d[k] || "Sin responder")}</strong>${d[`${k}Date`] ? `<span class="field-hint">${esc(ENG.fmtDate(d[`${k}Date`]))}</span>` : ""}</div>`).join("")}
       <button class="btn btn-ghost btn-sm" type="button" data-he-tab="prematurez">Cargar en Prematurez y screening</button></div>`;
   }
 
@@ -2533,6 +2627,7 @@
           </div>
         </div>
         <div class="panel-body">
+          ${decisionNote(24)}
           ${diffs.length ? `
             <div class="banner banner-warn">
               <div><strong>${epiSigned ? "La epicrisis firmada no refleja los datos actuales:" : "Epicrisis desfasada:"}</strong> cambió ${diffs.map((x) => `${esc(x.label)} (${esc(x.prev)} → ${esc(x.curr)})`).join(" · ")}.${epiSigned ? " El documento firmado no se modifica: creá una enmienda para incorporar los cambios." : ""}</div>
@@ -3572,7 +3667,7 @@
               </div>
               <div class="field field-wide">
                 <label>Logo para el membrete de los PDF</label>
-                <div class="logo-slot">${logoHtml() || `<span class="field-hint">Todavía sin logo: falta que lo mande el servicio.</span>${decisionTag("A")}`}
+                <div class="logo-slot">${logoHtml() || `<span class="field-hint">Sin logo: los documentos salen solo con el nombre.</span>`}
                   ${canAdmin ? `<label class="btn btn-secondary btn-sm file-btn">${state.institutionLogo ? "Cambiar" : "Subir logo"}<input type="file" accept="image/png,image/jpeg,image/webp" id="inst-logo" /></label>${state.institutionLogo ? `<button class="btn btn-ghost btn-sm" type="button" id="inst-logo-rm">Quitar</button>` : ""}` : ""}</div>
               </div>
             </div>
@@ -3676,10 +3771,13 @@
     return isActive(p) ? `<button class="btn btn-ghost btn-sm" type="button" data-arrest="${esc(p.id)}">Hoja de paro</button>` : "";
   }
 
+  // opt = { grams, date, source, kind, needsDefinition } (ARREST.workingWeight) o el peso fetal estimado.
+  // Pensada para el papel: una A4, arriba quién es y con qué peso, después lo que se usa primero.
   function arrestSheetHtml(p, opt) {
     const sh = ARREST.arrestSheet(opt.grams);
     if (!sh) return `<div class="banner banner-warn"><div>El peso registrado (${esc(ENG.fmtWeight(opt.grams))}) está fuera del rango posible. Corregilo en la ficha: con ese dato no se calcula ninguna dosis.</div></div>`;
     const f = ARREST.fmtAmount;
+    const cm = ARREST.fmtCm;
     // El mismo «hoy» que el resto de la ficha (los pacientes demo están al 22/11/2026).
     const today = opt.estimated ? opt.date : ENG.todayFor(p);
     const age = ARREST.weightAgeDays(opt.date, today);
@@ -3687,101 +3785,188 @@
     until.setDate(until.getDate() + ARREST.VALID_DAYS);
     const untilIso = `${until.getFullYear()}-${String(until.getMonth() + 1).padStart(2, "0")}-${String(until.getDate()).padStart(2, "0")}`;
     const by = Object.fromEntries(sh.boluses.map((x) => [x.id, x]));
+    const mm = sh.tube.diameterMm.toFixed(1).replace(".", ",");
     const quick = [
       ["Adrenalina EV", `${f(by.adreEv.ml)} mL`], ["Adrenalina ET", `${f(by.adreEt.ml)} mL`],
-      ["Fentanilo", `${f(by.fentanilo.ml)} mL`], ["Adenosina", `${f(by.adenosina.ml)} mL`],
-      ["Cardioversión", `${f(sh.cardioversion.firstJ)} J`], ["Tubo", `${sh.tube.diameterMm.toFixed(1).replace(".", ",")} mm`],
-      ["Distancia del tubo", `${f(sh.tube.depthCm)} cm`]
+      ["Expansor (SF)", `${f(by.fisiologico.ml)} mL`], ["Cardioversión", `${f(sh.cardioversion.firstJ)} J`],
+      ["Tubo (TET)", `${mm} mm`], ["Distancia TET", `${cm(sh.tube.depthCm)} cm`]
     ];
-    const bolusTable = (group, title) => `
-      <h3>${title}</h3>
-      <div class="table-wrap"><table class="arrest-table">
-        <thead><tr><th>Fármaco</th><th>Presentación</th><th>Vía</th><th>Dosis</th><th>Preparación</th><th class="arrest-out">Administrar</th></tr></thead>
-        <tbody>${sh.boluses.filter((b) => b.group === group).map((b) => `<tr><th scope="row">${esc(b.name)}${b.id === "adenosina" ? decisionTag(6) : b.id === "rocuronio" ? decisionTag(16) : ""}</th><td>${esc(b.presentation)}</td><td>${esc(b.route)}</td><td>${esc(b.doseText)}</td><td>${esc(b.prep)}</td><td class="arrest-out num">${f(b.ml)} mL</td></tr>`).join("")}</tbody>
-      </table></div>`;
+    const dol = opt.estimated ? null : dayOfLife(p);
+    const facts = [
+      ["Paciente", p.fullName], ["HC", opt.estimated ? "Todavía no nació" : p.hc || "Sin responder"],
+      ["EG al nacer", ENG.fmtGa(p.gaWeeks, p.gaDays)], ["Edad", dol === null ? "—" : `Día ${dol} de vida`],
+      ["Emitida", ENG.fmtDate(today)], ["Actualizar", `${ENG.fmtDate(untilIso)} o si cambia el peso`]
+    ];
+    const bolusRows = (group, title) => `
+      <tr class="arrest-group"><th colspan="6" scope="colgroup">${title}</th></tr>
+      ${sh.boluses.filter((b) => b.group === group).map((b) => `<tr><th scope="row">${esc(b.name)}</th><td>${esc(b.presentation)}</td><td>${esc(b.route)}</td><td>${esc(b.doseText)}</td><td>${esc(b.prep)}</td><td class="arrest-out num">${f(b.ml)} mL</td></tr>`).join("")}`;
+    const warnings = [
+      opt.estimated ? "<strong>Peso fetal estimado, no medido.</strong> Al nacer: pesar, internar y volver a imprimir la hoja." : "",
+      opt.needsDefinition ? `<strong>Peso de trabajo sin definir.</strong> ${dol !== null && dol > ARREST.BIRTH_WEIGHT_DAYS ? "Desde el día 8 lo define un médico; mientras tanto se usa el último peso registrado." : "Falta el peso o la fecha de nacimiento; se usa el último peso registrado."}` : "",
+      !opt.estimated && (age === null || (age > ARREST.VALID_DAYS && !(opt.kind === "nacimiento" && !opt.needsDefinition))) ? `<strong>${age === null ? "Peso sin fecha." : `Peso de hace ${age} días.`}</strong> Pesar y actualizar antes de usar la hoja.` : ""
+    ].filter(Boolean);
+    const band = `<p class="arrest-draft"><strong>Maqueta en validación: no usar en pacientes.</strong></p>`;
     return `
       <div class="arrest-sheet">
-        <div class="arrest-head">
-          <div class="arrest-brand">${logoHtml()}<span><strong>Hoja de paro</strong> · ${esc(state.institutionName)}</span></div>
-          <div class="arrest-id"><strong>${esc(p.fullName)}</strong> · ${opt.estimated ? `Todavía no nació · EG ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))}` : `${esc(p.hc || p.id)} · EG al nacer ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))}`}${dayOfLife(p) === null ? "" : ` · día ${dayOfLife(p)} de vida`}</div>
-          <div class="arrest-weight">Calculada con <strong>${esc(ENG.fmtWeight(opt.grams))}</strong> · ${opt.estimated ? "" : "tomado de "}${esc(opt.source)}${opt.date ? ` (${esc(ENG.fmtDate(opt.date))})` : ""}</div>
-          <div>Impresa el ${esc(ENG.fmtDate(today))} · actualizar el ${esc(ENG.fmtDate(untilIso))} o si cambia el peso</div>
+        <div class="arrest-top">
+          <div class="arrest-brand">${logoHtml()}</div>
+          <div class="arrest-title"><h3>Hoja de paro</h3><span>${esc(state.institutionName)}</span></div>
+          <div class="arrest-kg"><span>${opt.estimated ? "Peso fetal estimado" : "Peso de trabajo"}</span><strong class="num">${esc(ENG.fmtWeight(opt.grams))}</strong></div>
         </div>
-        ${age === null || age > ARREST.VALID_DAYS ? `<p class="arrest-old"><strong>${age === null ? "Peso sin fecha." : `Peso de hace ${age} días.`}</strong> Pesar y actualizar antes de usar la hoja.</p>` : ""}
-        ${opt.estimated ? `<p class="arrest-old"><strong>Peso fetal estimado, no medido.</strong> Al nacer: pesar, internar y volver a imprimir la hoja.</p>` : ""}
-        <div class="arrest-mark" aria-hidden="true">EN VALIDACIÓN<br />NO USAR EN PACIENTES</div>
-        <p class="arrest-draft"><strong>En validación: no usar en pacientes.</strong> Fórmulas del listado del servicio del ${esc(ENG.fmtDate(ARREST.REVISION))}, pendientes de aprobación médica.</p>
+        ${band}
+        <dl class="arrest-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+        ${opt.estimated ? "" : `<p class="arrest-src">Peso: ${esc(workWeightText(opt))}</p>`}
+        ${warnings.map((w) => `<p class="arrest-old">${w}</p>`).join("")}
         <dl class="arrest-quick">${quick.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>
-        ${bolusTable("reanimacion", "Reanimación")}
-        ${bolusTable("intubacion", "Intubación y afines")}
-        <h3>Infusiones continuas (${ARREST.INFUSION_VOLUME} mL, en SG 5 % o SF) · volumen final a confirmar${decisionTag(4)}</h3>
-        <div class="table-wrap"><table class="arrest-table">
-          <thead><tr><th>Droga</th><th>Presentación</th><th>Dosis recomendada</th><th>Cantidad</th><th class="arrest-out">Extraer de la ampolla</th><th>A 1 mL/h pasan</th></tr></thead>
-          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)} ${esc(i.rateUnit)}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>${i.warn ? `<tr class="arrest-warn"><td colspan="6"><strong>Revisar ${esc(i.name.toLowerCase())}:</strong> ${esc(i.warn)}${i.id === "dobutamina" ? decisionTag(1, 2) : ""}</td></tr>` : ""}`).join("")}</tbody>
+        <div class="table-wrap"><table class="arrest-table is-bolus">
+          <colgroup><col style="width:18.5%"><col style="width:15.5%"><col style="width:11%"><col style="width:20%"><col style="width:23.5%"><col style="width:11.5%"></colgroup>
+          <thead><tr><th>Fármaco</th><th>Presentación</th><th>Vía</th><th>Dosis</th><th>Preparación</th><th class="arrest-out">Administrar</th></tr></thead>
+          <tbody>${bolusRows("reanimacion", "Reanimación")}${bolusRows("intubacion", "Intubación y afines")}</tbody>
         </table></div>
-        <h3>Procedimientos</h3>
-        <dl class="arrest-proc">
-          <div><dt>Tubo endotraqueal${decisionTag(8)}</dt><dd>${sh.tube.diameterMm.toFixed(1).replace(".", ",")} mm · distancia ${f(sh.tube.depthCm)} cm</dd></div>
-          <div><dt>Catéter umbilical arterial (posición alta)</dt><dd>${f(sh.catheters.arterialCm)} cm</dd></div>
-          <div><dt>Catéter umbilical venoso</dt><dd>${f(sh.catheters.venousCm)} cm</dd></div>
-          <div><dt>Cardioversión sincronizada</dt><dd>${f(sh.cardioversion.firstJ)} J inicial · ${f(sh.cardioversion.nextJ)} J posteriores</dd></div>
-          <div><dt>Surfactante de 80 mg/mL${decisionTag(5)}</dt><dd>${f(sh.surfactant.firstMl)} mL 1.ª dosis · ${f(sh.surfactant.nextMl)} mL 2.ª dosis</dd></div>
-        </dl>
-        ${opt.estimated ? decisionNote(1, 2, 4, 16, 5, 6, 7, 8, 9) : decisionNote(1, 2, 3, 4, 16, 5, 6, 7, 8, 9)}
+        <div class="table-wrap"><table class="arrest-table">
+          <colgroup><col style="width:14%"><col style="width:24.5%"><col style="width:23.5%"><col style="width:10%"><col style="width:12%"><col style="width:16%"></colgroup>
+          <thead>
+            <tr class="arrest-group"><th colspan="6">Infusiones continuas · ${ARREST.INFUSION_VOLUME} mL de volumen final con la droga incluida, en SG 5 % o SF${decisionTag(23)}</th></tr>
+            <tr><th>Droga</th><th>Ampolla</th><th>Dosis (${"µg/kg/min"})</th><th>Cantidad</th><th class="arrest-out">Extraer</th><th>A 1 mL/h pasan</th></tr>
+          </thead>
+          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}${i.id === "vasopresina" ? decisionTag(18) : ""}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)}${i.rateUnit === "µg/kg/min" ? "" : ` ${esc(i.rateUnit)}`}${i.usual ? ` · habitual ${esc(i.usual)}` : ""}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>`).join("")}</tbody>
+        </table></div>
+        <div class="arrest-cols">
+          <div class="table-wrap"><table class="arrest-table is-small">
+            <thead><tr class="arrest-group"><th colspan="2">Procedimientos</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Tubo endotraqueal</th><td class="arrest-out">${mm} mm · ${cm(sh.tube.depthCm)} cm</td></tr>
+              <tr><th scope="row">Catéter umbilical arterial (alto)</th><td class="arrest-out">${cm(sh.catheters.arterialCm)} cm</td></tr>
+              <tr><th scope="row">Catéter umbilical venoso</th><td class="arrest-out">${cm(sh.catheters.venousCm)} cm</td></tr>
+              <tr><th scope="row">Cardioversión sincronizada</th><td class="arrest-out">${f(sh.cardioversion.firstJ)} J · después ${f(sh.cardioversion.nextJ)} J</td></tr>
+            </tbody>
+          </table></div>
+          <div class="table-wrap"><table class="arrest-table is-small">
+            <thead><tr class="arrest-group"><th colspan="3">Surfactante${decisionTag(17)}</th></tr><tr><th>Producto</th><th class="arrest-out">1.ª dosis</th><th class="arrest-out">Siguientes</th></tr></thead>
+            <tbody>${sh.surfactant.map((x) => `<tr><th scope="row">${esc(x.name)} ${esc(x.conc)}<span>Frasco de ${esc(x.vials)}</span></th><td class="arrest-out num">${f(x.firstMl)} mL</td><td class="arrest-out num">${f(x.nextMl)} mL</td></tr>`).join("")}</tbody>
+          </table></div>
+        </div>
+        <p class="arrest-foot">Fórmulas del servicio, revisión del ${esc(ENG.fmtDate(ARREST.REVISION))}. Los volúmenes ya están calculados para este peso: no usar en otro paciente.</p>
+        ${band}
+        ${decisionNote(17, 18, 23, 19)}
       </div>`;
   }
 
-  function openArrestSheet(pid, weightId) {
+  // La hoja usa siempre el peso de trabajo (docs/15 PED-47): para cambiarlo se lo define, no se elige acá.
+  function openArrestSheet(pid) {
     const p = state.patients.find((x) => x.id === pid);
     if (!p) return;
-    const opts = ARREST.weightOptions(p, ENG.todayFor(p));
-    const opt = opts.find((o) => o.id === weightId) || opts[0];
-    ui.arrest = opt ? { pid, weightId: opt.id } : null;
-    const body = !opt
-      ? `<div class="empty-state"><strong>Falta el peso</strong>Sin un peso registrado no se calcula ninguna dosis. Cargalo acá abajo o en la ficha.</div>${weightUpdateHtml(p, true)}`
-      : `<div class="field arrest-pick"><label for="arrest-weight">Peso para el cálculo${decisionTag(3)}</label>
-          <select class="select" id="arrest-weight">${opts.map((o) => `<option value="${esc(o.id)}" ${o.id === opt.id ? "selected" : ""}>${esc(ENG.fmtWeight(o.grams))} · ${esc(o.source)}${o.date ? `, ${esc(ENG.fmtDate(o.date))}` : ""}</option>`).join("")}</select>
-          <span class="field-hint">Se propone el último peso registrado. El peso nuevo queda también en Nutrición y crecimiento</span></div>
-        ${weightUpdateHtml(p, false)}
-        ${arrestSheetHtml(p, opt)}`;
+    const w = ARREST.workingWeight(p, ENG.todayFor(p));
+    ui.arrest = { pid };
+    const body = w
+      ? `${workWeightFormHtml(p, w)}${weightUpdateHtml(p, false)}${arrestSheetHtml(p, w)}`
+      : `<div class="empty-state"><strong>Falta el peso</strong>Sin un peso registrado no se calcula ninguna dosis. Cargalo acá abajo o en la ficha.</div>${weightUpdateHtml(p, true)}`;
     openModal(`Hoja de paro · ${p.fullName}`, body,
-      `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>${opt && ARREST.usableWeight(opt.grams) ? `<button class="btn btn-primary" type="button" id="arrest-print">Imprimir</button>` : ""}`);
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>${w && ARREST.usableWeight(w.grams) ? `<button class="btn btn-primary" type="button" id="arrest-print">Imprimir</button>` : ""}`);
     document.querySelector(".modal-dialog")?.classList.add("modal-wide");
-    const sel = document.getElementById("arrest-weight");
-    if (sel) sel.onchange = () => openArrestSheet(pid, sel.value);
     const pr = document.getElementById("arrest-print");
-    if (pr) pr.onclick = () => printArrest(`${p.id} (${p.fullName})`, opt);
+    if (pr) pr.onclick = () => printArrest(`${p.id} (${p.fullName})`, w);
     const up = document.getElementById("arrest-weight-save");
     if (up) up.onclick = () => {
       const date = document.getElementById("arrest-new-date").value;
       const raw = document.getElementById("arrest-new-g").value.trim();
-      const cfg = TL.TIMELINES.weight;
-      const list = p.hosp.weightControls || (p.hosp.weightControls = []);
-      const rec = { id: `weight-${Date.now()}`, date, weight: raw === "" ? "" : Number(raw), length: "", hc: "", note: "" };
-      const error = !date ? "Falta la fecha." : raw === "" ? "Falta el peso." : cfg.validate(rec, p, list);
+      const error = !date ? "Falta la fecha." : raw === "" ? "Falta el peso." : addWeightControl(p, { date, weight: Number(raw) }, "desde la hoja de paro");
       if (error) { document.getElementById("arrest-new-error").textContent = error; return; }
-      cfg.normalize(rec, p);
-      list.push(rec);
-      saveState();
-      logAudit(`Alta en ${cfg.title}`, `${p.id} (${p.fullName})`, `Peso ${ENG.fmtWeight(rec.weight)} del ${ENG.fmtDate(date)} · desde la hoja de paro`);
       render();
-      openArrestSheet(pid, `libre-${rec.id}`);
-      toast("Peso guardado; la hoja se recalculó.");
+      openArrestSheet(pid);
+      toast(ARREST.workingWeight(p, ENG.todayFor(p)).needsDefinition ? "Peso guardado; la hoja se recalculó." : "Peso guardado. La hoja sigue con el peso de trabajo.");
     };
   }
 
+  const measuresText = (c) => [["weight", "peso", "g"], ["length", "talla", "cm"], ["hc", "CC", "cm"]].filter(([k]) => c[k] !== "" && c[k] !== undefined && c[k] !== null).map(([k, l, u]) => `${l} ${Number(c[k]).toLocaleString("es-AR")} ${u}`).join(", ");
+  // Control de peso, talla o CC con fecha libre (docs/14 PED-36). Devuelve el error o null si lo guardó.
+  function addWeightControl(p, values, from) {
+    const cfg = TL.TIMELINES.weight;
+    const list = p.hosp.weightControls || (p.hosp.weightControls = []);
+    const rec = Object.assign({ id: `weight-${Date.now()}`, date: "", weight: "", length: "", hc: "", note: "" }, values);
+    const error = cfg.validate(rec, p, list);
+    if (error) return error;
+    cfg.normalize(rec, p);
+    list.push(rec);
+    saveState();
+    logAudit(`Alta en ${cfg.title}`, `${p.id} (${p.fullName})`, `${ENG.fmtDate(rec.date)}: ${measuresText(rec)}${from ? ` · ${from}` : ""}`);
+    return null;
+  }
+
+  // ===================== PESO DE TRABAJO (docs/15 PED-47) =====================
+  function workWeightText(w) {
+    if (!w) return "Sin ningún peso registrado.";
+    const from = w.kind === "definido" ? `${w.basis}. ${w.source} el ${ENG.fmtDate(w.date)}${w.reason ? `. Motivo: ${w.reason}` : ""}` : `${w.kind === "nacimiento" ? "Peso al nacer" : "Último peso real"}${w.date ? `, ${ENG.fmtDate(w.date)}` : ""}`;
+    return `${from}.`;
+  }
+  // Lo define quien puede firmar (médicos). Las opciones son los pesos ya cargados u otro valor con motivo.
+  function workWeightFormHtml(p, w) {
+    if (!activeRole().permissions.signDraft || !isActive(p)) return "";
+    const today = ENG.todayFor(p);
+    const opts = ARREST.weightOptions(p, today);
+    const open = w && w.needsDefinition && w.day !== null && w.day > ARREST.BIRTH_WEIGHT_DAYS;
+    return `<details class="arrest-update ww-form" data-ww="${esc(p.id)}"${open ? " open" : ""}><summary>Definir el peso de trabajo</summary>
+      <div class="arrest-update-row">
+        <div class="field"><label for="ww-pick">Peso</label><select class="select" id="ww-pick">${opts.map((o) => `<option value="${esc(o.id)}">${esc(ENG.fmtWeight(o.grams))} · ${o.id === "nacimiento" ? "peso al nacer" : "peso real"}${o.date ? `, ${esc(ENG.fmtDate(o.date))}` : ""}</option>`).join("")}<option value="otro">Otro valor</option></select></div>
+        <div class="field" id="ww-other-wrap" ${opts.length ? "hidden" : ""}><label for="ww-other">Otro valor (g)</label><input class="input num" id="ww-other" type="number" inputmode="numeric" min="300" max="10000" /></div>
+        <div class="field ww-reason"><label for="ww-reason">Motivo</label><input class="input" id="ww-reason" placeholder="Ej. edema significativo" /></div>
+        <button class="btn btn-secondary" type="button" data-ww-save>Definir</button>
+      </div>
+      <p class="field-hint">El motivo es obligatorio si no es ${w && w.day !== null && w.day <= ARREST.BIRTH_WEIGHT_DAYS ? "el peso al nacer" : "el último peso real"}. Queda en el historial con tu nombre.</p>
+      <p class="field-error" id="ww-error" role="alert"></p></details>`;
+  }
+  function saveWorkWeight(box) {
+    const p = state.patients.find((x) => x.id === box.getAttribute("data-ww"));
+    const r = activeRole();
+    if (!p || !r.permissions.signDraft) return;
+    const today = ENG.todayFor(p);
+    const opts = ARREST.weightOptions(p, today);
+    const pick = box.querySelector("#ww-pick").value;
+    const chosen = opts.find((o) => o.id === pick);
+    const raw = box.querySelector("#ww-other").value.trim();
+    const grams = chosen ? chosen.grams : raw === "" ? null : Number(raw);
+    const reason = box.querySelector("#ww-reason").value.trim();
+    const day = ARREST.weightAgeDays(p.birthDate, today);
+    const usual = day !== null && day <= ARREST.BIRTH_WEIGHT_DAYS ? "nacimiento" : (opts[0] || {}).id;
+    const error = grams === null ? "Falta el peso." : !ARREST.usableWeight(grams) ? "Revisá el peso: va en gramos, entre 300 y 10.000." : pick !== usual && !reason ? "Falta el motivo." : "";
+    if (error) { box.querySelector("#ww-error").textContent = error; return; }
+    const basis = !chosen ? "Otro valor" : chosen.id === "nacimiento" ? "Peso al nacer" : `Peso real del ${ENG.fmtDate(chosen.date)}`;
+    (p.hosp.workWeights || (p.hosp.workWeights = [])).push({ id: `ww-${Date.now()}`, date: today, grams, basis, reason, by: r.name });
+    saveState();
+    logAudit("Peso de trabajo", `${p.id} (${p.fullName})`, `${ENG.fmtWeight(grams)} · ${basis}${reason ? ` · Motivo: ${reason}` : ""}`);
+    const inSheet = !!box.closest(".modal-dialog");
+    render();
+    if (inSheet) openArrestSheet(p.id);
+    toast("Peso de trabajo definido.");
+  }
+  function workWeightPanelHtml(p) {
+    const w = ARREST.workingWeight(p, ENG.todayFor(p));
+    const list = [...((p.hosp || {}).workWeights || [])].reverse();
+    return `
+      <section class="panel" id="work-weight">
+        <div class="panel-head"><div><h2 class="panel-title">Peso de trabajo</h2>
+          <p class="panel-sub">Con este peso se calculan la hoja de paro y las indicaciones. La primera semana es el peso al nacer; desde el día 8 lo define un médico</p></div></div>
+        <div class="panel-body">
+          <p class="ww-now"><strong class="num">${w ? esc(ENG.fmtWeight(w.grams)) : "Sin responder"}</strong> <span>${esc(workWeightText(w))}</span></p>
+          ${w && w.needsDefinition ? `<div class="banner banner-warn"><div><strong>Falta definirlo.</strong> Mientras tanto se usa el último peso registrado.</div></div>` : ""}
+          ${workWeightFormHtml(p, w)}
+          ${list.length ? `<details class="arrest-update"><summary>Historial (${list.length})</summary><ul class="ww-list">${list.map((x) => `<li><span class="mono">${esc(ENG.fmtDate(x.date))}</span> <strong>${esc(ENG.fmtWeight(x.grams))}</strong> · ${esc(x.basis)}${x.reason ? ` · ${esc(x.reason)}` : ""} · ${esc(x.by)}</li>`).join("")}</ul></details>` : ""}
+        </div>
+      </section>`;
+  }
+
   function printArrest(target, opt) {
-    logAudit("Impresión de la hoja de paro", target, `Peso ${ENG.fmtWeight(opt.grams)} · ${opt.source}${opt.date ? ` ${ENG.fmtDate(opt.date)}` : ""}`);
+    logAudit("Impresión de la hoja de paro", target, `Peso ${ENG.fmtWeight(opt.grams)} · ${opt.basis || opt.source}${opt.date ? ` ${ENG.fmtDate(opt.date)}` : ""}`);
     document.body.classList.add("printing-doc", "printing-arrest");
     window.print();
     document.body.classList.remove("printing-doc", "printing-arrest");
   }
 
-  // Actualizar el peso sin salir de la hoja (docs/14 PED-36): crea un control con fecha.
+  // Cargar un peso real sin salir de la hoja (docs/14 PED-36): crea un control con fecha.
   function weightUpdateHtml(p, open) {
     if (!activeRole().permissions.editClinical) return "";
     const today = ENG.todayFor(p);
-    return `<details class="arrest-update"${open ? " open" : ""}><summary>Actualizar el peso</summary>
+    return `<details class="arrest-update"${open ? " open" : ""}><summary>Cargar un peso real</summary>
       <div class="arrest-update-row">
         <div class="field"><label for="arrest-new-date">Fecha</label><input class="input" id="arrest-new-date" type="date" value="${today}" min="${esc(p.birthDate || "")}" max="${today}" /></div>
         <div class="field"><label for="arrest-new-g">Peso (g)</label><input class="input num" id="arrest-new-g" type="number" inputmode="numeric" min="300" max="10000" /></div>
@@ -3837,6 +4022,7 @@
     const today = ENG.todayFor(p);
     const last = (list) => [...(list || [])].sort((a, b) => a.day - b.day).pop();
     const w = ARREST.weightOptions(p, today)[0];
+    const ww = ARREST.workingWeight(p, today);
     const resp = last(h.respEvents);
     const nutr = last(h.nutrEvents);
     const lines = (h.catheters || []).filter((c) => !c.removeDate);
@@ -3850,6 +4036,7 @@
       ["Edad", [dayOfLife(p) === null ? "" : `Día ${dayOfLife(p)} de vida`, ga ? `EG corregida ${ENG.fmtCorrectedGa(ga)}` : ""].filter(Boolean).join(" · ") || "Sin responder"],
       ["Al nacer", `${ENG.fmtGa(p.gaWeeks, p.gaDays)} semanas · ${ENG.fmtWeight(p.birthWeight)}`],
       ["Último peso", w ? `${ENG.fmtWeight(w.grams)}${w.date ? ` (${ENG.fmtDate(w.date)})` : ""}` : "Sin responder"],
+      ["Peso de trabajo", ww ? `${ENG.fmtWeight(ww.grams)}${ww.needsDefinition ? " · falta definirlo" : ""}` : "Sin responder"],
       ["Respiratorio", resp ? `${resp.modality}${resp.fio2 ? `, FiO₂ ${resp.fio2} %` : ""}${since(resp)}` : "Sin registros"],
       ["Alimentación", nutr ? `${[nutr.route, nutr.event, nutr.ccKg ? `${nutr.ccKg} cc/kg/día` : ""].filter(Boolean).join(" · ")}${since(nutr)}` : "Sin registros"],
       ["Accesos sin retiro", lines.length ? lines.map((c) => `${c.type} desde el ${ENG.fmtDate(c.insertDate)}`).join("; ") : (h.catheters || []).length ? "Todos retirados" : "Sin registros"],
@@ -3882,7 +4069,7 @@
   // Logo del membrete: lo sube el servicio en Configuración.
   function logoHtml() {
     const l = state.institutionLogo;
-    return l ? `<img class="inst-logo" src="${esc(l.src)}" alt="Logo de la institución" />` : "";
+    return l ? `<img class="inst-logo" src="${esc(l.src)}" alt="Logo de ${esc(state.institutionName)}" />` : "";
   }
   function pngBytes(src) {
     const bin = atob(src.split(",")[1]);
@@ -3959,7 +4146,6 @@
         ${canAdmin ? `<div class="vm-actions"><button class="btn btn-secondary" type="button" id="vm-import">Actualizar desde una lista</button><button class="btn btn-primary" type="button" id="vm-add">Agregar ${esc(cfg.one)}</button></div>` : ""}
       </div>
       <div class="banner banner-warn"><div><strong>Lista provisoria.</strong> Es la del recetario general del hospital, con los nombres como figuran ahí. Falta que el servicio o farmacia la revise.${canAdmin ? "" : " Solo Jefatura puede modificarla."}</div></div>
-      ${decisionNote(10)}
       <section class="panel">
         <div class="filter-bar">
           <div class="seg vm-seg" role="group" aria-label="Catálogo">
@@ -4091,6 +4277,7 @@
       document.getElementById("main").innerHTML = viewLogin();
       return;
     }
+    if (!activeRole().permissions.viewClinical && !canSee(navSection(ui.route))) ui.route = "recepciones";
     renderNav();
     renderTopbar();
     renderPatientStrip();
@@ -4304,10 +4491,10 @@
       <ol class="guide-steps">
         <li><strong>Inicio (2 min).</strong> Las 12 cunas del servicio, los internados por nivel y las cunas libres. <em>Thiago Fernández</em>: aislamiento protector; combiná dos precauciones en otro bebé.
           <span class="guide-ask">Preguntar: ¿cuál es el enlace al protocolo de niveles (Configuración)?</span></li>
-        <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: cargá una recepción con «foto de la planilla» e internala; los datos pasan a la ficha sin volver a cargarse.
-          <span class="guide-ask">Preguntar: ¿quién carga la recepción hoy? Pedir la planilla en blanco.</span></li>
-        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo de indicaciones Básico + Ictericia y el borrador.
-          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Nos pasan los textos de sus modelos?</span></li>
+        <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: entrá como <em>Dra. Julia Ferreyra</em> (Obstetricia), cargá una recepción y después internala como Jefatura; los datos pasan a la ficha sin volver a cargarse.
+          <span class="guide-ask">Preguntar: ¿la carga Obstetricia desde el celular o se pasa de una foto?</span></li>
+        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo Ictericia y la hoja de indicaciones en Excel y PDF.
+          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿La hoja de indicaciones quedó como la que usan?</span></li>
         <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
           <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan?</span></li>
         <li><strong>Estadísticas y exportación (3 min).</strong> Ocupación sobre las 12 cunas y tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
@@ -4368,7 +4555,7 @@
       detail: `Fecha de corte ${ENG.fmtDate(cutDate)}`
     };
   }
-  // Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección 6 del ingreso, tal cual.
+  // Hoja de indicaciones (docs/15 PED-51): la sección 6 del ingreso en la hoja del servicio.
   function indicationsDocument(p) {
     const signed = !!(p.admissionDraft || {}).validated;
     return {
@@ -4376,9 +4563,28 @@
       text: ENG.indicationsSheet(p) || "",
       file: `Indicaciones_${slug(p.id)}${signed ? "" : "_borrador"}`,
       audit: "Descarga de la hoja de indicaciones",
-      detail: signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar"
+      detail: signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar",
+      grid: XLSX.indicationsGrid(indicationsInfo(p))
     };
   }
+  // Datos de la hoja: del ingreso (firmado o borrador) y de la ficha. Lo que falta queda en blanco en
+  // el papel, para completar a mano. «Obra social» y peso no se cargan acá: se leen.
+  function indicationsInfo(p) {
+    const dr = p.admissionDraft || {};
+    const today = ENG.todayFor(p);
+    const w = ARREST.workingWeight(p, today);
+    const weightNote = !w ? "" : w.kind === "nacimiento" && !w.needsDefinition ? "Peso: al nacer"
+      : w.kind === "definido" ? `Peso de trabajo definido el ${ENG.fmtDate(w.date)}`
+        : `Peso: ${w.kind === "nacimiento" ? "al nacer" : `real del ${ENG.fmtDate(w.date)}`}, sin definir el de trabajo`;
+    return {
+      name: p.fullName, caseNo: p.hc ? (/^hc\b/i.test(p.hc) ? p.hc : `HC ${p.hc}`) : "", coverage: (p.admission || {}).coverageName || (p.admission || {}).coverage || "",
+      birth: p.birthDate || "", sex: p.sex === "F" || p.sex === "M" ? p.sex : "", weightG: w ? w.grams : null,
+      date: today, dateAuto: today === ENG.localIsoToday(), level: p.sector ? sectorName(p.sector) : "",
+      note: [dr.validated ? `Del ingreso firmado el ${ENG.fmtDate(dr.validatedAt)} por ${dr.validatedBy}` : "BORRADOR · SIN VALIDAR", weightNote].filter(Boolean).join(" · "),
+      diagnoses: ENG.admissionDiagnoses(dr.text), section: ENG.indicationsSection(dr.text)
+    };
+  }
+  const logoPng = () => { const l = state.institutionLogo; return l ? { bytes: pngBytes(l.src), width: l.width, height: l.height } : null; };
   function nutritionDocument(p) {
     const today = ENG.todayFor(p);
     return {
@@ -4388,6 +4594,7 @@
   }
   // Hoja con membrete: la misma en la vista previa, la impresión y el PDF.
   function docSheetHtml(p, doc) {
+    if (doc.grid) return XLSX.gridHtml(doc.grid, logoHtml());
     const charts = doc.charts ? `<h3>CURVAS DE CRECIMIENTO</h3><p class="docv-flag">Curvas aproximadas: no usar para decidir.</p><div class="gc-grid-3">${Object.keys(GROWTH.METRICS).map((m) => { const c = GROWTH.chartSvg(p, m); return c.shown ? `<figure class="gc-fig"><figcaption>${esc(GROWTH.METRICS[m].label)} <span>${esc(GROWTH.METRICS[m].unit)}</span></figcaption>${c.svg}</figure>` : ""; }).join("")}</div>` : "";
     return `<div class="docv-head">${logoHtml()}<span>${esc(state.institutionName)}</span></div>${DOCV.toHtml(doc.text)}${charts}`;
   }
@@ -4407,11 +4614,12 @@
     const doc = docFor(kind, p, today);
     openModal(
       `Descargar · ${doc.title}`,
-      `${kind === "indications" ? decisionNote(11, "B") : ""}${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
+      `${kind === "indications" ? decisionNote(20) : ""}${cutHtml}<div id="doc-preview" class="docv${doc.grid ? " docv-form" : ""}">${docSheetHtml(p, doc)}</div>`,
       `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
-       ${kind === "indications" ? `<button class="btn btn-secondary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>` : ""}
        <button class="btn btn-secondary" type="button" id="doc-dl-docx">Descargar Word (.docx)</button>
-       <button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`
+       ${kind === "indications"
+    ? `<button class="btn btn-secondary" type="button" id="doc-dl-pdf">Descargar PDF</button><button class="btn btn-primary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>`
+    : `<button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`}`
     );
     document.querySelector(".modal-dialog")?.classList.add("modal-wide");
     const cut = document.getElementById("doc-cut");
@@ -4433,36 +4641,43 @@
       downloadFile(`${doc.file}.xlsx`, indicationsWorkbook(p), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       toast(`Descargado ${doc.file}.xlsx`);
     } else if (format === "docx") {
-      const logo = state.institutionLogo;
-      const bytes = window.NEOSALUD_DOCX.textToDocx(doc.text, doc.title, { institution: state.institutionName, logo: logo ? { bytes: pngBytes(logo.src), width: logo.width, height: logo.height } : null });
+      const bytes = window.NEOSALUD_DOCX.textToDocx(doc.text, doc.title, { institution: state.institutionName, logo: logoPng() });
       downloadFile(`${doc.file}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
       toast(`Descargado ${doc.file}.docx`);
     } else {
       // Solo se imprime el documento, completo (sin el recorte de la vista previa).
-      document.body.classList.add("printing-doc");
+      const cls = doc.grid ? ["printing-doc", "printing-form"] : ["printing-doc"];
+      if (doc.grid) fitFormToPage(document.querySelector("#doc-preview .ind-form"));
+      document.body.classList.add(...cls);
       window.print();
-      document.body.classList.remove("printing-doc");
+      document.body.classList.remove(...cls);
     }
   }
 
-  // Excel de la hoja de indicaciones (docs/14 PED-40). La lista del vademécum son los marcados
-  // «Neonatología»; si todavía no hay ninguno, todos los activos.
+  // La hoja entra en una A4 apaisada: si hay muchas indicaciones se achica, hasta un mínimo legible;
+  // más que eso, sigue en otra hoja con el encabezado repetido.
+  function fitFormToPage(table) {
+    const PAGE = { width: 1026, height: 714 }; // A4 apaisada menos los márgenes de «hoja-ind», en px
+    const box = document.createElement("div");
+    box.className = "docv docv-form";
+    box.style.cssText = `position:absolute;left:-9999px;top:0;width:${PAGE.width}px;max-height:none;padding:0;border:0;overflow:visible`;
+    const copy = table.cloneNode(true);
+    copy.style.minWidth = "0";
+    box.append(copy);
+    document.body.append(box);
+    let k = 0.94;
+    copy.style.setProperty("--k", `${k}px`);
+    while (copy.offsetHeight > PAGE.height && k > 0.66) { k -= 0.02; copy.style.setProperty("--k", `${k}px`); }
+    box.remove();
+    table.style.setProperty("--k-print", `${k.toFixed(2)}px`);
+  }
+
+  // Excel de la hoja (docs/15 PED-51). La lista del vademécum son los marcados «Neonatología»; si
+  // todavía no hay ninguno, todos los activos.
   function indicationsWorkbook(p) {
-    const dr = p.admissionDraft;
-    const active = state.catalogs.meds.filter((m) => m.active);
-    const meds = active.some((m) => m.neo) ? active.filter((m) => m.neo) : active;
-    return XLSX.workbook(XLSX.indicationsSheets({
-      institution: state.institutionName,
-      head: [
-        `Paciente: ${p.fullName}   HC: ${p.hc || "Sin responder"}   ID: ${p.id}`,
-        `EG al nacer: ${ENG.fmtGa(p.gaWeeks, p.gaDays)}   Peso al nacer: ${ENG.fmtWeight(p.birthWeight)}   Ingreso: ${ENG.fmtDate(p.admitDate) || "Sin responder"}   Nivel: ${p.sector ? sectorName(p.sector) : "Sin asignar"}`
-      ],
-      origin: dr.validated ? `Tomado del ingreso firmado el ${ENG.fmtDate(dr.validatedAt)} por ${dr.validatedBy}.` : "Tomado del borrador del ingreso.",
-      signed: !!dr.validated,
-      section: ENG.indicationsSection(dr.text),
-      meds: [...new Set(meds.map((m) => [m.generic, m.form, m.brand ? `(${m.brand})` : ""].filter(Boolean).join(" ")))].sort((a, b) => a.localeCompare(b, "es")),
-      routes: [...new Set(state.catalogs.routes.filter((x) => x.active).map((x) => x.abbr || x.name))]
-    }));
+    const on = (kind) => state.catalogs[kind].filter((x) => x.active);
+    const meds = on("meds").some((m) => m.neo) ? on("meds").filter((m) => m.neo) : on("meds");
+    return XLSX.indicationsWorkbook(indicationsInfo(p), { meds, routes: on("routes"), diet: on("diet").map((d) => d.name) }, logoPng());
   }
 
   function showPrintPreviewModal(title, text) {
@@ -5163,20 +5378,28 @@
     const t = e.target;
 
     const recNew = t.closest("[data-rec-new]");
-    if (recNew) { openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
+    if (recNew) { if (activeRole().permissions.receptions) openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
     if (t.closest("[data-rec-zoom]") && ui.recDraft) { ui.recZoom = !ui.recZoom; redrawReception(); return; }
     if (t.id === "rec-save" || t.id === "rec-save-next") {
       const { vals, extra } = readReceptionForm();
+      if (!activeRole().permissions.receptions) return;
+      // Sin foto elegida es una carga común, aunque se haya abierto desde el botón de la foto.
+      const fromPhoto = !!(ui.recDraft && ui.recDraft.source === "foto" && ui.recPhoto);
+      if (!recFields().some((f) => vals[f.key] !== "" && vals[f.key] !== undefined && recVisible(f, vals))) {
+        toast(fromPhoto ? "La foto no carga los datos: pasá al menos la madre o un dato del bebé." : "Cargá al menos la madre o un dato del bebé.");
+        return;
+      }
+      if (fromPhoto && !extra.photoOrigin) { toast("Elegí de dónde es la foto."); return; }
       if (!extra.date) { toast("La fecha de nacimiento es obligatoria."); return; }
       if (!extra.destination) { toast("Elegí el destino del recién nacido."); return; }
       // Cero datos huérfanos: lo que quedó en una rama cerrada no se guarda.
       for (const f of recFields()) if (!recVisible(f, vals)) delete vals[f.key];
       const num = (state.receptions || []).length + 1;
       const rec = { id: `REC-2026-${String(num).padStart(4, "0")}`, date: extra.date, time: extra.time, f: vals, destination: extra.destination,
-        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, source: ui.recDraft ? ui.recDraft.source : "formulario" };
+        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, loadedBy: activeRole().name, source: fromPhoto ? "foto" : "formulario", photoOrigin: fromPhoto ? extra.photoOrigin : "" };
       state.receptions = [rec].concat(state.receptions || []);
       saveState();
-      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? " · transcripta de la foto" : ""}`);
+      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? ` · transcripta de la foto (${rec.photoOrigin.toLowerCase()})` : ""}`);
       // «Otro renglón»: el libro trae varios nacimientos por hoja; se conserva la foto.
       const keep = t.id === "rec-save-next" ? { photo: ui.recPhoto, zoom: ui.recZoom } : null;
       if (keep) ui.recPhoto = null;
@@ -5187,12 +5410,13 @@
       if (keep) {
         ui.recPhoto = keep.photo;
         ui.recZoom = keep.zoom;
-        openReceptionModal("foto", {}, { date: extra.date, receivedBy: extra.receivedBy });
+        openReceptionModal("foto", {}, { date: extra.date, receivedBy: extra.receivedBy, photoOrigin: extra.photoOrigin });
       }
       return;
     }
     const recAdmit = t.closest("[data-rec-admit]");
     if (recAdmit) {
+      if (!canAdmit()) return;
       const rec = (state.receptions || []).find((x) => x.id === recAdmit.getAttribute("data-rec-admit"));
       if (!rec || rec.patientId) return;
       const p = admitFromReception(rec);
@@ -5482,6 +5706,8 @@
       return;
     }
 
+    const wwSave = t.closest("[data-ww-save]");
+    if (wwSave) { saveWorkWeight(wwSave.closest("[data-ww]")); return; }
     const arrestBtn = t.closest("[data-arrest]");
     if (arrestBtn) { openArrestSheet(arrestBtn.getAttribute("data-arrest")); return; }
 
@@ -5494,7 +5720,7 @@
     if (hist) { openHistory(hist.getAttribute("data-history")); return; }
     if (t.id === "btn-dl-nutrition") { openDocumentDownload("nutrition"); return; }
     if (t.id === "inst-logo-rm") {
-      delete state.institutionLogo;
+      state.institutionLogo = null;
       logAudit("Logo institucional quitado", "Membrete", "");
       render();
       return;
@@ -5583,6 +5809,12 @@
         p.levelHistory.push(Object.assign({ date, level: nextSec, reason }, prev ? { from: prev } : {}));
         p.levelHistory.sort((a, b) => a.date.localeCompare(b.date));
         p.sector = nextSec;
+        // «Ictericia» vale solo en cuidados básicos (docs/15 PED-50): al pasar a UCI o UTI se suelta.
+        const model = state.indicationTemplates.find((x) => x.id === p.admission.indicationProfile);
+        if (model && !p.admissionDraft.validated && !ENG.modelAllowed(model, nextSec)) {
+          p.admission.indicationProfile = "";
+          logAudit("Modelo de indicaciones", `${p.id} (${p.fullName})`, `${model.name} → el del nivel: no corresponde a ${sectorName(nextSec)}`);
+        }
         saveState();
         logAudit("Cambio de nivel de cuidados", `${p.id} (${p.fullName})`, `${kind}: ${prev ? sectorName(prev) : "sin nivel"} → ${sectorName(nextSec)} · ${reason}`);
         toast(`${kind}: ${prev ? sectorName(prev) : "sin nivel"} → ${sectorName(nextSec)}.`);
@@ -5785,7 +6017,9 @@
       const opensBranch = key === "destination" || recFields().some((f) => f.showIf && f.showIf.key === key);
       if (body && opensBranch) {
         body.innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, ui.recDraft.source === "foto");
-        document.getElementById(rf.id)?.focus();
+        enhanceSelects(body);
+        const again = document.getElementById(rf.id);
+        (again?._ddBtn || again)?.focus();
       }
       return;
     }
@@ -5813,6 +6047,12 @@
   // Campos del editor de cronologías: los desplegables pueden abrir o cerrar otros campos.
   // Bloque de «Respiratorio» elegido a mano (docs/13 D25): es parte de la indicación, no de la ficha.
   document.addEventListener("change", (e) => {
+    if (e.target.id === "ww-pick") {
+      const other = e.target.value === "otro";
+      document.getElementById("ww-other-wrap").hidden = !other;
+      if (other) document.getElementById("ww-other").focus();
+      return;
+    }
     const sel = e.target.closest && e.target.closest("[data-ind-resp-block]");
     if (!sel) return;
     const p = activePatient();

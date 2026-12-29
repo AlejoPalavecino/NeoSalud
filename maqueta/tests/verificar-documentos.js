@@ -138,7 +138,6 @@ check(X.crc32(new TextEncoder().encode("123456789")) === 0xcbf43926, "CRC-32 con
   while (!expected[expected.length - 1].trim()) expected.pop();
   check(sheet.includes(expected.join("\n")), "hoja: la sección 6 del ingreso, línea por línea y en el mismo orden");
   check(sheet.includes("Tomado del ingreso firmado el 02/11/2026 10:00 por Dra. Ficticia."), "hoja: origen con fecha y quién firmó");
-  check(sheet.includes("Formato provisorio · A confirmar"), "hoja: marcada como provisoria");
   check(!sheet.includes("BORRADOR"), "hoja de ingreso firmado: sin marca de borrador");
   check(!sheet.includes("1. ANTECEDENTES MATERNOS"), "hoja: no trae las secciones 1 a 5");
   check(!sheet.includes("Borrador generado por la aplicación"), "hoja: corta en el separador, sin el pie del ingreso");

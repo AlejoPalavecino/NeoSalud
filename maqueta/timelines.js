@@ -15,7 +15,7 @@
 
   const MODALITIES = [
     ["AA", "AA", "Aire ambiente"],
-    ["O2", "O₂", "Oxígeno libre / halo"],
+    ["O2", "O₂", "Oxígeno libre"],
     ["CN", "CN", "Cánula nasal bajo flujo"],
     ["CNAF", "CNAF", "Cánula nasal alto flujo"],
     ["CPAP", "CPAP", "CPAP continuo"],
@@ -308,10 +308,11 @@
       normalize: (r, p) => { r.day = dayOf(p, r.date); }
     },
 
-    // Controles con fecha libre (docs/14 PED-36): se suman a los 5 fijos de la evaluación seriada.
+    // Controles con otra fecha (docs/14 PED-36): se ven y se editan en la evaluación seriada, junto a los
+    // 5 fijos (docs/15 PED-52).
     weight: {
       list: "weightControls", title: "Controles de peso, talla y CC", item: "control", addLabel: "Agregar control",
-      sub: "Con la fecha en que se midió, por ejemplo cada semana. El último peso es el que propone la hoja de paro",
+      sub: "Con la fecha en que se midió, por ejemplo cada semana",
       fields: [
         { key: "date", label: "Fecha", type: "date", required: true },
         { key: "weight", label: "Peso (g)", type: "number", min: 300, max: 10000 },
@@ -329,14 +330,19 @@
       ],
       // Error de carga antes de guardar; null si está bien.
       validate: (r, p, list) => {
-        if (![r.weight, r.length, r.hc].some((v) => v !== "" && v !== undefined && v !== null)) return "Cargá al menos una medida: peso, talla o CC.";
+        const has = (v) => v !== "" && v !== undefined && v !== null;
+        if (![r.weight, r.length, r.hc].some(has)) return "Cargá al menos una medida: peso, talla o CC.";
         for (const [k, lab, lo, hi, u] of [["weight", "peso", 300, 10000, "g"], ["length", "talla", 20, 70, "cm"], ["hc", "CC", 15, 50, "cm"]]) {
           const v = r[k];
-          if (v !== "" && v !== undefined && v !== null && !(Number(v) >= lo && Number(v) <= hi)) return `Revisá ${lab}: tiene que estar entre ${lo} y ${hi} ${u}.`;
+          if (has(v) && !(Number(v) >= lo && Number(v) <= hi)) return `Revisá ${lab}: tiene que estar entre ${lo} y ${hi} ${u}.`;
         }
         if (p.birthDate && r.date < p.birthDate) return "La fecha es anterior al nacimiento.";
         if (r.date > global.NEOSALUD_ENGINE.todayFor(p)) return "La fecha todavía no llegó.";
         if (list.some((x) => x.id !== r.id && x.date === r.date)) return "Ya hay un control con esa fecha: editalo en lugar de cargar otro.";
+        // Dato único: la misma medida del mismo día no va también en un control fijo.
+        const fixed = (p.hosp || {}).growthControls || {};
+        const twin = GROWTH.rows.find((x) => (fixed[x.id] || {}).date === r.date && ["weight", "length", "hc"].some((k) => has(r[k]) && has(fixed[x.id][k])));
+        if (twin) return `Esa medida ya está en el control de ${twin.label.toLowerCase()}, con la misma fecha.`;
         return null;
       },
       normalize: (r, p) => { r.day = dayOf(p, r.date); }
@@ -554,26 +560,33 @@
   };
   // Velocidades contra el control anterior con dato (o el nacimiento). Ganancia en g/kg/día por
   // el método exponencial: 1000 · ln(P2/P1) / días.
-  function growthVelocities(p) {
+  // Con «withFree» entran también los controles de otra fecha (id «libre-…») y se comparan en orden de
+  // fecha, como en la tabla (docs/15 PED-52). Sin él, solo los 5 fijos: es la base de las estadísticas.
+  function growthVelocities(p, withFree) {
     const out = {};
-    let prev = { day: 0, weight: Number(p.birthWeight) || null, length: Number(p.birthLength) || null, hc: Number(p.birthHc) || null };
+    // Cada medida se compara con el último control que la trae: un control solo con peso no acorta los
+    // días de la talla ni de la CC.
+    const prev = {};
+    for (const [k, v] of [["weight", p.birthWeight], ["length", p.birthLength], ["hc", p.birthHc]]) if (Number(v)) prev[k] = { day: 0, v: Number(v) };
     const ctrl = (p.hosp.growthControls || {});
-    for (const row of GROWTH.rows) {
-      const c = ctrl[row.id];
-      if (!c || !c.date) continue;
+    const list = GROWTH.rows.map((row) => ({ id: row.id, c: ctrl[row.id] })).filter((x) => x.c && x.c.date);
+    if (withFree) {
+      (p.hosp.weightControls || []).filter((c) => c.date).forEach((c) => list.push({ id: `libre-${c.id}`, c }));
+      list.sort((a, b) => a.c.date.localeCompare(b.c.date));
+    }
+    for (const { id, c } of list) {
       const day = dayOf(p, c.date);
-      const days = day - prev.day;
       const v = {};
-      if (days > 0) {
-        if (c.weight && prev.weight) {
-          v.gkgd = Number((1000 * Math.log(c.weight / prev.weight) / days).toFixed(1));
-          v.gweek = Number((((c.weight - prev.weight) / days) * 7).toFixed(0));
-        }
-        if (c.length && prev.length) v.lweek = Number((((c.length - prev.length) / days) * 7).toFixed(2));
-        if (c.hc && prev.hc) v.hcweek = Number((((c.hc - prev.hc) / days) * 7).toFixed(2));
+      const since = (k) => (Number(c[k]) && prev[k] && day > prev[k].day ? day - prev[k].day : null);
+      const w = since("weight"), l = since("length"), h = since("hc");
+      if (w) {
+        v.gkgd = Number((1000 * Math.log(c.weight / prev.weight.v) / w).toFixed(1));
+        v.gweek = Number((((c.weight - prev.weight.v) / w) * 7).toFixed(0));
       }
-      out[row.id] = v;
-      prev = { day, weight: c.weight || prev.weight, length: c.length || prev.length, hc: c.hc || prev.hc };
+      if (l) v.lweek = Number((((c.length - prev.length.v) / l) * 7).toFixed(2));
+      if (h) v.hcweek = Number((((c.hc - prev.hc.v) / h) * 7).toFixed(2));
+      for (const k of ["weight", "length", "hc"]) if (Number(c[k])) prev[k] = { day, v: Number(c[k]) };
+      out[id] = v;
     }
     return out;
   }

@@ -1142,11 +1142,14 @@
     return a.drCpap === "Sí" || a.intubation === "Sí" || (num(a.maxO2Delivery) !== null && num(a.maxO2Delivery) > 21);
   }
 
+  // Hay modelos que valen solo para algunos niveles (Ictericia, docs/15 PED-50). Sin nivel asignado se ofrecen.
+  const modelAllowed = (t, sector) => !(t.onlyLevels || []).length || !sector || t.onlyLevels.includes(sector);
+
   // Modelo base: el elegido o, si no se eligió, el del nivel actual (es una plantilla, no un dato clínico).
   function resolveIndications(p, templates) {
     const tpls = (templates || []).filter((t) => t.active !== false);
     const a = p.admission || {};
-    const bases = tpls.filter((t) => t.kind === "base");
+    const bases = tpls.filter((t) => t.kind === "base" && modelAllowed(t, p.sector));
     const chosen = bases.find((t) => t.id === a.indicationProfile);
     const byLevel = bases.find((t) => (t.levels || []).includes(p.sector));
     // Un modelo sin nivel (Ictericia, docs/14 PED-39) lleva su nombre como encabezado si no trae uno.
@@ -1175,7 +1178,7 @@
   }
 
   const MODALITY_NAMES = {
-    AA: "aire ambiente", O2: "oxígeno libre / halo", CN: "cánula nasal de bajo flujo", CNAF: "cánula nasal de alto flujo",
+    AA: "aire ambiente", O2: "oxígeno libre", CN: "cánula nasal de bajo flujo", CNAF: "cánula nasal de alto flujo",
     CPAP: "CPAP", NIPPV: "NIPPV", BiPAP: "BiPAP", VMC: "ventilación mecánica convencional", VAFO: "alta frecuencia", ECMO: "ECMO"
   };
   function modalityLabel(m) {
@@ -1408,8 +1411,9 @@
       transitionText
     ];
 
+    // Sin códigos (docs/15 PED-54): quedan en la ficha y en la exportación.
     const dxLines = (a.diagnoses || []).length
-      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxLine(p, c)}`).join("\n")
+      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxInfo(p, c).label}`).join("\n")
       : "1. Sin diagnósticos consignados.";
 
     // Indicaciones: modelo base + complementos elegidos + sugerencias automáticas.
@@ -1476,7 +1480,7 @@
       "Neurológico: _____",
       "Genitales: _____",
       "",
-      "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)",
+      "5. DIAGNÓSTICOS DE INGRESO",
       dxLines,
       "",
       `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base.name, ...plan.addons.map((t) => t.name)].join(" + ")}` : ""}`,
@@ -1488,9 +1492,9 @@
     ]);
   }
 
-  // Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección «6. INDICACIONES» del documento
-  // de ingreso, copiada tal cual (dato único). No interpreta, no reordena ni calcula. Se rehace cuando
-  // llegue el modelo del servicio (M1). Sin documento o sin esa sección, no se arma: devuelve null.
+  // Hoja de indicaciones en Word (docs/12 PED-21, D23): la sección «6. INDICACIONES» del documento de
+  // ingreso, copiada tal cual (dato único). No interpreta, no reordena ni calcula. El Excel y el PDF
+  // usan la hoja del servicio (xlsx.js). Sin documento o sin esa sección, no se arma: devuelve null.
   // doc = { text, signed, signedBy, signedAt } (signedAt ya formateado para leer).
   function indicationsSection(text) {
     const lines = String(text || "").split("\n");
@@ -1502,6 +1506,20 @@
     while (body.length && !body[body.length - 1].trim()) body.pop();
     return body;
   }
+  // Diagnósticos del documento de ingreso, sin número, «[Principal]» ni códigos. Salen del texto y no de
+  // la ficha: si el ingreso está firmado, la hoja dice lo mismo que se firmó.
+  function admissionDiagnoses(text) {
+    const lines = String(text || "").split("\n");
+    const start = lines.findIndex((l) => /^5\.\s*DIAGNÓSTICOS DE INGRESO/.test(l));
+    if (start < 0) return [];
+    const out = [];
+    for (const l of lines.slice(start + 1)) {
+      if (/^6\.\s*INDICACIONES/.test(l)) break;
+      const t = l.replace(/^\s*\d+\.\s*/, "").replace(/^\[Principal\]\s*/, "").replace(/ · SNOMED CT .*$/, "").trim();
+      if (t && !/^Sin diagnósticos consignados/.test(t)) out.push(t);
+    }
+    return out;
+  }
   function indicationsSheetText(head, doc) {
     if (!doc || !doc.text) return null;
     const section = indicationsSection(doc.text);
@@ -1511,7 +1529,6 @@
       : "Tomado del borrador del ingreso, sin validar.";
     return [
       "HOJA DE INDICACIONES DE INGRESO · UNIDAD DE NEONATOLOGÍA",
-      "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.",
       ...(doc.signed ? [] : ["BORRADOR · SIN VALIDAR"]),
       "================================================================",
       ...head,
@@ -1688,8 +1705,8 @@
           "10. CONDICIÓN AL EGRESO",
           `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""} | Peso: ${valOrMissing(d.weightG, "g")} | Talla: ${valOrMissing(d.lengthCm, "cm")} | PC: ${valOrMissing(d.hcCm, "cm")}.`,
           `Alimentación: ${fieldText(p, "feeding")} | Oxígeno domiciliario: ${fieldText(p, "homeO2")}.`,
-          `Pesquisas: FEI ${fieldText(p, "screenFei")} · OEA ${fieldText(p, "screenOea")}${d.screenAbr ? ` · ABR ${fieldText(p, "screenAbr")}` : ""} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
-          ...[["FEI", "screenFei"], ["OEA", "screenOea"], ["ABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
+          `Pesquisas: endocrino-metabólica ${fieldText(p, "screenFei")}${d.screenFeiExt ? ` · ampliada ${fieldText(p, "screenFeiExt")}` : ""} · EOA ${fieldText(p, "screenOea")}${d.screenAbr ? ` · AABR ${fieldText(p, "screenAbr")}` : ""} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
+          ...[["Pesquisa endocrino-metabólica", "screenFei"], ["EOA", "screenOea"], ["AABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
             .map(([lab, k]) => `${lab}${d[`${k}Date`] ? ` del ${fmtDate(d[`${k}Date`])}` : ""}${d[`${k}Note`] ? `: ${d[`${k}Note`]}` : ""}.`),
           `Vacunas: BCG ${fieldText(p, "vacBcg", valOrMissing(d.vaccines))} · Hepatitis B ${fieldText(p, "vacHbv")}.`
         ];
@@ -1947,6 +1964,7 @@
     correctedGa,
     fmtCorrectedGa,
     latestToday,
+    localIsoToday,
     setInstitution,
     num,
     fmtDate,
@@ -1994,6 +2012,8 @@
     sectionApplies,
     indicationsSheet,
     indicationsSection,
+    admissionDiagnoses,
+    modelAllowed,
     patientAtCut,
     computeStatistics,
     filterCohort,

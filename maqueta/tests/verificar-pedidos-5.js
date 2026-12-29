@@ -10,7 +10,6 @@ const TL = window.NEOSALUD_TIMELINES;
 const A = window.NEOSALUD_ARREST;
 const G = window.NEOSALUD_GROWTH;
 const V = window.NEOSALUD_DOCVIEW;
-const X = window.NEOSALUD_XLSX;
 
 let fails = 0;
 let total = 0;
@@ -57,27 +56,14 @@ ok("talla al nacer sin cargar: Sin responder", ns.includes("Talla al nacer: Sin 
 const T = D.INDICATION_TEMPLATES;
 const blockFor = (m) => T.filter((t) => t.kind === "resp-block" && (t.modalities || []).includes(m)).map((t) => t.id);
 eq("una sola opción por modalidad", ["VMC", "VAFO", "CPAP", "NIPPV", "O2"].map(blockFor), [["tpl-resp-vmi"], ["tpl-resp-vafo"], ["tpl-resp-vni"], ["tpl-resp-nippv"], []]);
-ok("alta frecuencia y halo sin parámetros inventados", ["tpl-resp-vafo", "tpl-resp-halo"].every((id) => { const t = T.find((x) => x.id === id); return t.confirm && !/\d/.test(t.text); }));
+ok("alta frecuencia sin parámetros inventados", (() => { const t = T.find((x) => x.id === "tpl-resp-vafo"); return t.confirm && !/\d/.test(t.text); })());
 const ict = baby();
 ict.admission.indicationProfile = "tpl-icter";
 const plan = E.resolveIndications(ict, T);
 eq("Ictericia es el modelo", plan.base && plan.base.id, "tpl-icter");
 eq("no se propone por nivel", ["UCI", "UTI1", "UTI2", "CE"].map((sector) => { const q = baby({ sector }); return (E.resolveIndications(q, T).base || {}).id === "tpl-icter"; }), [false, false, false, false]);
 
-// ---- PED-40 · Excel ----
-const section = ["6. INDICACIONES MÉDICAS AL INGRESO", "6.1 Hidratación:", "- Plan <A> & B", "6.2 Farmacológico:", "- Ampicilina _____", "", "Sugerencias automáticas (revisar):", "- Aviso de la app"];
-const groups = X.indicationGroups(section);
-eq("grupos y renglones tal cual, sin avisos de la app", groups.map((g) => [g.title, g.lines]), [["Hidratación", ["Plan <A> & B"]], ["Farmacológico", ["Ampicilina _____"]]]);
-eq("24 horas, de 8 a 7", [X.HOURS.length, X.HOURS[0], X.HOURS[23]], [24, 8, 7]);
-const info = { institution: "Hospital", head: ["Paciente: Ficticio"], origin: "Borrador", signed: false, section, meds: ["AMPICILINA 1 g"], routes: ["EV"] };
-const sheets = X.indicationsSheets(info);
-eq("hojas", sheets.map((x) => x.name), ["Indicaciones", "Farmacia", "Listas"]);
-const flat = (sh) => sh.rows.flatMap((r) => r.cells.map((c) => c && c[0]));
-ok("borrador marcado en las dos hojas", sheets.slice(0, 2).every((x) => flat(x).includes("BORRADOR · SIN VALIDAR")));
-ok("firmado: sin marca", !flat(X.indicationsSheets(Object.assign({}, info, { signed: true }))[0]).includes("BORRADOR · SIN VALIDAR"));
-ok("farmacia: solo lo farmacológico", flat(sheets[1]).includes("Ampicilina _____") && !flat(sheets[1]).includes("Plan <A> & B"));
-const xl = Buffer.from(X.workbook(sheets)).toString("utf8");
-ok("XML escapado y cuadrícula sin horas precargadas", xl.includes("Plan &lt;A&gt; &amp; B") && xl.startsWith("PK"));
+// El Excel de indicaciones (PED-40) se prueba en verificar-pedidos-6.js con el formato del servicio.
 
 // ---- PED-41 · formato sin tocar el texto ----
 const st = D.createSeedState();
@@ -99,9 +85,9 @@ term.hosp.ropScreening = "Sí";
 eq("término con ROP respondida: se conserva", E.sectionApplies(term, rop.applies, rop), true);
 eq("término sin controles: fuera de riesgo", E.deriveRopWorst(baby({ gaWeeks: 39, birthWeight: 3300 })).inRisk, false);
 const secOf = (k) => [...S.ADMISSION_SECTIONS, ...S.HOSP_SECTIONS, ...S.DISCHARGE_SECTIONS].filter((x) => x.fields.some((f) => f.key === k)).map((x) => x.id);
-eq("dato único: FEI, OEA y ABR en una sola sección", ["screenFei", "screenOea", "screenAbr"].map(secOf), [["h-screening"], ["h-screening"], ["h-screening"]]);
+eq("dato único: pesquisa metabólica, EOA y AABR en una sola sección", ["screenFei", "screenOea", "screenAbr"].map(secOf), [["h-screening"], ["h-screening"], ["h-screening"]]);
 const noAbr = E.generateEpicrisisDraft(st.patients.find((x) => x.status === "egresado"));
-ok("epicrisis sin ABR cargado: no cambia", !/ABR/.test(noAbr));
+ok("epicrisis sin AABR cargado: no lo nombra", !/ABR/.test(noAbr));
 
 console.log(fails ? `${fails} de ${total} con error` : `Pedidos 5 · OK · ${total} casos`);
 process.exit(fails ? 1 : 0);

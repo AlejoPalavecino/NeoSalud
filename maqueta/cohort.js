@@ -356,7 +356,7 @@
           date: dischargeDate, condition: "Alta a domicilio",
           weightG: Math.max(birthWeight + pr.los * 18, 2000), lengthCm: dec(44, 50), hcCm: dec(31, 35),
           feeding: pr.feeding || "Lactancia materna exclusiva", homeO2: "No",
-          screenFei: "Tomada · resultado normal", screenOea: "Pasa ambos oídos", screenOximetry: "Normal", screenRedReflex: "Normal",
+          screenFei: "Tomada · resultado normal", screenFeiExt: "No", screenOea: "Pasa ambos oídos", screenOximetry: "Normal", screenRedReflex: "Normal",
           vacBcg: "Aplicada", vacHbv: "Aplicada",
           medications: gw < 34 ? "Hierro 2 mg/kg/día · Vitamina D 400 UI/día" : "Sin medicación",
           indications: gw < 32 ? "Control en consultorio de seguimiento de alto riesgo a los 7 días; control oftalmológico y auditivo según programa." : "Control pediátrico a las 48–72 h; pautas de alarma.",
