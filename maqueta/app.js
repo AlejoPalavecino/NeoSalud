@@ -731,32 +731,20 @@
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
 
-  // ===================== DECISIONES PENDIENTES (docs/14 §4) =====================
-  // Mismo número que en docs/14 §4 y en el mensaje al médico. Al resolverse una, se quita de esta
+  // ===================== DECISIONES PENDIENTES (docs/15 §5) =====================
+  // Mismo número que en docs/15 §5 y en el mensaje al médico. Al resolverse una, se quita de esta
   // lista y con eso desaparecen sus carteles.
   const DECISIONS = [
-    { n: 1, urgent: true, where: "Hoja de paro", text: "Dobutamina: la hoja calcula con ampollas de 50 mg/mL y el vademécum dice 12,5 mg/mL. ¿Cuál se usa?" },
-    { n: 2, urgent: true, where: "Hoja de paro", text: "Dobutamina: a 1 mL/h pasan 20 µg/kg/min y el rango es de 1 a 14. ¿Es a propósito?" },
-    { n: 3, urgent: true, where: "Hoja de paro", text: "Hasta recuperar el peso al nacer, ¿se calcula con el último peso o con el de nacimiento? Hoy propone el último." },
-    { n: 4, urgent: true, where: "Hoja de paro", text: "Infusiones: ¿los 24 mL son el volumen final, con la droga incluida? Hoy se calcula así." },
-    { n: 16, urgent: true, where: "Hoja de paro", text: "Rocuronio: el listado dice 0,1 mg/kg, igual que el vecuronio. Las guías neonatales consultadas usan cerca de 0,6 mg/kg para intubar. ¿Es correcto?" },
-    { n: 5, where: "Hoja de paro", text: "Surfactante: hoy solo de 80 mg/mL. ¿Se agregan los de 25 y 30 mg/mL?" },
-    { n: 6, where: "Hoja de paro", text: "Adenosina: ¿0,033 mL/kg, como hoy, o 0,1 dividido 3?" },
-    { n: 7, where: "Hoja de paro", text: "¿Con cuántos decimales se muestran los volúmenes? Hoy son dos, o tres si es menos de 0,1 mL." },
-    { n: 8, where: "Hoja de paro", text: "Tubo para más de 3.500 g: ¿3,5 mm, como hoy, o 4,0 mm?" },
-    { n: 9, where: "Hoja de paro", text: "¿Se agrega la segunda hoja del Excel (sedación, furosemida, insulina y otras)? Hoy no está." },
-    { n: 10, where: "Vademécum", text: "¿Quién lo mantiene y qué medicamentos son de Neonatología? Hoy no hay ninguno marcado." },
-    { n: 11, where: "Ficha de ingreso › Descargar indicaciones", text: "Cuadrícula de enfermería: ¿a qué hora empieza el día? Hoy va de 8 a 7." },
-    { n: 12, where: "Hospitalización › Prematurez y screening", text: "Potenciales auditivos (ABR): ¿sirven las opciones normal, alterado, sin resultado y no realizado?" },
-    { n: 13, where: "Ficha de ingreso › Indicaciones", text: "Si un bebé tenía UCI o UTI más Ictericia, ¿qué modelo le corresponde? Hoy conserva UCI o UTI." },
-    { n: 14, where: "Ficha de ingreso › Indicaciones", text: "Modelo Ictericia: hoy tiene solo 3 líneas. ¿Cuál es el texto completo?" },
-    { n: 15, where: "Ficha de ingreso › Indicaciones", text: "Con oxígeno registrado, ¿el sistema propone halo? Hoy se elige a mano." }
+    { n: 17, urgent: true, where: "Hoja de paro", text: "Survanta: ¿4 mL/kg (100 mg/kg) en cada dosis? Es la del prospecto; faltó decirnos cuál usan." },
+    { n: 18, urgent: true, where: "Hoja de paro", text: "Vasopresina: en un mensaje el rango es 0,0002 a 0,0012 y en otro «0.002 a 0.0012», que está al revés. Hoy muestra 0,0002 - 0,0012 UI/kg/min. ¿Es correcto?" },
+    { n: 23, urgent: true, where: "Hoja de paro", text: "Infusiones: en la respuesta dice «los 4 ml». ¿Son los 24 mL de la hoja? Hoy se calcula para 24." },
+    { n: 19, where: "Hoja de paro", text: "Decimales: va uno, como en la hoja de referencia, salvo en los volúmenes menores de 1 mL. Con uno solo, la adenosina de un bebé de 600 g diría 0 mL. ¿Está bien así?" },
+    { n: 20, where: "Ficha de ingreso › Descargar indicaciones", text: "«N.º caso» del Excel: ¿es la historia clínica u otro número? Hoy lleva la HC." },
+    { n: 21, where: "Ficha de ingreso › Indicaciones", text: "CPAP: ¿el renglón va con PIM, FR y Ti, o esos son solo de NIPPV? Hoy es el mismo en los dos, como lo mandaron." },
+    { n: 22, where: "Ficha de ingreso › Indicaciones", text: "Alta frecuencia: falta el texto. Hoy queda «_____» para completar." },
+    { n: 24, where: "Epicrisis", text: "Los códigos CIE-10 se sacaron del texto del ingreso. ¿Se sacan también de la epicrisis?" }
   ];
-  const DECISION_ASSETS = [
-    { n: "A", where: "Configuración y documentos", text: "El logo de la institución." },
-    { n: "B", where: "Ficha de ingreso › Descargar indicaciones", text: "El Excel de indicaciones en blanco. El formato de hoy es provisorio." },
-    { n: "C", where: "Ficha de ingreso › Indicaciones", text: "Los textos de CPAP, CPAP ciclado, alta frecuencia y halo. Los de hoy son de ejemplo." }
-  ];
+  const DECISION_ASSETS = [];
   const pickDecisions = (ids) => DECISIONS.concat(DECISION_ASSETS).filter((d) => ids.includes(d.n));
   const decisionLabel = (d) => typeof d.n === "number" ? `Pregunta ${d.n}` : `Falta recibir ${d.n}`;
   // Marca corta al lado del dato.
@@ -990,7 +978,7 @@
         <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${esc(respNote)}</p>
         ${examples.length ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo en: ${esc(examples.join(", "))}. Se edita en Configuración.</p>` : ""}
         <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
-        ${decisionNote(13, 14, 15, "C")}
+        ${decisionNote(21, 22)}
       </section>`;
   }
 
@@ -1482,6 +1470,7 @@
   // Panel de una pestaña: cronología o tabla seriada.
   function hospPanelHtml(id, p) {
     if (id === "curves") return growthCurvesHtml(p);
+    if (id === "workweight") return workWeightPanelHtml(p);
     return id === "growth" || id === "labs" ? seriesHtml(id, p) : timelineHtml(id, p);
   }
 
@@ -1514,7 +1503,7 @@
     { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }, { id: "dxResp" }] },
     { id: "cardio", label: "Cardiovascular", panels: [{ id: "cardio" }, { id: "dxCardio" }] },
     { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
-    { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "weight", after: "h-growth" }, { id: "growth", when: "growthSeries", after: "h-growth" }, { id: "curves", after: "h-growth" }] },
+    { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "workweight", after: "h-growth" }, { id: "growth", when: "growthSeries", after: "h-growth" }, { id: "curves", after: "h-growth" }] },
     { id: "prematurez", label: "Prematurez y screening", panels: [{ id: "labs", when: "biweeklyLabs", after: "h-prem-labs" }, { id: "rop", when: "ropScreening", after: "h-rop" }] },
     { id: "neuro", label: "Neurológico", panels: [{ id: "neuroimg", after: "h-neuro" }, { id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
@@ -1662,7 +1651,7 @@
     const offNote = off.length ? `<div class="banner banner-info"><div><strong>${off.map((x) => esc(x.title)).join(" y ")}:</strong> de rutina se piden en menores de 32 semanas o de 1.500 g. Nació con ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays, "EG sin dato"))} y ${esc(ENG.fmtWeight(p.birthWeight, "peso sin dato"))}. Se pueden cargar igual, o dejar sin responder: no cuentan como pendientes.</div></div>` : "";
     const placed = (x) => x.after && sections.some((sec) => sec.id === x.after);
     const panelsAfter = (secId) => shown.filter((x) => x.after === secId).map((x) => hospPanelHtml(x.id, p)).join("");
-    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : sec.id === "h-screening" ? decisionNote(12) : "" }) + panelsAfter(sec.id)).join("");
+    const questions = sections.map((sec) => schemaSectionHtml(sec, p, canEdit, { after: sec.id === "h-neuro" ? anticonvulsantNoteHtml(p) : "" }) + panelsAfter(sec.id)).join("");
     const panels = (before) => shown.filter((x) => !!x.before === before && !placed(x)).map((x) => hospPanelHtml(x.id, p)).join("");
     return offNote + panels(true) + questions + panels(false);
   }
@@ -3572,7 +3561,7 @@
               </div>
               <div class="field field-wide">
                 <label>Logo para el membrete de los PDF</label>
-                <div class="logo-slot">${logoHtml() || `<span class="field-hint">Todavía sin logo: falta que lo mande el servicio.</span>${decisionTag("A")}`}
+                <div class="logo-slot">${logoHtml() || `<span class="field-hint">Sin logo: los documentos salen solo con el nombre.</span>`}
                   ${canAdmin ? `<label class="btn btn-secondary btn-sm file-btn">${state.institutionLogo ? "Cambiar" : "Subir logo"}<input type="file" accept="image/png,image/jpeg,image/webp" id="inst-logo" /></label>${state.institutionLogo ? `<button class="btn btn-ghost btn-sm" type="button" id="inst-logo-rm">Quitar</button>` : ""}` : ""}</div>
               </div>
             </div>
@@ -3676,10 +3665,13 @@
     return isActive(p) ? `<button class="btn btn-ghost btn-sm" type="button" data-arrest="${esc(p.id)}">Hoja de paro</button>` : "";
   }
 
+  // opt = { grams, date, source, kind, needsDefinition } (ARREST.workingWeight) o el peso fetal estimado.
+  // Pensada para el papel: una A4, arriba quién es y con qué peso, después lo que se usa primero.
   function arrestSheetHtml(p, opt) {
     const sh = ARREST.arrestSheet(opt.grams);
     if (!sh) return `<div class="banner banner-warn"><div>El peso registrado (${esc(ENG.fmtWeight(opt.grams))}) está fuera del rango posible. Corregilo en la ficha: con ese dato no se calcula ninguna dosis.</div></div>`;
     const f = ARREST.fmtAmount;
+    const cm = ARREST.fmtCm;
     // El mismo «hoy» que el resto de la ficha (los pacientes demo están al 22/11/2026).
     const today = opt.estimated ? opt.date : ENG.todayFor(p);
     const age = ARREST.weightAgeDays(opt.date, today);
@@ -3687,101 +3679,188 @@
     until.setDate(until.getDate() + ARREST.VALID_DAYS);
     const untilIso = `${until.getFullYear()}-${String(until.getMonth() + 1).padStart(2, "0")}-${String(until.getDate()).padStart(2, "0")}`;
     const by = Object.fromEntries(sh.boluses.map((x) => [x.id, x]));
+    const mm = sh.tube.diameterMm.toFixed(1).replace(".", ",");
     const quick = [
       ["Adrenalina EV", `${f(by.adreEv.ml)} mL`], ["Adrenalina ET", `${f(by.adreEt.ml)} mL`],
-      ["Fentanilo", `${f(by.fentanilo.ml)} mL`], ["Adenosina", `${f(by.adenosina.ml)} mL`],
-      ["Cardioversión", `${f(sh.cardioversion.firstJ)} J`], ["Tubo", `${sh.tube.diameterMm.toFixed(1).replace(".", ",")} mm`],
-      ["Distancia del tubo", `${f(sh.tube.depthCm)} cm`]
+      ["Expansor (SF)", `${f(by.fisiologico.ml)} mL`], ["Cardioversión", `${f(sh.cardioversion.firstJ)} J`],
+      ["Tubo (TET)", `${mm} mm`], ["Distancia TET", `${cm(sh.tube.depthCm)} cm`]
     ];
-    const bolusTable = (group, title) => `
-      <h3>${title}</h3>
-      <div class="table-wrap"><table class="arrest-table">
-        <thead><tr><th>Fármaco</th><th>Presentación</th><th>Vía</th><th>Dosis</th><th>Preparación</th><th class="arrest-out">Administrar</th></tr></thead>
-        <tbody>${sh.boluses.filter((b) => b.group === group).map((b) => `<tr><th scope="row">${esc(b.name)}${b.id === "adenosina" ? decisionTag(6) : b.id === "rocuronio" ? decisionTag(16) : ""}</th><td>${esc(b.presentation)}</td><td>${esc(b.route)}</td><td>${esc(b.doseText)}</td><td>${esc(b.prep)}</td><td class="arrest-out num">${f(b.ml)} mL</td></tr>`).join("")}</tbody>
-      </table></div>`;
+    const dol = opt.estimated ? null : dayOfLife(p);
+    const facts = [
+      ["Paciente", p.fullName], ["HC", opt.estimated ? "Todavía no nació" : p.hc || "Sin responder"],
+      ["EG al nacer", ENG.fmtGa(p.gaWeeks, p.gaDays)], ["Edad", dol === null ? "—" : `Día ${dol} de vida`],
+      ["Emitida", ENG.fmtDate(today)], ["Actualizar", `${ENG.fmtDate(untilIso)} o si cambia el peso`]
+    ];
+    const bolusRows = (group, title) => `
+      <tr class="arrest-group"><th colspan="6" scope="colgroup">${title}</th></tr>
+      ${sh.boluses.filter((b) => b.group === group).map((b) => `<tr><th scope="row">${esc(b.name)}</th><td>${esc(b.presentation)}</td><td>${esc(b.route)}</td><td>${esc(b.doseText)}</td><td>${esc(b.prep)}</td><td class="arrest-out num">${f(b.ml)} mL</td></tr>`).join("")}`;
+    const warnings = [
+      opt.estimated ? "<strong>Peso fetal estimado, no medido.</strong> Al nacer: pesar, internar y volver a imprimir la hoja." : "",
+      opt.needsDefinition ? `<strong>Peso de trabajo sin definir.</strong> ${dol !== null && dol > ARREST.BIRTH_WEIGHT_DAYS ? "Desde el día 8 lo define un médico; mientras tanto se usa el último peso registrado." : "Falta el peso o la fecha de nacimiento; se usa el último peso registrado."}` : "",
+      !opt.estimated && (age === null || (age > ARREST.VALID_DAYS && !(opt.kind === "nacimiento" && !opt.needsDefinition))) ? `<strong>${age === null ? "Peso sin fecha." : `Peso de hace ${age} días.`}</strong> Pesar y actualizar antes de usar la hoja.` : ""
+    ].filter(Boolean);
+    const band = `<p class="arrest-draft"><strong>Maqueta en validación: no usar en pacientes.</strong></p>`;
     return `
       <div class="arrest-sheet">
-        <div class="arrest-head">
-          <div class="arrest-brand">${logoHtml()}<span><strong>Hoja de paro</strong> · ${esc(state.institutionName)}</span></div>
-          <div class="arrest-id"><strong>${esc(p.fullName)}</strong> · ${opt.estimated ? `Todavía no nació · EG ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))}` : `${esc(p.hc || p.id)} · EG al nacer ${esc(ENG.fmtGa(p.gaWeeks, p.gaDays))}`}${dayOfLife(p) === null ? "" : ` · día ${dayOfLife(p)} de vida`}</div>
-          <div class="arrest-weight">Calculada con <strong>${esc(ENG.fmtWeight(opt.grams))}</strong> · ${opt.estimated ? "" : "tomado de "}${esc(opt.source)}${opt.date ? ` (${esc(ENG.fmtDate(opt.date))})` : ""}</div>
-          <div>Impresa el ${esc(ENG.fmtDate(today))} · actualizar el ${esc(ENG.fmtDate(untilIso))} o si cambia el peso</div>
+        <div class="arrest-top">
+          <div class="arrest-brand">${logoHtml()}</div>
+          <div class="arrest-title"><h3>Hoja de paro</h3><span>${esc(state.institutionName)}</span></div>
+          <div class="arrest-kg"><span>${opt.estimated ? "Peso fetal estimado" : "Peso de trabajo"}</span><strong class="num">${esc(ENG.fmtWeight(opt.grams))}</strong></div>
         </div>
-        ${age === null || age > ARREST.VALID_DAYS ? `<p class="arrest-old"><strong>${age === null ? "Peso sin fecha." : `Peso de hace ${age} días.`}</strong> Pesar y actualizar antes de usar la hoja.</p>` : ""}
-        ${opt.estimated ? `<p class="arrest-old"><strong>Peso fetal estimado, no medido.</strong> Al nacer: pesar, internar y volver a imprimir la hoja.</p>` : ""}
-        <div class="arrest-mark" aria-hidden="true">EN VALIDACIÓN<br />NO USAR EN PACIENTES</div>
-        <p class="arrest-draft"><strong>En validación: no usar en pacientes.</strong> Fórmulas del listado del servicio del ${esc(ENG.fmtDate(ARREST.REVISION))}, pendientes de aprobación médica.</p>
+        ${band}
+        <dl class="arrest-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+        ${opt.estimated ? "" : `<p class="arrest-src">Peso: ${esc(workWeightText(opt))}</p>`}
+        ${warnings.map((w) => `<p class="arrest-old">${w}</p>`).join("")}
         <dl class="arrest-quick">${quick.map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join("")}</dl>
-        ${bolusTable("reanimacion", "Reanimación")}
-        ${bolusTable("intubacion", "Intubación y afines")}
-        <h3>Infusiones continuas (${ARREST.INFUSION_VOLUME} mL, en SG 5 % o SF) · volumen final a confirmar${decisionTag(4)}</h3>
-        <div class="table-wrap"><table class="arrest-table">
-          <thead><tr><th>Droga</th><th>Presentación</th><th>Dosis recomendada</th><th>Cantidad</th><th class="arrest-out">Extraer de la ampolla</th><th>A 1 mL/h pasan</th></tr></thead>
-          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)} ${esc(i.rateUnit)}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>${i.warn ? `<tr class="arrest-warn"><td colspan="6"><strong>Revisar ${esc(i.name.toLowerCase())}:</strong> ${esc(i.warn)}${i.id === "dobutamina" ? decisionTag(1, 2) : ""}</td></tr>` : ""}`).join("")}</tbody>
+        <div class="table-wrap"><table class="arrest-table is-bolus">
+          <colgroup><col style="width:18.5%"><col style="width:15.5%"><col style="width:11%"><col style="width:20%"><col style="width:23.5%"><col style="width:11.5%"></colgroup>
+          <thead><tr><th>Fármaco</th><th>Presentación</th><th>Vía</th><th>Dosis</th><th>Preparación</th><th class="arrest-out">Administrar</th></tr></thead>
+          <tbody>${bolusRows("reanimacion", "Reanimación")}${bolusRows("intubacion", "Intubación y afines")}</tbody>
         </table></div>
-        <h3>Procedimientos</h3>
-        <dl class="arrest-proc">
-          <div><dt>Tubo endotraqueal${decisionTag(8)}</dt><dd>${sh.tube.diameterMm.toFixed(1).replace(".", ",")} mm · distancia ${f(sh.tube.depthCm)} cm</dd></div>
-          <div><dt>Catéter umbilical arterial (posición alta)</dt><dd>${f(sh.catheters.arterialCm)} cm</dd></div>
-          <div><dt>Catéter umbilical venoso</dt><dd>${f(sh.catheters.venousCm)} cm</dd></div>
-          <div><dt>Cardioversión sincronizada</dt><dd>${f(sh.cardioversion.firstJ)} J inicial · ${f(sh.cardioversion.nextJ)} J posteriores</dd></div>
-          <div><dt>Surfactante de 80 mg/mL${decisionTag(5)}</dt><dd>${f(sh.surfactant.firstMl)} mL 1.ª dosis · ${f(sh.surfactant.nextMl)} mL 2.ª dosis</dd></div>
-        </dl>
-        ${opt.estimated ? decisionNote(1, 2, 4, 16, 5, 6, 7, 8, 9) : decisionNote(1, 2, 3, 4, 16, 5, 6, 7, 8, 9)}
+        <div class="table-wrap"><table class="arrest-table">
+          <colgroup><col style="width:14%"><col style="width:24.5%"><col style="width:23.5%"><col style="width:10%"><col style="width:12%"><col style="width:16%"></colgroup>
+          <thead>
+            <tr class="arrest-group"><th colspan="6">Infusiones continuas · ${ARREST.INFUSION_VOLUME} mL de volumen final con la droga incluida, en SG 5 % o SF${decisionTag(23)}</th></tr>
+            <tr><th>Droga</th><th>Ampolla</th><th>Dosis (${"µg/kg/min"})</th><th>Cantidad</th><th class="arrest-out">Extraer</th><th>A 1 mL/h pasan</th></tr>
+          </thead>
+          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}${i.id === "vasopresina" ? decisionTag(18) : ""}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)}${i.rateUnit === "µg/kg/min" ? "" : ` ${esc(i.rateUnit)}`}${i.usual ? ` · habitual ${esc(i.usual)}` : ""}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>`).join("")}</tbody>
+        </table></div>
+        <div class="arrest-cols">
+          <div class="table-wrap"><table class="arrest-table is-small">
+            <thead><tr class="arrest-group"><th colspan="2">Procedimientos</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Tubo endotraqueal</th><td class="arrest-out">${mm} mm · ${cm(sh.tube.depthCm)} cm</td></tr>
+              <tr><th scope="row">Catéter umbilical arterial (alto)</th><td class="arrest-out">${cm(sh.catheters.arterialCm)} cm</td></tr>
+              <tr><th scope="row">Catéter umbilical venoso</th><td class="arrest-out">${cm(sh.catheters.venousCm)} cm</td></tr>
+              <tr><th scope="row">Cardioversión sincronizada</th><td class="arrest-out">${f(sh.cardioversion.firstJ)} J · después ${f(sh.cardioversion.nextJ)} J</td></tr>
+            </tbody>
+          </table></div>
+          <div class="table-wrap"><table class="arrest-table is-small">
+            <thead><tr class="arrest-group"><th colspan="3">Surfactante${decisionTag(17)}</th></tr><tr><th>Producto</th><th class="arrest-out">1.ª dosis</th><th class="arrest-out">Siguientes</th></tr></thead>
+            <tbody>${sh.surfactant.map((x) => `<tr><th scope="row">${esc(x.name)} ${esc(x.conc)}<span>Frasco de ${esc(x.vials)}</span></th><td class="arrest-out num">${f(x.firstMl)} mL</td><td class="arrest-out num">${f(x.nextMl)} mL</td></tr>`).join("")}</tbody>
+          </table></div>
+        </div>
+        <p class="arrest-foot">Fórmulas del servicio, revisión del ${esc(ENG.fmtDate(ARREST.REVISION))}. Los volúmenes ya están calculados para este peso: no usar en otro paciente.</p>
+        ${band}
+        ${decisionNote(17, 18, 23, 19)}
       </div>`;
   }
 
-  function openArrestSheet(pid, weightId) {
+  // La hoja usa siempre el peso de trabajo (docs/15 PED-47): para cambiarlo se lo define, no se elige acá.
+  function openArrestSheet(pid) {
     const p = state.patients.find((x) => x.id === pid);
     if (!p) return;
-    const opts = ARREST.weightOptions(p, ENG.todayFor(p));
-    const opt = opts.find((o) => o.id === weightId) || opts[0];
-    ui.arrest = opt ? { pid, weightId: opt.id } : null;
-    const body = !opt
-      ? `<div class="empty-state"><strong>Falta el peso</strong>Sin un peso registrado no se calcula ninguna dosis. Cargalo acá abajo o en la ficha.</div>${weightUpdateHtml(p, true)}`
-      : `<div class="field arrest-pick"><label for="arrest-weight">Peso para el cálculo${decisionTag(3)}</label>
-          <select class="select" id="arrest-weight">${opts.map((o) => `<option value="${esc(o.id)}" ${o.id === opt.id ? "selected" : ""}>${esc(ENG.fmtWeight(o.grams))} · ${esc(o.source)}${o.date ? `, ${esc(ENG.fmtDate(o.date))}` : ""}</option>`).join("")}</select>
-          <span class="field-hint">Se propone el último peso registrado. El peso nuevo queda también en Nutrición y crecimiento</span></div>
-        ${weightUpdateHtml(p, false)}
-        ${arrestSheetHtml(p, opt)}`;
+    const w = ARREST.workingWeight(p, ENG.todayFor(p));
+    ui.arrest = { pid };
+    const body = w
+      ? `${workWeightFormHtml(p, w)}${weightUpdateHtml(p, false)}${arrestSheetHtml(p, w)}`
+      : `<div class="empty-state"><strong>Falta el peso</strong>Sin un peso registrado no se calcula ninguna dosis. Cargalo acá abajo o en la ficha.</div>${weightUpdateHtml(p, true)}`;
     openModal(`Hoja de paro · ${p.fullName}`, body,
-      `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>${opt && ARREST.usableWeight(opt.grams) ? `<button class="btn btn-primary" type="button" id="arrest-print">Imprimir</button>` : ""}`);
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>${w && ARREST.usableWeight(w.grams) ? `<button class="btn btn-primary" type="button" id="arrest-print">Imprimir</button>` : ""}`);
     document.querySelector(".modal-dialog")?.classList.add("modal-wide");
-    const sel = document.getElementById("arrest-weight");
-    if (sel) sel.onchange = () => openArrestSheet(pid, sel.value);
     const pr = document.getElementById("arrest-print");
-    if (pr) pr.onclick = () => printArrest(`${p.id} (${p.fullName})`, opt);
+    if (pr) pr.onclick = () => printArrest(`${p.id} (${p.fullName})`, w);
     const up = document.getElementById("arrest-weight-save");
     if (up) up.onclick = () => {
       const date = document.getElementById("arrest-new-date").value;
       const raw = document.getElementById("arrest-new-g").value.trim();
-      const cfg = TL.TIMELINES.weight;
-      const list = p.hosp.weightControls || (p.hosp.weightControls = []);
-      const rec = { id: `weight-${Date.now()}`, date, weight: raw === "" ? "" : Number(raw), length: "", hc: "", note: "" };
-      const error = !date ? "Falta la fecha." : raw === "" ? "Falta el peso." : cfg.validate(rec, p, list);
+      const error = !date ? "Falta la fecha." : raw === "" ? "Falta el peso." : addWeightControl(p, { date, weight: Number(raw) }, "desde la hoja de paro");
       if (error) { document.getElementById("arrest-new-error").textContent = error; return; }
-      cfg.normalize(rec, p);
-      list.push(rec);
-      saveState();
-      logAudit(`Alta en ${cfg.title}`, `${p.id} (${p.fullName})`, `Peso ${ENG.fmtWeight(rec.weight)} del ${ENG.fmtDate(date)} · desde la hoja de paro`);
       render();
-      openArrestSheet(pid, `libre-${rec.id}`);
-      toast("Peso guardado; la hoja se recalculó.");
+      openArrestSheet(pid);
+      toast(ARREST.workingWeight(p, ENG.todayFor(p)).needsDefinition ? "Peso guardado; la hoja se recalculó." : "Peso guardado. La hoja sigue con el peso de trabajo.");
     };
   }
 
+  const measuresText = (c) => [["weight", "peso", "g"], ["length", "talla", "cm"], ["hc", "CC", "cm"]].filter(([k]) => c[k] !== "" && c[k] !== undefined && c[k] !== null).map(([k, l, u]) => `${l} ${Number(c[k]).toLocaleString("es-AR")} ${u}`).join(", ");
+  // Control de peso, talla o CC con fecha libre (docs/14 PED-36). Devuelve el error o null si lo guardó.
+  function addWeightControl(p, values, from) {
+    const cfg = TL.TIMELINES.weight;
+    const list = p.hosp.weightControls || (p.hosp.weightControls = []);
+    const rec = Object.assign({ id: `weight-${Date.now()}`, date: "", weight: "", length: "", hc: "", note: "" }, values);
+    const error = cfg.validate(rec, p, list);
+    if (error) return error;
+    cfg.normalize(rec, p);
+    list.push(rec);
+    saveState();
+    logAudit(`Alta en ${cfg.title}`, `${p.id} (${p.fullName})`, `${ENG.fmtDate(rec.date)}: ${measuresText(rec)}${from ? ` · ${from}` : ""}`);
+    return null;
+  }
+
+  // ===================== PESO DE TRABAJO (docs/15 PED-47) =====================
+  function workWeightText(w) {
+    if (!w) return "Sin ningún peso registrado.";
+    const from = w.kind === "definido" ? `${w.basis}. ${w.source} el ${ENG.fmtDate(w.date)}${w.reason ? `. Motivo: ${w.reason}` : ""}` : `${w.kind === "nacimiento" ? "Peso al nacer" : "Último peso real"}${w.date ? `, ${ENG.fmtDate(w.date)}` : ""}`;
+    return `${from}.`;
+  }
+  // Lo define quien puede firmar (médicos). Las opciones son los pesos ya cargados u otro valor con motivo.
+  function workWeightFormHtml(p, w) {
+    if (!activeRole().permissions.signDraft || !isActive(p)) return "";
+    const today = ENG.todayFor(p);
+    const opts = ARREST.weightOptions(p, today);
+    const open = w && w.needsDefinition && w.day !== null && w.day > ARREST.BIRTH_WEIGHT_DAYS;
+    return `<details class="arrest-update ww-form" data-ww="${esc(p.id)}"${open ? " open" : ""}><summary>Definir el peso de trabajo</summary>
+      <div class="arrest-update-row">
+        <div class="field"><label for="ww-pick">Peso</label><select class="select" id="ww-pick">${opts.map((o) => `<option value="${esc(o.id)}">${esc(ENG.fmtWeight(o.grams))} · ${o.id === "nacimiento" ? "peso al nacer" : "peso real"}${o.date ? `, ${esc(ENG.fmtDate(o.date))}` : ""}</option>`).join("")}<option value="otro">Otro valor</option></select></div>
+        <div class="field" id="ww-other-wrap" ${opts.length ? "hidden" : ""}><label for="ww-other">Otro valor (g)</label><input class="input num" id="ww-other" type="number" inputmode="numeric" min="300" max="10000" /></div>
+        <div class="field ww-reason"><label for="ww-reason">Motivo</label><input class="input" id="ww-reason" placeholder="Ej. edema significativo" /></div>
+        <button class="btn btn-secondary" type="button" data-ww-save>Definir</button>
+      </div>
+      <p class="field-hint">El motivo es obligatorio si no es ${w && w.day !== null && w.day <= ARREST.BIRTH_WEIGHT_DAYS ? "el peso al nacer" : "el último peso real"}. Queda en el historial con tu nombre.</p>
+      <p class="field-error" id="ww-error" role="alert"></p></details>`;
+  }
+  function saveWorkWeight(box) {
+    const p = state.patients.find((x) => x.id === box.getAttribute("data-ww"));
+    const r = activeRole();
+    if (!p || !r.permissions.signDraft) return;
+    const today = ENG.todayFor(p);
+    const opts = ARREST.weightOptions(p, today);
+    const pick = box.querySelector("#ww-pick").value;
+    const chosen = opts.find((o) => o.id === pick);
+    const raw = box.querySelector("#ww-other").value.trim();
+    const grams = chosen ? chosen.grams : raw === "" ? null : Number(raw);
+    const reason = box.querySelector("#ww-reason").value.trim();
+    const day = ARREST.weightAgeDays(p.birthDate, today);
+    const usual = day !== null && day <= ARREST.BIRTH_WEIGHT_DAYS ? "nacimiento" : (opts[0] || {}).id;
+    const error = grams === null ? "Falta el peso." : !ARREST.usableWeight(grams) ? "Revisá el peso: va en gramos, entre 300 y 10.000." : pick !== usual && !reason ? "Falta el motivo." : "";
+    if (error) { box.querySelector("#ww-error").textContent = error; return; }
+    const basis = !chosen ? "Otro valor" : chosen.id === "nacimiento" ? "Peso al nacer" : `Peso real del ${ENG.fmtDate(chosen.date)}`;
+    (p.hosp.workWeights || (p.hosp.workWeights = [])).push({ id: `ww-${Date.now()}`, date: today, grams, basis, reason, by: r.name });
+    saveState();
+    logAudit("Peso de trabajo", `${p.id} (${p.fullName})`, `${ENG.fmtWeight(grams)} · ${basis}${reason ? ` · Motivo: ${reason}` : ""}`);
+    const inSheet = !!box.closest(".modal-dialog");
+    render();
+    if (inSheet) openArrestSheet(p.id);
+    toast("Peso de trabajo definido.");
+  }
+  function workWeightPanelHtml(p) {
+    const w = ARREST.workingWeight(p, ENG.todayFor(p));
+    const list = [...((p.hosp || {}).workWeights || [])].reverse();
+    return `
+      <section class="panel" id="work-weight">
+        <div class="panel-head"><div><h2 class="panel-title">Peso de trabajo</h2>
+          <p class="panel-sub">Con este peso se calculan la hoja de paro y las indicaciones. La primera semana es el peso al nacer; desde el día 8 lo define un médico</p></div></div>
+        <div class="panel-body">
+          <p class="ww-now"><strong class="num">${w ? esc(ENG.fmtWeight(w.grams)) : "Sin responder"}</strong> <span>${esc(workWeightText(w))}</span></p>
+          ${w && w.needsDefinition ? `<div class="banner banner-warn"><div><strong>Falta definirlo.</strong> Mientras tanto se usa el último peso registrado.</div></div>` : ""}
+          ${workWeightFormHtml(p, w)}
+          ${list.length ? `<details class="arrest-update"><summary>Historial (${list.length})</summary><ul class="ww-list">${list.map((x) => `<li><span class="mono">${esc(ENG.fmtDate(x.date))}</span> <strong>${esc(ENG.fmtWeight(x.grams))}</strong> · ${esc(x.basis)}${x.reason ? ` · ${esc(x.reason)}` : ""} · ${esc(x.by)}</li>`).join("")}</ul></details>` : ""}
+        </div>
+      </section>`;
+  }
+
   function printArrest(target, opt) {
-    logAudit("Impresión de la hoja de paro", target, `Peso ${ENG.fmtWeight(opt.grams)} · ${opt.source}${opt.date ? ` ${ENG.fmtDate(opt.date)}` : ""}`);
+    logAudit("Impresión de la hoja de paro", target, `Peso ${ENG.fmtWeight(opt.grams)} · ${opt.basis || opt.source}${opt.date ? ` ${ENG.fmtDate(opt.date)}` : ""}`);
     document.body.classList.add("printing-doc", "printing-arrest");
     window.print();
     document.body.classList.remove("printing-doc", "printing-arrest");
   }
 
-  // Actualizar el peso sin salir de la hoja (docs/14 PED-36): crea un control con fecha.
+  // Cargar un peso real sin salir de la hoja (docs/14 PED-36): crea un control con fecha.
   function weightUpdateHtml(p, open) {
     if (!activeRole().permissions.editClinical) return "";
     const today = ENG.todayFor(p);
-    return `<details class="arrest-update"${open ? " open" : ""}><summary>Actualizar el peso</summary>
+    return `<details class="arrest-update"${open ? " open" : ""}><summary>Cargar un peso real</summary>
       <div class="arrest-update-row">
         <div class="field"><label for="arrest-new-date">Fecha</label><input class="input" id="arrest-new-date" type="date" value="${today}" min="${esc(p.birthDate || "")}" max="${today}" /></div>
         <div class="field"><label for="arrest-new-g">Peso (g)</label><input class="input num" id="arrest-new-g" type="number" inputmode="numeric" min="300" max="10000" /></div>
@@ -3837,6 +3916,7 @@
     const today = ENG.todayFor(p);
     const last = (list) => [...(list || [])].sort((a, b) => a.day - b.day).pop();
     const w = ARREST.weightOptions(p, today)[0];
+    const ww = ARREST.workingWeight(p, today);
     const resp = last(h.respEvents);
     const nutr = last(h.nutrEvents);
     const lines = (h.catheters || []).filter((c) => !c.removeDate);
@@ -3850,6 +3930,7 @@
       ["Edad", [dayOfLife(p) === null ? "" : `Día ${dayOfLife(p)} de vida`, ga ? `EG corregida ${ENG.fmtCorrectedGa(ga)}` : ""].filter(Boolean).join(" · ") || "Sin responder"],
       ["Al nacer", `${ENG.fmtGa(p.gaWeeks, p.gaDays)} semanas · ${ENG.fmtWeight(p.birthWeight)}`],
       ["Último peso", w ? `${ENG.fmtWeight(w.grams)}${w.date ? ` (${ENG.fmtDate(w.date)})` : ""}` : "Sin responder"],
+      ["Peso de trabajo", ww ? `${ENG.fmtWeight(ww.grams)}${ww.needsDefinition ? " · falta definirlo" : ""}` : "Sin responder"],
       ["Respiratorio", resp ? `${resp.modality}${resp.fio2 ? `, FiO₂ ${resp.fio2} %` : ""}${since(resp)}` : "Sin registros"],
       ["Alimentación", nutr ? `${[nutr.route, nutr.event, nutr.ccKg ? `${nutr.ccKg} cc/kg/día` : ""].filter(Boolean).join(" · ")}${since(nutr)}` : "Sin registros"],
       ["Accesos sin retiro", lines.length ? lines.map((c) => `${c.type} desde el ${ENG.fmtDate(c.insertDate)}`).join("; ") : (h.catheters || []).length ? "Todos retirados" : "Sin registros"],
@@ -3959,7 +4040,6 @@
         ${canAdmin ? `<div class="vm-actions"><button class="btn btn-secondary" type="button" id="vm-import">Actualizar desde una lista</button><button class="btn btn-primary" type="button" id="vm-add">Agregar ${esc(cfg.one)}</button></div>` : ""}
       </div>
       <div class="banner banner-warn"><div><strong>Lista provisoria.</strong> Es la del recetario general del hospital, con los nombres como figuran ahí. Falta que el servicio o farmacia la revise.${canAdmin ? "" : " Solo Jefatura puede modificarla."}</div></div>
-      ${decisionNote(10)}
       <section class="panel">
         <div class="filter-bar">
           <div class="seg vm-seg" role="group" aria-label="Catálogo">
@@ -4407,7 +4487,7 @@
     const doc = docFor(kind, p, today);
     openModal(
       `Descargar · ${doc.title}`,
-      `${kind === "indications" ? decisionNote(11, "B") : ""}${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
+      `${kind === "indications" ? decisionNote(20) : ""}${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
       `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
        ${kind === "indications" ? `<button class="btn btn-secondary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>` : ""}
        <button class="btn btn-secondary" type="button" id="doc-dl-docx">Descargar Word (.docx)</button>
@@ -5482,6 +5562,8 @@
       return;
     }
 
+    const wwSave = t.closest("[data-ww-save]");
+    if (wwSave) { saveWorkWeight(wwSave.closest("[data-ww]")); return; }
     const arrestBtn = t.closest("[data-arrest]");
     if (arrestBtn) { openArrestSheet(arrestBtn.getAttribute("data-arrest")); return; }
 
@@ -5813,6 +5895,12 @@
   // Campos del editor de cronologías: los desplegables pueden abrir o cerrar otros campos.
   // Bloque de «Respiratorio» elegido a mano (docs/13 D25): es parte de la indicación, no de la ficha.
   document.addEventListener("change", (e) => {
+    if (e.target.id === "ww-pick") {
+      const other = e.target.value === "otro";
+      document.getElementById("ww-other-wrap").hidden = !other;
+      if (other) document.getElementById("ww-other").focus();
+      return;
+    }
     const sel = e.target.closest && e.target.closest("[data-ind-resp-block]");
     if (!sel) return;
     const p = activePatient();

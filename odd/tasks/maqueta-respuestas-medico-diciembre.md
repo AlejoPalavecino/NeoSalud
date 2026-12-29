@@ -15,11 +15,11 @@
 ## Tasks
 
 ### TASK-001 — Hoja de paro: correcciones, peso de trabajo y formato (PED-46, 47, 48)
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** docs/15 §3, filas 46 a 48.
-- **Evidence:** pending
+- **Evidence:** `node maqueta/tests/verificar-pedidos-4.js` → 80 casos OK: dosis corregidas, cortes del tubo, las dos marcas de surfactante, catéteres, redondeo y 12 casos del peso de trabajo. En Chromium: el PDF de la hoja sale en una sola A4 con seis pacientes de demostración y con la hoja antes de nacer; definir un peso sin motivo o en kilos se rechaza; cargar un peso real no pisa el peso de trabajo; Enfermería no ve el formulario; a 390 px no hay desborde; sin errores de consola. `pnpm check` en verde.
 - **Blocker:** none
 
 ### TASK-002 — Logo e institución (PED-49)
