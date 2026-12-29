@@ -614,6 +614,9 @@
     set(h, "npt", (h.nutrEvents || []).length ? yn(h.nutrEvents.some((e) => e.route === "Parenteral")) : "");
     set(h, "transfusionNeeded", yn((h.transfusions || []).length));
     set(h, "surgeryDuring", yn((h.surgeries || []).length));
+    // Quien se internó por ictericia tuvo hiperbilirrubinemia: sin esto la epicrisis no diría de qué se trató.
+    const jaundice = [...((p.admission || {}).diagnoses || []), ...(d.diagnoses || [])].some((c) => /^P59/.test(c));
+    if (jaundice && h.phototherapy !== "No") h.phototherapy = "Sí";
     set(h, "phototherapy", ga ? yn(ga < 35) : "");
     // Metabólico (PED-16): eventos con fecha, no la pregunta vieja. Menos de 1.800 g: hipoglucemia del
     // día 1 con aumento del flujo; menos de 1.000 g, además hiperglucemia con insulina y una hiponatremia.
@@ -637,6 +640,10 @@
       set(h, "exchangeTransfusion", "No");
       set(h, "ivig", "No");
     }
+    // Un hito con día posterior a la internación no pasó: queda sin responder.
+    const lastDay = Math.round((new Date(d.date || REF_DATE) - new Date(p.birthDate)) / 864e5);
+    ["ironDay", "vitDDay", "zincDay", "vitAcdDay", "phosphateDay", "calciumDay", "enteralFullDay"].forEach((k) => { if (Number(h[k]) > lastDay) h[k] = ""; });
+    if (Number(h.minWeightDay) > lastDay) h.minWeightDay = lastDay;
     const groups = ["0 Rh (+)", "A Rh (+)", "0 Rh (+)", "B Rh (+)", "A Rh (+)", "0 Rh (−)", "AB Rh (+)", "0 Rh (+)"];
     const seed = Number(String(p.id).replace(/\D/g, "").slice(-3)) || 0;
     set(h, "motherBloodGroup", groups[seed % groups.length]);

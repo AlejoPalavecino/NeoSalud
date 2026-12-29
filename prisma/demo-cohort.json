@@ -905,10 +905,6 @@
     "h-b12": {
      "b12Study": "No"
     },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
-    },
     "h-neuro": {
      "neuro.apnea": "No",
      "neuro.seizures": "No",
@@ -1166,7 +1162,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 28,
      "vitDDay": 14,
      "zincDay": 14,
      "vitAcdDay": 14,
@@ -2501,10 +2496,6 @@
     "h-b12": {
      "b12Study": "No"
     },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
-    },
     "h-neuro": {
      "neuro.apnea": "No",
      "neuro.seizures": "No",
@@ -2519,7 +2510,11 @@
      "transfusionNeeded": "No"
     },
     "h-bili": {
-     "hyperbili": "No"
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Intensiva",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
     },
     "h-hemato": {
      "thrombocytopenia": "No"
@@ -2749,19 +2744,10 @@
     "h-growth": {
      "minWeight": 620,
      "minWeightDay": 5,
-     "enteralFullDay": 16,
      "growthSeries": "Sí"
     },
     "h-b12": {
      "b12Study": "No"
-    },
-    "h-suppl": {
-     "ironDay": 28,
-     "vitDDay": 14,
-     "zincDay": 14,
-     "vitAcdDay": 14,
-     "phosphateDay": 10,
-     "calciumDay": 10
     },
     "h-prem-labs": {
      "biweeklyLabs": "Sí"
@@ -3609,7 +3595,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 25,
      "vitDDay": 13,
      "zincDay": 14,
      "vitAcdDay": 14,
@@ -3997,10 +3982,6 @@
     "h-b12": {
      "b12Study": "No"
     },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
-    },
     "h-neuro": {
      "neuro.apnea": "No",
      "neuro.seizures": "No",
@@ -4015,7 +3996,11 @@
      "transfusionNeeded": "No"
     },
     "h-bili": {
-     "hyperbili": "No"
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Intensiva",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
     },
     "h-hemato": {
      "thrombocytopenia": "No"
@@ -4188,16 +4173,12 @@
     },
     "h-growth": {
      "minWeight": 2105,
-     "minWeightDay": 5,
+     "minWeightDay": 2,
      "enteralFullDay": 1,
      "growthSeries": "No"
     },
     "h-b12": {
      "b12Study": "No"
-    },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
     },
     "h-neuro": {
      "neuro.apnea": "No",
@@ -6574,7 +6555,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 28,
      "vitDDay": 14,
      "zincDay": 14
     },
@@ -6921,7 +6901,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 30,
      "vitDDay": 7
     },
     "h-neuro": {
@@ -7190,7 +7169,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 30,
      "vitDDay": 7
     },
     "h-neuro": {
@@ -7421,7 +7399,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 30,
      "vitDDay": 7
     },
     "h-neuro": {
@@ -7652,7 +7629,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 30,
      "vitDDay": 7
     },
     "h-neuro": {
@@ -7891,10 +7867,6 @@
     },
     "h-b12": {
      "b12Study": "No"
-    },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
     },
     "h-neuro": {
      "neuro.apnea": "No",
@@ -9552,7 +9524,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 30,
      "vitDDay": 7
     },
     "h-neuro": {
@@ -9827,7 +9798,6 @@
      "b12Study": "No"
     },
     "h-suppl": {
-     "ironDay": 30,
      "vitDDay": 7
     },
     "h-neuro": {
@@ -9844,7 +9814,11 @@
      "transfusionNeeded": "No"
     },
     "h-bili": {
-     "hyperbili": "No"
+     "hyperbili": "Sí",
+     "phototherapy": "Sí",
+     "phototherapyType": "Intensiva",
+     "exchangeTransfusion": "No",
+     "ivig": "No"
     },
     "h-hemato": {
      "thrombocytopenia": "No"
@@ -10050,10 +10024,6 @@
     },
     "h-b12": {
      "b12Study": "No"
-    },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
     },
     "h-neuro": {
      "neuro.apnea": "No",
@@ -10299,10 +10269,6 @@
     },
     "h-b12": {
      "b12Study": "No"
-    },
-    "h-suppl": {
-     "ironDay": 30,
-     "vitDDay": 7
     },
     "h-neuro": {
      "neuro.apnea": "No",
