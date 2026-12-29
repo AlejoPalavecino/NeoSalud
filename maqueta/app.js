@@ -94,6 +94,7 @@
         .concat(DATA.EXTRA_USERS.map((u) => Object.assign({}, u)));
       st.activeUserId = `u-${st.activeRoleId || "planta"}`;
     }
+    upgradeRoles(st);
     st.roles.forEach((r) => { if (DATA.ROLE_LABELS[r.id]) r.label = DATA.ROLE_LABELS[r.id]; });
     st.roles.sort((a, b) => DATA.ROLE_ORDER.indexOf(a.id) - DATA.ROLE_ORDER.indexOf(b.id));
     if (!st.financiers) st.financiers = JSON.parse(JSON.stringify(DATA.FINANCIERS));
@@ -128,7 +129,7 @@
     });
     upgradeScreening(st);
     plainAdmissionDiagnoses(st);
-    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
+    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => u.roleId !== "obstetricia" && /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
 
@@ -203,6 +204,20 @@
       if (snap && snap.indicationRespBlock === HALO) snap.indicationRespBlock = "";
       (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Halo en desuso",
         target: `${p.id} (${p.fullName})`, detail: "Se quitó «Halo» del soporte a indicar" });
+    });
+  }
+
+  // docs/15 PED-55: los roles que ya existían conservan lo que podían hacer; se suma Obstetricia con su
+  // usuario de demostración.
+  function upgradeRoles(st) {
+    if (!st.roles.some((r) => r.id === "obstetricia")) {
+      const role = DATA.EXTRA_ROLES.find((r) => r.id === "obstetricia");
+      st.roles.push({ id: role.id, label: role.label, permissions: Object.assign({}, role.permissions) });
+      if (!st.users.some((u) => u.id === "u-obstetricia")) st.users.push(Object.assign({}, DATA.EXTRA_USERS.find((u) => u.id === "u-obstetricia")));
+    }
+    st.roles.forEach(({ permissions: p }) => {
+      if (p.viewClinical === undefined) p.viewClinical = true;
+      if (p.receptions === undefined) p.receptions = !!p.createPatient;
     });
   }
 
@@ -406,6 +421,15 @@
     return r === "ingreso";
   }
 
+  // Secciones a las que llega el usuario activo: sin «Ver historias clínicas», solo Recepciones (y
+  // Administración si administra). Vale para el menú y para cualquier enlace.
+  function canSee(section) {
+    const perms = activeRole().permissions;
+    if (section === "admin") return !!perms.admin;
+    return perms.viewClinical || section === "recepciones";
+  }
+  const canAdmit = () => { const { createPatient, viewClinical } = activeRole().permissions; return !!(createPatient && viewClinical); };
+
   function navigate(route, patientId) {
     if (patientId) ui.selectedPatientId = patientId;
     // Internación y egreso viven en la sección «Hospitalización y epicrisis».
@@ -465,8 +489,8 @@
       { id: "estadisticas", label: "Estadísticas", icon: "chart", count: null },
       { id: "exportacion", label: "Exportar", icon: "download", count: null },
       { id: "configuracion", label: "Configuración", icon: "settings", count: null },
-      r.permissions.admin ? { id: "admin", label: "Administración", icon: "users", count: null } : null
-    ].filter(Boolean);
+      { id: "admin", label: "Administración", icon: "users", count: null }
+    ].filter((it) => canSee(it.id));
     const current = navSection(ui.route);
     document.getElementById("rail-nav").innerHTML = items.map((it) => `
       <button class="nav-item ${current === it.id ? "active" : ""}" type="button" data-nav="${it.id}" ${current === it.id ? 'aria-current="page"' : ""}>
@@ -2240,6 +2264,8 @@
     return (state.receptions || []).find((r) => r.id === link.id) || null;
   }
 
+  const REC_PHOTO_ORIGINS = ["Cartilla individual", "Libro de partos", "Carnet perinatal"]; // docs/15 PED-56
+
   function recFields() {
     return COHORT.REC_PATIENT_KEYS.concat(COHORT.REC_KEYS).map((k) => SCHEMA.FIELD_BY_KEY[k]).filter(Boolean);
   }
@@ -2262,7 +2288,8 @@
 
   function viewRecepciones() {
     const r = activeRole();
-    const canAdd = r.permissions.createPatient;
+    const canAdd = r.permissions.receptions;
+    const clinical = r.permissions.viewClinical;
     const all = state.receptions || [];
     const q = fold(ui.recSearch || "");
     const dest = ui.recDest || "all";
@@ -2278,13 +2305,13 @@
     const recKpi = (label, value, note) => `
       <div class="kpi kpi-static"><span class="kpi-label">${esc(label)}</span><span class="kpi-value num">${value}</span><span class="kpi-note">${esc(note)}</span></div>`;
     return `
-      <div class="page-head">
+      <div class="page-header">
         <div>
           <h1 class="page-title">Recepciones</h1>
-          <p class="page-desc">Libro de recepción de nacimientos: todos los recién nacidos recibidos en sala de partos, se internen o no. Si se internan, «Internar» abre el ingreso con estos datos ya cargados.</p>
+          <p class="page-desc">Libro de recepción de nacimientos: todos los recién nacidos recibidos en sala de partos, se internen o no. ${clinical ? "Si se internan, «Internar» abre el ingreso con estos datos ya cargados." : "Si el destino es Neonatología, el equipo de Neonatología lo interna con estos datos, sin volver a cargarlos."}</p>
         </div>
         <div class="page-actions">
-          ${canAdd ? `<button class="btn btn-secondary" type="button" data-rec-new="foto">Cargar foto de la planilla</button>
+          ${canAdd ? `<button class="btn btn-secondary" type="button" data-rec-new="foto">Pasar datos de una foto</button>
           <button class="btn btn-primary" type="button" data-rec-new="formulario">Nueva recepción</button>` : ""}
         </div>
       </div>
@@ -2312,13 +2339,15 @@
               <tbody>
                 ${list.map((x) => {
                   const p = x.patientId ? state.patients.find((pp) => pp.id === x.patientId) : null;
-                  const action = p
+                  const action = !clinical
+                    ? (p ? `<span class="status-pill status-hosp">Internado</span>` : x.destination === "Neonatología" ? `<span class="field-hint">A internar</span>` : "")
+                    : p
                     ? `<button class="btn btn-ghost btn-sm" type="button" data-open-patient="${esc(p.id)}" data-target-route="ingreso">Ver ingreso</button>`
-                    : x.destination === "Neonatología" && canAdd
+                    : x.destination === "Neonatología" && canAdmit()
                       ? `<button class="btn btn-secondary btn-sm" type="button" data-rec-admit="${esc(x.id)}">Internar</button>`
                       : "";
                   return `<tr>
-                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? ` <span class="badge-soft" title="Transcripta de la foto de la planilla">foto</span>` : ""}</td>
+                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? `<div class="field-hint" title="Transcripta de la foto">Foto${x.photoOrigin ? `: ${esc(x.photoOrigin.toLowerCase())}` : ""}</div>` : ""}</td>
                     <td>${esc(x.f.motherName || "—")}</td>
                     <td>${esc(recDisplay(x, "sex"))}</td>
                     <td class="num">${esc(ENG.fmtGa(x.f.gaWeeks, x.f.gaDays, "—"))}</td>
@@ -2326,7 +2355,7 @@
                     <td class="num">${esc(`${x.f.apgar1 === "" ? "—" : x.f.apgar1} / ${x.f.apgar5 === "" ? "—" : x.f.apgar5}`)}</td>
                     <td>${esc(recDisplay(x, "resuscitation"))}</td>
                     <td>${esc(x.destination || "—")}${x.level ? ` · ${esc(sectorName(x.level))}` : ""}</td>
-                    <td>${esc(x.receivedBy || "—")}</td>
+                    <td>${esc(x.receivedBy || "—")}${x.loadedBy && x.loadedBy !== x.receivedBy ? `<div class="field-hint">Cargó ${esc(x.loadedBy)}</div>` : ""}</td>
                     <td>${action}</td>
                   </tr>`;
                 }).join("") || `<tr><td colspan="10" class="empty-state">No hay recepciones con ese filtro.</td></tr>`}
@@ -2376,13 +2405,15 @@
         <div class="field"><label for="rec-time">Hora</label><input class="input" id="rec-time" type="time" value="${esc(extra.time || "")}" /></div>
         ${fields.map(ctl).join("")}
         <div class="field"><label for="rec-destination">Destino <span class="req">*</span></label><select class="select" id="rec-destination" data-rextra="destination"><option value="">Sin responder</option>${REC_DESTINATIONS.map((d) => `<option ${d === extra.destination ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
-        ${extra.destination === "Neonatología" ? `<div class="field"><label for="rec-level">Nivel de cuidados</label><select class="select" id="rec-level"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === extra.level ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>` : ""}
+        ${extra.destination === "Neonatología" && canAdmit() ? `<div class="field"><label for="rec-level">Nivel de cuidados</label><select class="select" id="rec-level"><option value="">Sin asignar</option>${DATA.SECTORS.map((s) => `<option value="${esc(s.id)}" ${s.id === extra.level ? "selected" : ""}>${esc(levelOptionLabel(s))}</option>`).join("")}</select>${levelProtocolHint()}</div>` : ""}
         <div class="field"><label for="rec-by">Recibió</label><input class="input" id="rec-by" value="${esc(extra.receivedBy || "")}" /></div>
       </div>`;
     return withPhoto
-      ? `<p class="field-hint" style="margin:0 0 12px">Sacale una foto a la planilla y pasá los datos al formulario. La foto queda solo en esta ventana: no se guarda ni se envía.</p>
-         <div class="rec-photo-split"><div>${recPhotoHtml()}</div><div>${form}</div></div>`
-      : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». Con destino Neonatología, «Internar» abre el ingreso con estos datos.</p>${form}`;
+      ? `<div class="banner banner-warn" style="margin-bottom:12px"><div><strong>La aplicación no lee la foto.</strong> Sirve para tenerla al lado mientras pasás los datos al formulario. Queda solo en esta ventana: no se guarda ni se envía.</div></div>
+         <div class="rec-photo-split"><div>
+           <div class="field"><label for="rec-origin">¿De dónde es la foto? <span class="req">*</span></label><select class="select" id="rec-origin"><option value="">Elegir</option>${REC_PHOTO_ORIGINS.map((o) => `<option ${o === extra.photoOrigin ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>
+           ${recPhotoHtml()}</div><div>${form}</div></div>`
+      : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». ${canAdmit() ? "Con destino Neonatología, «Internar» abre el ingreso con estos datos." : "Con destino Neonatología, lo interna el equipo de Neonatología con estos datos."}</p>${form}`;
   }
 
   function recPhotoHtml() {
@@ -2403,6 +2434,7 @@
     ui.recDraft.vals = Object.assign(ui.recDraft.vals, vals);
     ui.recDraft.extra = extra;
     document.getElementById("modal-body").innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, true);
+    enhanceSelects(document.getElementById("modal-body"));
   }
 
   function readReceptionForm() {
@@ -2416,15 +2448,16 @@
       time: document.getElementById("rec-time")?.value || "",
       destination: document.getElementById("rec-destination")?.value || "",
       level: document.getElementById("rec-level")?.value || "",
-      receivedBy: (document.getElementById("rec-by")?.value || "").trim()
+      receivedBy: (document.getElementById("rec-by")?.value || "").trim(),
+      photoOrigin: document.getElementById("rec-origin")?.value || ""
     };
     return { vals, extra };
   }
 
   function openReceptionModal(source, vals, extra) {
-    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.latestToday(), receivedBy: activeRole().name } };
+    ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.latestToday(), receivedBy: canAdmit() ? activeRole().name : "" } };
     openModal(
-      source === "foto" ? "Nueva recepción desde la foto de la planilla" : "Nueva recepción",
+      source === "foto" ? "Nueva recepción desde una foto" : "Nueva recepción",
       receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, source === "foto"),
       `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
        ${source === "foto" ? `<button class="btn btn-secondary" type="button" id="rec-save-next">Guardar y pasar otro renglón</button>` : ""}
@@ -4243,6 +4276,7 @@
       document.getElementById("main").innerHTML = viewLogin();
       return;
     }
+    if (!activeRole().permissions.viewClinical && !canSee(navSection(ui.route))) ui.route = "recepciones";
     renderNav();
     renderTopbar();
     renderPatientStrip();
@@ -5343,20 +5377,28 @@
     const t = e.target;
 
     const recNew = t.closest("[data-rec-new]");
-    if (recNew) { openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
+    if (recNew) { if (activeRole().permissions.receptions) openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
     if (t.closest("[data-rec-zoom]") && ui.recDraft) { ui.recZoom = !ui.recZoom; redrawReception(); return; }
     if (t.id === "rec-save" || t.id === "rec-save-next") {
       const { vals, extra } = readReceptionForm();
+      if (!activeRole().permissions.receptions) return;
+      // Sin foto elegida es una carga común, aunque se haya abierto desde el botón de la foto.
+      const fromPhoto = !!(ui.recDraft && ui.recDraft.source === "foto" && ui.recPhoto);
+      if (!recFields().some((f) => vals[f.key] !== "" && vals[f.key] !== undefined && recVisible(f, vals))) {
+        toast(fromPhoto ? "La foto no carga los datos: pasá al menos la madre o un dato del bebé." : "Cargá al menos la madre o un dato del bebé.");
+        return;
+      }
+      if (fromPhoto && !extra.photoOrigin) { toast("Elegí de dónde es la foto."); return; }
       if (!extra.date) { toast("La fecha de nacimiento es obligatoria."); return; }
       if (!extra.destination) { toast("Elegí el destino del recién nacido."); return; }
       // Cero datos huérfanos: lo que quedó en una rama cerrada no se guarda.
       for (const f of recFields()) if (!recVisible(f, vals)) delete vals[f.key];
       const num = (state.receptions || []).length + 1;
       const rec = { id: `REC-2026-${String(num).padStart(4, "0")}`, date: extra.date, time: extra.time, f: vals, destination: extra.destination,
-        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, source: ui.recDraft ? ui.recDraft.source : "formulario" };
+        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, loadedBy: activeRole().name, source: fromPhoto ? "foto" : "formulario", photoOrigin: fromPhoto ? extra.photoOrigin : "" };
       state.receptions = [rec].concat(state.receptions || []);
       saveState();
-      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? " · transcripta de la foto" : ""}`);
+      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? ` · transcripta de la foto (${rec.photoOrigin.toLowerCase()})` : ""}`);
       // «Otro renglón»: el libro trae varios nacimientos por hoja; se conserva la foto.
       const keep = t.id === "rec-save-next" ? { photo: ui.recPhoto, zoom: ui.recZoom } : null;
       if (keep) ui.recPhoto = null;
@@ -5367,12 +5409,13 @@
       if (keep) {
         ui.recPhoto = keep.photo;
         ui.recZoom = keep.zoom;
-        openReceptionModal("foto", {}, { date: extra.date, receivedBy: extra.receivedBy });
+        openReceptionModal("foto", {}, { date: extra.date, receivedBy: extra.receivedBy, photoOrigin: extra.photoOrigin });
       }
       return;
     }
     const recAdmit = t.closest("[data-rec-admit]");
     if (recAdmit) {
+      if (!canAdmit()) return;
       const rec = (state.receptions || []).find((x) => x.id === recAdmit.getAttribute("data-rec-admit"));
       if (!rec || rec.patientId) return;
       const p = admitFromReception(rec);
@@ -5973,7 +6016,9 @@
       const opensBranch = key === "destination" || recFields().some((f) => f.showIf && f.showIf.key === key);
       if (body && opensBranch) {
         body.innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, ui.recDraft.source === "foto");
-        document.getElementById(rf.id)?.focus();
+        enhanceSelects(body);
+        const again = document.getElementById(rf.id);
+        (again?._ddBtn || again)?.focus();
       }
       return;
     }

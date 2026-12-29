@@ -79,6 +79,8 @@
 
   // Permisos que administra la jefatura (docs/08 §2) y para qué sirve cada rol.
   const PERMISSIONS = [
+    ["viewClinical", "Ver historias clínicas", "Inicio, fichas, estadísticas y exportación"],
+    ["receptions", "Cargar recepciones", "Libro de recepción de nacimientos"],
     ["createPatient", "Ingresar pacientes", "Alta rápida y ficha de ingreso"],
     ["editClinical", "Cargar datos clínicos", "Ficha, sistemas, cronologías y egreso"],
     ["signDraft", "Firmar", "Validar ingresos y epicrisis"],
@@ -92,6 +94,7 @@
     guardia: "Ingresa y evoluciona pacientes en la guardia; firma, sin exportar la base completa.",
     residente: "Carga ingresos y evoluciones; las firma un médico de planta o de guardia.",
     enfermeria: "Ingresa pacientes y registra soporte, accesos, transfusiones y controles; no firma.",
+    obstetricia: "Carga las recepciones de los nacimientos. No ve historias clínicas ni interna.",
     direccion: "Consulta historias, tableros y estadísticas sin modificar nada."
   };
   // Nombre de cada rol (la función, no la persona) y orden en que se muestran.
@@ -101,17 +104,21 @@
     guardia: "Guardia médica",
     residente: "Residencia",
     enfermeria: "Enfermería",
+    obstetricia: "Obstetricia",
     direccion: "Dirección · solo consulta"
   };
-  const ROLE_ORDER = ["jefatura", "planta", "guardia", "residente", "enfermeria", "direccion"];
+  const ROLE_ORDER = ["jefatura", "planta", "guardia", "residente", "enfermeria", "obstetricia", "direccion"];
 
   // Usuarios iniciales además de los perfiles de demostración.
   const EXTRA_USERS = [
     { id: "u-residente", name: "Dra. Sofía Ruiz", matricula: "MN 175.033", initials: "SR", roleId: "residente", active: true },
-    { id: "u-enfermeria-2", name: "Lic. Ana Paz", matricula: "ME 51.877", initials: "AP", roleId: "enfermeria", active: true }
+    { id: "u-enfermeria-2", name: "Lic. Ana Paz", matricula: "ME 51.877", initials: "AP", roleId: "enfermeria", active: true },
+    { id: "u-obstetricia", name: "Dra. Julia Ferreyra", matricula: "MN 151.204", initials: "JF", roleId: "obstetricia", active: true }
   ];
   const EXTRA_ROLES = [
-    { id: "residente", label: "Residente", permissions: { createPatient: true, editClinical: true, signDraft: false, importFiles: false, exportFull: false, admin: false } }
+    { id: "residente", label: "Residente", permissions: { createPatient: true, editClinical: true, signDraft: false, importFiles: false, exportFull: false, admin: false } },
+    // docs/15 PED-55: solo Recepciones.
+    { id: "obstetricia", label: "Obstetricia", permissions: { viewClinical: false, receptions: true, createPatient: false, editClinical: false, signDraft: false, importFiles: false, exportFull: false, admin: false } }
   ];
 
   // Niveles de cuidado (no sectores físicos): el bebé se clasifica por lo que requiere y cambia

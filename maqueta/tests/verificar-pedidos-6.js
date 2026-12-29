@@ -128,5 +128,14 @@ const seed = window.NEOSALUD_COHORT && D.createSeedState();
 const withCodes = seed.patients.filter((p) => /SNOMED|CIE-10|\b[A-Z]\d{2}\.\d\b/.test(E.generateAdmissionDraft(p, T)));
 eq("el ingreso de los 30 pacientes no trae códigos", [seed.patients.length, withCodes.map((p) => p.id)], [30, []]);
 
+// ---- PED-55 · Obstetricia ----
+{
+  const role = D.EXTRA_ROLES.find((r) => r.id === "obstetricia");
+  const keys = D.PERMISSIONS.map(([k]) => k);
+  eq("Obstetricia: lo único que puede es cargar recepciones", keys.filter((k) => role.permissions[k]), ["receptions"]);
+  eq("todos sus permisos están definidos, ninguno por defecto", keys.filter((k) => typeof role.permissions[k] !== "boolean"), []);
+  ok("tiene usuario de demostración, nombre y descripción", D.EXTRA_USERS.some((u) => u.roleId === "obstetricia" && u.active) && D.ROLE_LABELS.obstetricia && D.ROLE_INFO.obstetricia && D.ROLE_ORDER.includes("obstetricia"));
+}
+
 console.log(fails ? `${fails} de ${total} con error` : `Pedidos 6 · OK · ${total} casos`);
 process.exit(fails ? 1 : 0);

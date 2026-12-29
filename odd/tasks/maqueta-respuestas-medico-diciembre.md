@@ -48,11 +48,11 @@
 - **Blocker:** none
 
 ### TASK-005 — Obstetricia y foto de Recepciones (PED-55, 56)
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** docs/15 §3, filas 55 y 56.
-- **Evidence:** pending
+- **Evidence:** en Chromium, con un estado guardado sin el rol: se suma Obstetricia y los demás roles conservan lo que podían hacer. La obstetra ve solo Recepciones; forzando los otros 9 enlaces y la ficha de un paciente, vuelve a Recepciones; no aparecen «Internar», «Ver ingreso» ni el nivel de cuidados. Foto sin datos: avisa y no agrega un renglón; con datos pide el origen, lo guarda y lo anota en la auditoría; «otro renglón» conserva la foto y el origen. 390 px sin desborde. `verificar-pedidos-6.js` (permisos del rol). `pnpm check` en verde.
 - **Blocker:** none
 
 ### TASK-006 — Cerrar las preguntas que quedan
