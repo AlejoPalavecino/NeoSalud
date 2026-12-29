@@ -31,11 +31,11 @@
 - **Blocker:** none
 
 ### TASK-003 — Indicaciones: textos y hoja del servicio (PED-50, 51)
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001, TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** docs/15 §3, filas 50 y 51.
-- **Evidence:** pending
+- **Evidence:** `verificar-pedidos-6.js`: los 4 modelos combinados con los 6 soportes (28 hojas) no pierden ninguna línea; medicación, encabezados desconocidos, hoja vacía y texto escapado. Excel descargado desde Chromium y abierto con openpyxl y LibreOffice: logo, 33 columnas, turnos desde las 6, listas `FarmacosHE` y `ViasHE`, sin protección, una página apaisada. El PDF sale en una A4 apaisada (UCI, UTI y básico). Un estado guardado con halo lo pierde con auditoría; el texto de ejemplo de Ictericia pasa al del médico; al pasar de básico a UTI se suelta el modelo Ictericia. No se abrió con Microsoft Excel: falta esa prueba. `pnpm check` en verde.
 - **Blocker:** none
 
 ### TASK-004 — Nutrición, pesquisas y texto del ingreso (PED-52, 53, 54)

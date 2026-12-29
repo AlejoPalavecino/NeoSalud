@@ -136,8 +136,8 @@
     const first = (t) => String(t.text || "").split("\n")[0].trim();
     st.indicationTemplates = st.indicationTemplates.map((t) => {
       const fresh = DATA.INDICATION_TEMPLATES.find((x) => x.id === t.id);
-      const stale = t.example && DATA.EXAMPLE_TEMPLATE_FIRST_LINES[t.id] === first(t);
-      return fresh && stale ? Object.assign({}, fresh, { name: t.name, active: t.active }) : t;
+      const stale = t.id === "tpl-icter" ? t.text === DATA.EXAMPLE_ICTER_TEXT : t.example && DATA.EXAMPLE_TEMPLATE_FIRST_LINES[t.id] === first(t);
+      return fresh && stale ? Object.assign({}, fresh, { name: t.name === "Ictericia" ? fresh.name : t.name, active: t.active }) : t;
     });
     // docs/14 PED-38 y PED-39: los bloques toman las modalidades nuevas e Ictericia pasa a modelo. El
     // texto que el servicio haya editado se respeta.
@@ -151,10 +151,10 @@
           text: untouched ? fresh.text : String(t.text).replace(OLD_VNI, fresh.text.split("\n")[0]) });
       }
       if (t.id === "tpl-resp-vmi" && (t.modalities || []).includes("VAFO")) return Object.assign({}, t, { modalities: fresh.modalities, name: t.name === "Respiratorio · VMI" ? fresh.name : t.name });
-      if (t.id === "tpl-resp-halo") return Object.assign({}, t, { modalities: fresh.modalities });
-      if (t.id === "tpl-icter" && t.kind === "addon") return Object.assign({}, t, { kind: "base", name: t.name === "Ictericia" ? fresh.name : t.name });
+      if (t.id === "tpl-icter" && (t.kind === "addon" || !t.onlyLevels)) return Object.assign({}, t, { kind: "base", onlyLevels: fresh.onlyLevels, name: t.name === "Ictericia" ? fresh.name : t.name });
       return t;
     });
+    retireHalo(st);
     const respAt = st.indicationTemplates.findIndex((t) => t.id === "tpl-resp");
     const missing = DATA.INDICATION_TEMPLATES.filter((t) => t.kind === "resp-block" && !st.indicationTemplates.some((x) => x.id === t.id)).map((t) => Object.assign({}, t));
     if (missing.length) st.indicationTemplates.splice(respAt >= 0 ? respAt + 1 : st.indicationTemplates.length, 0, ...missing);
@@ -185,6 +185,22 @@
       snapshotFix(p);
       (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Ictericia pasó a modelo",
         target: `${p.id} (${p.fullName})`, detail: toModel ? "«+ Ictericia» → Modelo Ictericia" : "Se quitó el complemento «+ Ictericia»; se conserva el modelo elegido" });
+    });
+  }
+
+  // docs/15 PED-50: el halo está en desuso. Quien lo tenía elegido queda sin bloque respiratorio, con
+  // auditoría; la foto del borrador acompaña el cambio para no marcarlo como modificado.
+  function retireHalo(st) {
+    const HALO = "tpl-resp-halo";
+    st.indicationTemplates = st.indicationTemplates.filter((t) => t.id !== HALO);
+    st.patients.forEach((p) => {
+      const a = p.admission || {};
+      if (a.indicationRespBlock !== HALO) return;
+      a.indicationRespBlock = "";
+      const snap = p.admissionDraft && p.admissionDraft.snapshot;
+      if (snap && snap.indicationRespBlock === HALO) snap.indicationRespBlock = "";
+      (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Halo en desuso",
+        target: `${p.id} (${p.fullName})`, detail: "Se quitó «Halo» del soporte a indicar" });
     });
   }
 
@@ -973,7 +989,7 @@
         <h3 class="modal-subtitle" id="ind-title">Indicaciones</h3>
         <div class="ind-row" role="group" aria-label="Modelo de indicaciones">
           <span class="ind-label">Modelo</span>
-          ${tpls.filter((t) => t.kind === "base").map(baseBtn).join("")}
+          ${tpls.filter((t) => t.kind === "base" && ENG.modelAllowed(t, p.sector)).map(baseBtn).join("")}
         </div>
         <div class="ind-row" role="group" aria-label="Complementos de indicaciones">
           <span class="ind-label">Sumar</span>
@@ -4452,7 +4468,7 @@
       detail: `Fecha de corte ${ENG.fmtDate(cutDate)}`
     };
   }
-  // Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección 6 del ingreso, tal cual.
+  // Hoja de indicaciones (docs/15 PED-51): la sección 6 del ingreso en la hoja del servicio.
   function indicationsDocument(p) {
     const signed = !!(p.admissionDraft || {}).validated;
     return {
@@ -4460,9 +4476,28 @@
       text: ENG.indicationsSheet(p) || "",
       file: `Indicaciones_${slug(p.id)}${signed ? "" : "_borrador"}`,
       audit: "Descarga de la hoja de indicaciones",
-      detail: signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar"
+      detail: signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar",
+      grid: XLSX.indicationsGrid(indicationsInfo(p))
     };
   }
+  // Datos de la hoja: del ingreso (firmado o borrador) y de la ficha. Lo que falta queda en blanco en
+  // el papel, para completar a mano. «Obra social» y peso no se cargan acá: se leen.
+  function indicationsInfo(p) {
+    const dr = p.admissionDraft || {};
+    const today = ENG.todayFor(p);
+    const w = ARREST.workingWeight(p, today);
+    const weightNote = !w ? "" : w.kind === "nacimiento" && !w.needsDefinition ? "Peso: al nacer"
+      : w.kind === "definido" ? `Peso de trabajo definido el ${ENG.fmtDate(w.date)}`
+        : `Peso: ${w.kind === "nacimiento" ? "al nacer" : `real del ${ENG.fmtDate(w.date)}`}, sin definir el de trabajo`;
+    return {
+      name: p.fullName, caseNo: p.hc ? (/^hc\b/i.test(p.hc) ? p.hc : `HC ${p.hc}`) : "", coverage: (p.admission || {}).coverageName || (p.admission || {}).coverage || "",
+      birth: p.birthDate || "", sex: p.sex === "F" || p.sex === "M" ? p.sex : "", weightG: w ? w.grams : null,
+      date: today, dateAuto: today === ENG.localIsoToday(), level: p.sector ? sectorName(p.sector) : "",
+      note: [dr.validated ? `Del ingreso firmado el ${ENG.fmtDate(dr.validatedAt)} por ${dr.validatedBy}` : "BORRADOR · SIN VALIDAR", weightNote].filter(Boolean).join(" · "),
+      diagnoses: ENG.admissionDiagnoses(dr.text), section: ENG.indicationsSection(dr.text)
+    };
+  }
+  const logoPng = () => { const l = state.institutionLogo; return l ? { bytes: pngBytes(l.src), width: l.width, height: l.height } : null; };
   function nutritionDocument(p) {
     const today = ENG.todayFor(p);
     return {
@@ -4472,6 +4507,7 @@
   }
   // Hoja con membrete: la misma en la vista previa, la impresión y el PDF.
   function docSheetHtml(p, doc) {
+    if (doc.grid) return XLSX.gridHtml(doc.grid, logoHtml());
     const charts = doc.charts ? `<h3>CURVAS DE CRECIMIENTO</h3><p class="docv-flag">Curvas aproximadas: no usar para decidir.</p><div class="gc-grid-3">${Object.keys(GROWTH.METRICS).map((m) => { const c = GROWTH.chartSvg(p, m); return c.shown ? `<figure class="gc-fig"><figcaption>${esc(GROWTH.METRICS[m].label)} <span>${esc(GROWTH.METRICS[m].unit)}</span></figcaption>${c.svg}</figure>` : ""; }).join("")}</div>` : "";
     return `<div class="docv-head">${logoHtml()}<span>${esc(state.institutionName)}</span></div>${DOCV.toHtml(doc.text)}${charts}`;
   }
@@ -4491,11 +4527,12 @@
     const doc = docFor(kind, p, today);
     openModal(
       `Descargar · ${doc.title}`,
-      `${kind === "indications" ? decisionNote(20) : ""}${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
+      `${kind === "indications" ? decisionNote(20) : ""}${cutHtml}<div id="doc-preview" class="docv${doc.grid ? " docv-form" : ""}">${docSheetHtml(p, doc)}</div>`,
       `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
-       ${kind === "indications" ? `<button class="btn btn-secondary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>` : ""}
        <button class="btn btn-secondary" type="button" id="doc-dl-docx">Descargar Word (.docx)</button>
-       <button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`
+       ${kind === "indications"
+    ? `<button class="btn btn-secondary" type="button" id="doc-dl-pdf">Descargar PDF</button><button class="btn btn-primary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>`
+    : `<button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`}`
     );
     document.querySelector(".modal-dialog")?.classList.add("modal-wide");
     const cut = document.getElementById("doc-cut");
@@ -4517,36 +4554,43 @@
       downloadFile(`${doc.file}.xlsx`, indicationsWorkbook(p), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
       toast(`Descargado ${doc.file}.xlsx`);
     } else if (format === "docx") {
-      const logo = state.institutionLogo;
-      const bytes = window.NEOSALUD_DOCX.textToDocx(doc.text, doc.title, { institution: state.institutionName, logo: logo ? { bytes: pngBytes(logo.src), width: logo.width, height: logo.height } : null });
+      const bytes = window.NEOSALUD_DOCX.textToDocx(doc.text, doc.title, { institution: state.institutionName, logo: logoPng() });
       downloadFile(`${doc.file}.docx`, bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
       toast(`Descargado ${doc.file}.docx`);
     } else {
       // Solo se imprime el documento, completo (sin el recorte de la vista previa).
-      document.body.classList.add("printing-doc");
+      const cls = doc.grid ? ["printing-doc", "printing-form"] : ["printing-doc"];
+      if (doc.grid) fitFormToPage(document.querySelector("#doc-preview .ind-form"));
+      document.body.classList.add(...cls);
       window.print();
-      document.body.classList.remove("printing-doc");
+      document.body.classList.remove(...cls);
     }
   }
 
-  // Excel de la hoja de indicaciones (docs/14 PED-40). La lista del vademécum son los marcados
-  // «Neonatología»; si todavía no hay ninguno, todos los activos.
+  // La hoja entra en una A4 apaisada: si hay muchas indicaciones se achica, hasta un mínimo legible;
+  // más que eso, sigue en otra hoja con el encabezado repetido.
+  function fitFormToPage(table) {
+    const PAGE = { width: 1026, height: 714 }; // A4 apaisada menos los márgenes de «hoja-ind», en px
+    const box = document.createElement("div");
+    box.className = "docv docv-form";
+    box.style.cssText = `position:absolute;left:-9999px;top:0;width:${PAGE.width}px;max-height:none;padding:0;border:0;overflow:visible`;
+    const copy = table.cloneNode(true);
+    copy.style.minWidth = "0";
+    box.append(copy);
+    document.body.append(box);
+    let k = 0.94;
+    copy.style.setProperty("--k", `${k}px`);
+    while (copy.offsetHeight > PAGE.height && k > 0.66) { k -= 0.02; copy.style.setProperty("--k", `${k}px`); }
+    box.remove();
+    table.style.setProperty("--k-print", `${k.toFixed(2)}px`);
+  }
+
+  // Excel de la hoja (docs/15 PED-51). La lista del vademécum son los marcados «Neonatología»; si
+  // todavía no hay ninguno, todos los activos.
   function indicationsWorkbook(p) {
-    const dr = p.admissionDraft;
-    const active = state.catalogs.meds.filter((m) => m.active);
-    const meds = active.some((m) => m.neo) ? active.filter((m) => m.neo) : active;
-    return XLSX.workbook(XLSX.indicationsSheets({
-      institution: state.institutionName,
-      head: [
-        `Paciente: ${p.fullName}   HC: ${p.hc || "Sin responder"}   ID: ${p.id}`,
-        `EG al nacer: ${ENG.fmtGa(p.gaWeeks, p.gaDays)}   Peso al nacer: ${ENG.fmtWeight(p.birthWeight)}   Ingreso: ${ENG.fmtDate(p.admitDate) || "Sin responder"}   Nivel: ${p.sector ? sectorName(p.sector) : "Sin asignar"}`
-      ],
-      origin: dr.validated ? `Tomado del ingreso firmado el ${ENG.fmtDate(dr.validatedAt)} por ${dr.validatedBy}.` : "Tomado del borrador del ingreso.",
-      signed: !!dr.validated,
-      section: ENG.indicationsSection(dr.text),
-      meds: [...new Set(meds.map((m) => [m.generic, m.form, m.brand ? `(${m.brand})` : ""].filter(Boolean).join(" ")))].sort((a, b) => a.localeCompare(b, "es")),
-      routes: [...new Set(state.catalogs.routes.filter((x) => x.active).map((x) => x.abbr || x.name))]
-    }));
+    const on = (kind) => state.catalogs[kind].filter((x) => x.active);
+    const meds = on("meds").some((m) => m.neo) ? on("meds").filter((m) => m.neo) : on("meds");
+    return XLSX.indicationsWorkbook(indicationsInfo(p), { meds, routes: on("routes"), diet: on("diet").map((d) => d.name) }, logoPng());
   }
 
   function showPrintPreviewModal(title, text) {
@@ -5669,6 +5713,12 @@
         p.levelHistory.push(Object.assign({ date, level: nextSec, reason }, prev ? { from: prev } : {}));
         p.levelHistory.sort((a, b) => a.date.localeCompare(b.date));
         p.sector = nextSec;
+        // «Ictericia» vale solo en cuidados básicos (docs/15 PED-50): al pasar a UCI o UTI se suelta.
+        const model = state.indicationTemplates.find((x) => x.id === p.admission.indicationProfile);
+        if (model && !p.admissionDraft.validated && !ENG.modelAllowed(model, nextSec)) {
+          p.admission.indicationProfile = "";
+          logAudit("Modelo de indicaciones", `${p.id} (${p.fullName})`, `${model.name} → el del nivel: no corresponde a ${sectorName(nextSec)}`);
+        }
         saveState();
         logAudit("Cambio de nivel de cuidados", `${p.id} (${p.fullName})`, `${kind}: ${prev ? sectorName(prev) : "sin nivel"} → ${sectorName(nextSec)} · ${reason}`);
         toast(`${kind}: ${prev ? sectorName(prev) : "sin nivel"} → ${sectorName(nextSec)}.`);

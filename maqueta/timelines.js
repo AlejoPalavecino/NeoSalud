@@ -15,7 +15,7 @@
 
   const MODALITIES = [
     ["AA", "AA", "Aire ambiente"],
-    ["O2", "O₂", "Oxígeno libre / halo"],
+    ["O2", "O₂", "Oxígeno libre"],
     ["CN", "CN", "Cánula nasal bajo flujo"],
     ["CNAF", "CNAF", "Cánula nasal alto flujo"],
     ["CPAP", "CPAP", "CPAP continuo"],

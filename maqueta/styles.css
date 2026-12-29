@@ -3199,3 +3199,29 @@ input[type="file"] { max-width: 100%; }
   body.printing-arrest .arrest-foot { font-size: 11px; line-height: 1.35; }
   body.printing-arrest .arrest-sheet .table-wrap { overflow: visible; border: 0; }
 }
+
+/* ---------- Hoja de indicaciones del servicio (docs/15 PED-51): mismas medidas que el Excel ---------- */
+.docv-form { padding: 0; }
+.ind-form { --k: 1px; width: 100%; min-width: 1010px; table-layout: fixed; border-collapse: collapse; font-family: Arial, Helvetica, sans-serif; line-height: 1.25; color: #161616; }
+.ind-form tr { height: calc(var(--h) * var(--k)); }
+.ind-form td { padding: 0 calc(3 * var(--k)); border: 1px solid #a7a7a7; vertical-align: middle; font-size: calc(12 * var(--k)); overflow-wrap: break-word; }
+.ind-form .inst-logo { display: block; height: calc(48 * var(--k)); margin: calc(1 * var(--k)) auto; }
+.ind-form :is(.if-title, .if-small, .if-label, .if-labelS, .if-value, .if-date, .if-weight, .if-head, .if-hour, .if-hourShift, .if-num) { text-align: center; }
+.ind-form :is(.if-title, .if-label, .if-labelS, .if-head, .if-hour, .if-hourShift, .if-section, .if-rowLabel) { font-weight: 700; }
+.ind-form .if-title { font-size: calc(14 * var(--k)); }
+.ind-form :is(.if-small, .if-label, .if-num) { padding: 0; font-size: calc(10 * var(--k)); }
+.ind-form :is(.if-head, .if-section, .if-rowLabel, .if-obs) { font-size: calc(11 * var(--k)); }
+.ind-form :is(.if-hour, .if-hourShift, .if-labelS) { padding: 0; font-size: calc(9 * var(--k)); }
+.ind-form .if-labelS { font-size: calc(8 * var(--k)); }
+.ind-form :is(.if-head, .if-hour, .if-hourShift) { background: #f2f2f2; }
+.ind-form .if-head { padding: 0; }
+.ind-form .if-section { background: #eaeaea; }
+.ind-form .if-med { background: #f7f7f7; }
+.ind-form :is(.if-hourShift, .if-slotShift) { border-left: 2px solid #161616; }
+
+@media print {
+  @page hoja-ind { size: A4 landscape; margin: 10mm 10mm 10mm 15mm; }
+  body.printing-doc.printing-form:not(.printing-arrest) { page: hoja-ind; }
+  .ind-form { --k: var(--k-print, 0.94px); width: calc(100% - 1px); min-width: 0; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .ind-form tr { break-inside: avoid; }
+}

@@ -5,7 +5,7 @@ import {
   generateInternmentSummary,
   indicationsSheet,
 } from "@/clinical-engine/drafts";
-import { draftWithoutPending } from "./pending-maqueta";
+import { sheetWithoutPending } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta: borradores de ingreso y epicrisis de los 30 pacientes ficticios, línea por
@@ -25,9 +25,7 @@ describe("contraste con la maqueta: borradores", () => {
       templates,
       institution: { kaiserVersion: "2024", eosIncidence: 0.5 },
     });
-    expect(lines(adm)).toEqual(
-      draftWithoutPending(p.id, lines(maqueta.engine.generateAdmissionDraft(p, templates))),
-    );
+    expect(lines(adm)).toEqual(lines(maqueta.engine.generateAdmissionDraft(p, templates)));
     expect(lines(generateEpicrisisDraft(rec, "2026-11-22"))).toEqual(
       lines(maqueta.engine.generateEpicrisisDraft(p)),
     );
@@ -63,7 +61,9 @@ describe("contraste con la maqueta: borradores", () => {
         signedBy: draft.validatedBy ?? null,
         signedAt: draft.validatedAt ?? null,
       };
-      expect(indicationsSheet(toRecord(p), doc)).toEqual(maqueta.engine.indicationsSheet(p));
+      expect(sheetWithoutPending(indicationsSheet(toRecord(p), doc))).toEqual(
+        maqueta.engine.indicationsSheet(p),
+      );
     }
   });
 });

@@ -2,8 +2,9 @@ import { expect } from "vitest";
 import { ALL_FIELDS } from "@/clinical-schema";
 
 // Cambios de la maqueta que esperan la validación del médico y todavía no están en el producto
-// (docs/14 PED-39 y PED-42; tablero maqueta-pedidos-reunion-diciembre, TASK-011). Se descuentan de la
-// maqueta con nombre propio y todo lo demás se sigue comparando igual. Al llevarlos a src/ se borra
+// (docs/14 PED-42, tablero maqueta-pedidos-reunion-diciembre, TASK-011; docs/15 PED-50 y PED-51, tablero
+// maqueta-respuestas-medico-diciembre, TASK-007). Se descuentan con nombre propio y todo lo demás se
+// sigue comparando igual. Al llevarlos a src/ se borra
 // este archivo: assertStillPending falla para que no quede tapando diferencias.
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -48,10 +49,14 @@ export function exportWithoutPending(table: {
   };
 }
 
-/** Encabezado que la maqueta suma al modelo Ictericia, en el único paciente ficticio que lo usa. */
-export function draftWithoutPending(patientId: string, lines: string[]) {
-  if (patientId !== "NEO-2026-000012") return lines;
-  expect(lines.filter((l) => l === "6.1 Ictericia:")).toHaveLength(1);
-  return lines.filter((l) => l !== "6.1 Ictericia:");
+/** Hoja de indicaciones del producto sin el aviso de formato provisorio, que la maqueta ya no lleva (PED-51). */
+export function sheetWithoutPending(sheet: string | null) {
+  if (sheet === null) return null;
+  const notice = "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.\n";
+  expect(sheet, "el producto ya usa la hoja del servicio: borrar sheetWithoutPending").toContain(notice);
+  return sheet.replace(notice, "");
 }
+
+/** El halo está en desuso: la maqueta ya no lo nombra junto al oxígeno libre (PED-50). */
+export const withoutHalo = <T>(value: T) => (value === "Oxígeno libre / halo" ? "Oxígeno libre" : value) as T;
 /* eslint-enable @typescript-eslint/no-explicit-any */

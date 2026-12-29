@@ -1142,11 +1142,14 @@
     return a.drCpap === "Sí" || a.intubation === "Sí" || (num(a.maxO2Delivery) !== null && num(a.maxO2Delivery) > 21);
   }
 
+  // Hay modelos que valen solo para algunos niveles (Ictericia, docs/15 PED-50). Sin nivel asignado se ofrecen.
+  const modelAllowed = (t, sector) => !(t.onlyLevels || []).length || !sector || t.onlyLevels.includes(sector);
+
   // Modelo base: el elegido o, si no se eligió, el del nivel actual (es una plantilla, no un dato clínico).
   function resolveIndications(p, templates) {
     const tpls = (templates || []).filter((t) => t.active !== false);
     const a = p.admission || {};
-    const bases = tpls.filter((t) => t.kind === "base");
+    const bases = tpls.filter((t) => t.kind === "base" && modelAllowed(t, p.sector));
     const chosen = bases.find((t) => t.id === a.indicationProfile);
     const byLevel = bases.find((t) => (t.levels || []).includes(p.sector));
     // Un modelo sin nivel (Ictericia, docs/14 PED-39) lleva su nombre como encabezado si no trae uno.
@@ -1175,7 +1178,7 @@
   }
 
   const MODALITY_NAMES = {
-    AA: "aire ambiente", O2: "oxígeno libre / halo", CN: "cánula nasal de bajo flujo", CNAF: "cánula nasal de alto flujo",
+    AA: "aire ambiente", O2: "oxígeno libre", CN: "cánula nasal de bajo flujo", CNAF: "cánula nasal de alto flujo",
     CPAP: "CPAP", NIPPV: "NIPPV", BiPAP: "BiPAP", VMC: "ventilación mecánica convencional", VAFO: "alta frecuencia", ECMO: "ECMO"
   };
   function modalityLabel(m) {
@@ -1488,9 +1491,9 @@
     ]);
   }
 
-  // Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección «6. INDICACIONES» del documento
-  // de ingreso, copiada tal cual (dato único). No interpreta, no reordena ni calcula. Se rehace cuando
-  // llegue el modelo del servicio (M1). Sin documento o sin esa sección, no se arma: devuelve null.
+  // Hoja de indicaciones en Word (docs/12 PED-21, D23): la sección «6. INDICACIONES» del documento de
+  // ingreso, copiada tal cual (dato único). No interpreta, no reordena ni calcula. El Excel y el PDF
+  // usan la hoja del servicio (xlsx.js). Sin documento o sin esa sección, no se arma: devuelve null.
   // doc = { text, signed, signedBy, signedAt } (signedAt ya formateado para leer).
   function indicationsSection(text) {
     const lines = String(text || "").split("\n");
@@ -1502,6 +1505,20 @@
     while (body.length && !body[body.length - 1].trim()) body.pop();
     return body;
   }
+  // Diagnósticos del documento de ingreso, sin número, «[Principal]» ni códigos. Salen del texto y no de
+  // la ficha: si el ingreso está firmado, la hoja dice lo mismo que se firmó.
+  function admissionDiagnoses(text) {
+    const lines = String(text || "").split("\n");
+    const start = lines.findIndex((l) => /^5\.\s*DIAGNÓSTICOS DE INGRESO/.test(l));
+    if (start < 0) return [];
+    const out = [];
+    for (const l of lines.slice(start + 1)) {
+      if (/^6\.\s*INDICACIONES/.test(l)) break;
+      const t = l.replace(/^\s*\d+\.\s*/, "").replace(/^\[Principal\]\s*/, "").replace(/ · SNOMED CT .*$/, "").trim();
+      if (t && !/^Sin diagnósticos consignados/.test(t)) out.push(t);
+    }
+    return out;
+  }
   function indicationsSheetText(head, doc) {
     if (!doc || !doc.text) return null;
     const section = indicationsSection(doc.text);
@@ -1511,7 +1528,6 @@
       : "Tomado del borrador del ingreso, sin validar.";
     return [
       "HOJA DE INDICACIONES DE INGRESO · UNIDAD DE NEONATOLOGÍA",
-      "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.",
       ...(doc.signed ? [] : ["BORRADOR · SIN VALIDAR"]),
       "================================================================",
       ...head,
@@ -1947,6 +1963,7 @@
     correctedGa,
     fmtCorrectedGa,
     latestToday,
+    localIsoToday,
     setInstitution,
     num,
     fmtDate,
@@ -1994,6 +2011,8 @@
     sectionApplies,
     indicationsSheet,
     indicationsSection,
+    admissionDiagnoses,
+    modelAllowed,
     patientAtCut,
     computeStatistics,
     filterCohort,

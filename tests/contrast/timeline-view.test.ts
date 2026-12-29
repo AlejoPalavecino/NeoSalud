@@ -2,6 +2,7 @@ import { maquetaRecords } from "./lists";
 import { describe, expect, it } from "vitest";
 import { sortedTimeline, TIMELINE_COLUMNS, timelineDerived } from "@/clinical-engine/timeline-view";
 import { TIMELINE_IDS } from "@/clinical-schema/timelines";
+import { withoutHalo } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta: celdas de las tablas de cronologías (maqueta/timelines.js «columns»),
@@ -109,7 +110,7 @@ describe("contraste con la maqueta: tablas y franjas de las cronologías", () =>
       ).toEqual(cols.map(([h]: any) => h));
       ours.forEach((r, i) => {
         expect(
-          TIMELINE_COLUMNS[kind].map(([, fn]) => fn(r, ctx)),
+          TIMELINE_COLUMNS[kind].map(([, fn]) => withoutHalo(fn(r, ctx))),
           `${kind} fila ${i}`,
         ).toEqual(cols.map(([, fn]: any) => fn(theirs[i], p)));
       });

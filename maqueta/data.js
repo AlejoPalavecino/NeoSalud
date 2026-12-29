@@ -303,11 +303,22 @@
       "Interconsultas: _____.",
       "Pendientes: _____."
     ].join("\n") },
-    // docs/14 PED-39: modelo, no complemento. Sin nivel: no se propone solo.
-    { id: "tpl-icter", kind: "base", name: "Modelo Ictericia", example: true, confirm: true, active: true, text: [
-      "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
-      "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
-      "Hidratación y lactancia frecuente; control de peso y diuresis."
+    // Texto del médico del 28/12/2026 (docs/15 PED-50). Solo para quien ingresa por ictericia, siempre en
+    // cuidados básicos: no se ofrece en UCI ni UTI (onlyLevels) y no se propone solo (sin levels).
+    { id: "tpl-icter", kind: "base", onlyLevels: ["CE"], name: "Modelo Ictericia", active: true, text: [
+      "FEN (fluidos, electrolitos y nutrición):",
+      "Pecho a libre demanda y/o complemento con LH extraída / fórmula _____, _____ ml cada _____ h.",
+      "Apoyo y evaluación de lactancia.",
+      "Cuidados de enfermería y fototerapia:",
+      "Cuna; mantener ambiente térmico neutro.",
+      "Fototerapia LED según protocolo del servicio. Registrar hora de inicio: _____.",
+      "Decúbito supino, máxima superficie cutánea expuesta y protección ocular.",
+      "Control de temperatura y signos vitales cada _____ h.",
+      "Registro de alimentación, diuresis y deposiciones; peso al ingreso y diario.",
+      "Pausas breves para alimentación, higiene y contacto familiar, según situación clínica.",
+      "Exámenes e interconsultas:",
+      "Control de bilirrubinemia a las 6 h de iniciada la fototerapia; posteriores cada 6–12 h, según respuesta.",
+      "Otros estudios / interconsultas: _____."
     ].join("\n") },
     // «Respiratorio» no tiene texto propio: suma el bloque de la modalidad actual del paciente.
     { id: "tpl-resp", kind: "addon", requires: "respSupport", name: "Respiratorio", active: true, text: "" },
@@ -316,10 +327,9 @@
       "A/C con VG _____ ml/kg; PEEP _____ cmH2O; PIM máxima _____ cmH2O; FR _____/min; Ti _____ s; flujo 6 l/min; FiO2 para saturación objetivo.",
       "Alarmas: VMR máximo _____ l/min; VMR mínimo _____ l/min; FR >_____/min."
     ].join("\n") },
-    // docs/14 PED-38: cada soporte es una opción. El Word del servicio trae una sola línea para CPAP y
-    // NIPPV: se copia igual en los dos y el médico borra lo que no corresponda. Alta frecuencia y halo
-    // no están en el Word: quedan a completar, sin inventar parámetros. Halo se elige a mano: un «O2»
-    // registrado no dice si fue por halo.
+    // docs/14 PED-38: cada soporte es una opción. El servicio usa una sola línea para CPAP y NIPPV: se
+    // copia igual en los dos y el médico borra lo que no corresponda (docs/15 P21). De alta frecuencia
+    // no mandó texto: queda a completar, sin inventar parámetros (P22). El halo está en desuso (PED-50).
     { id: "tpl-resp-vafo", kind: "resp-block", modalities: ["VAFO"], name: "Respiratorio · Alta frecuencia (VAFO)", confirm: true, active: true, text: [
       "Soporte respiratorio · Alta frecuencia (VAFO):",
       "Parámetros: _____."
@@ -340,10 +350,6 @@
       "Soporte respiratorio · Naricera de bajo flujo:",
       "Flujo _____ l/min; FiO2 para saturación objetivo."
     ].join("\n") },
-    { id: "tpl-resp-halo", kind: "resp-block", modalities: [], name: "Respiratorio · Halo", confirm: true, active: true, text: [
-      "Soporte respiratorio · Halo:",
-      "Parámetros: _____."
-    ].join("\n") },
     // PED-18: precarga las indicaciones del egreso. Texto de ejemplo hasta recibir el del servicio (M8).
     { id: "tpl-alta", kind: "discharge", name: "Indicaciones al alta", example: true, confirm: true, active: true, text: [
       "Lactancia materna a demanda; si no es posible, fórmula según indicación.",
@@ -362,6 +368,12 @@
     "tpl-basico": "Cuna con control de temperatura por turno.",
     "tpl-resp": "Soporte respiratorio según modalidad indicada; SatO2 objetivo 90–95 %."
   };
+  // Texto de ejemplo de Ictericia hasta el 28/12/2026: sin editar, pasa al del médico (docs/15 PED-50).
+  const EXAMPLE_ICTER_TEXT = [
+    "Bilirrubina total y directa; grupo y factor del RN y de la madre; Coombs directo.",
+    "Fototerapia según curvas de riesgo por edad gestacional y horas de vida.",
+    "Hidratación y lactancia frecuente; control de peso y diuresis."
+  ].join("\n");
   // Plantillas por patología de versiones anteriores de la maqueta (se reemplazan al migrar).
   const LEGACY_TEMPLATE_IDS = ["tpl-prem32", "tpl-sepsis", "tpl-hmd", "tpl-dr"];
   const MICROORGANISMS = [
@@ -1316,6 +1328,7 @@
     INDICATION_TEMPLATES,
     LEGACY_TEMPLATE_IDS,
     EXAMPLE_TEMPLATE_FIRST_LINES,
+    EXAMPLE_ICTER_TEXT,
     LEVEL_PROTOCOL_SUMMARY,
     MICROORGANISMS,
     ANTIBIOTICS,
