@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ALL_FIELDS, allowedValues, FIELD_BY_KEY, pruneClosedBranches } from "@/clinical-schema";
 import { timelineContext } from "@/clinical-engine/context";
+import { NEW_FIELDS } from "./pending-maqueta";
 import { loadMaqueta, setMaquetaValue, toValues } from "./maqueta";
 
 // Contraste con la maqueta: para cada paciente ficticio y cada pregunta que abre ramas, se cambia la
@@ -50,6 +51,7 @@ describe("contraste con la maqueta: poda de ramas", () => {
           const before = toValues(p);
           const fromMaqueta = (maqueta.schema.discardClosedBranches(p) as { key: string }[])
             .map((d) => d.key)
+            .filter((k) => !NEW_FIELDS.includes(k))
             .sort();
           // Como el servidor: la dilatación ventricular depende de que haya ecografía, RMN o TAC (D20).
           const fromProduct = pruneClosedBranches(before, {

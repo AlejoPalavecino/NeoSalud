@@ -1411,8 +1411,9 @@
       transitionText
     ];
 
+    // Sin códigos (docs/15 PED-54): quedan en la ficha y en la exportación.
     const dxLines = (a.diagnoses || []).length
-      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxLine(p, c)}`).join("\n")
+      ? a.diagnoses.map((c, idx) => `${idx + 1}. ${idx === 0 ? "[Principal] " : ""}${dxInfo(p, c).label}`).join("\n")
       : "1. Sin diagnósticos consignados.";
 
     // Indicaciones: modelo base + complementos elegidos + sugerencias automáticas.
@@ -1479,7 +1480,7 @@
       "Neurológico: _____",
       "Genitales: _____",
       "",
-      "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)",
+      "5. DIAGNÓSTICOS DE INGRESO",
       dxLines,
       "",
       `6. INDICACIONES DE INGRESO${plan.base ? ` · ${[plan.base.name, ...plan.addons.map((t) => t.name)].join(" + ")}` : ""}`,
@@ -1704,8 +1705,8 @@
           "10. CONDICIÓN AL EGRESO",
           `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""} | Peso: ${valOrMissing(d.weightG, "g")} | Talla: ${valOrMissing(d.lengthCm, "cm")} | PC: ${valOrMissing(d.hcCm, "cm")}.`,
           `Alimentación: ${fieldText(p, "feeding")} | Oxígeno domiciliario: ${fieldText(p, "homeO2")}.`,
-          `Pesquisas: FEI ${fieldText(p, "screenFei")} · OEA ${fieldText(p, "screenOea")}${d.screenAbr ? ` · ABR ${fieldText(p, "screenAbr")}` : ""} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
-          ...[["FEI", "screenFei"], ["OEA", "screenOea"], ["ABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
+          `Pesquisas: endocrino-metabólica ${fieldText(p, "screenFei")}${d.screenFeiExt ? ` · ampliada ${fieldText(p, "screenFeiExt")}` : ""} · EOA ${fieldText(p, "screenOea")}${d.screenAbr ? ` · AABR ${fieldText(p, "screenAbr")}` : ""} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
+          ...[["Pesquisa endocrino-metabólica", "screenFei"], ["EOA", "screenOea"], ["AABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
             .map(([lab, k]) => `${lab}${d[`${k}Date`] ? ` del ${fmtDate(d[`${k}Date`])}` : ""}${d[`${k}Note`] ? `: ${d[`${k}Note`]}` : ""}.`),
           `Vacunas: BCG ${fieldText(p, "vacBcg", valOrMissing(d.vaccines))} · Hepatitis B ${fieldText(p, "vacHbv")}.`
         ];

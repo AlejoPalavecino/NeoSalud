@@ -5,7 +5,7 @@ import {
   generateInternmentSummary,
   indicationsSheet,
 } from "@/clinical-engine/drafts";
-import { sheetWithoutPending } from "./pending-maqueta";
+import { admissionWithoutCodes, epicrisisWithOldNames, sheetWithoutPending } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta: borradores de ingreso y epicrisis de los 30 pacientes ficticios, línea por
@@ -25,9 +25,11 @@ describe("contraste con la maqueta: borradores", () => {
       templates,
       institution: { kaiserVersion: "2024", eosIncidence: 0.5 },
     });
-    expect(lines(adm)).toEqual(lines(maqueta.engine.generateAdmissionDraft(p, templates)));
+    expect(lines(admissionWithoutCodes(adm))).toEqual(
+      lines(maqueta.engine.generateAdmissionDraft(p, templates)),
+    );
     expect(lines(generateEpicrisisDraft(rec, "2026-11-22"))).toEqual(
-      lines(maqueta.engine.generateEpicrisisDraft(p)),
+      lines(epicrisisWithOldNames(maqueta.engine.generateEpicrisisDraft(p))),
     );
   });
 

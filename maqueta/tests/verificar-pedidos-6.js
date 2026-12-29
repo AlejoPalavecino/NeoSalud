@@ -87,5 +87,46 @@ ok("editable: sin protección", !/sheetProtection|workbookProtection/.test(xl));
 ok("paciente con fecha fija: sin fórmula de hoy", !Buffer.from(X.indicationsWorkbook(Object.assign({}, info, { dateAuto: false }), { meds: [], routes: [], diet: [] }, null)).toString("utf8").includes("TODAY()"));
 eq("diagnósticos del texto firmado, sin número ni códigos", E.admissionDiagnoses("5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)\n1. [Principal] Uno · SNOMED CT 1 · CIE-10 P22.0\n2. Dos\n\n6. INDICACIONES DE INGRESO\n- x"), ["Uno", "Dos"]);
 
+// ---- PED-52 · una sola evaluación nutricional ----
+const TL = window.NEOSALUD_TIMELINES;
+{
+  const p = baby({ admitDate: "2026-10-01" });
+  p.hosp.growthControls = { d7: { date: "2026-10-08", weight: 1000 }, d14: { date: "2026-10-15", weight: 1100 } };
+  eq("sin controles de otra fecha, las velocidades son las mismas", TL.growthVelocities(p, true), TL.growthVelocities(p));
+  p.hosp.weightControls = [{ id: "a", date: "2026-10-11", weight: 1050 }];
+  const v = TL.growthVelocities(p, true);
+  const g = (a, b, days) => Number((1000 * Math.log(b / a) / days).toFixed(1));
+  eq("el control de otra fecha se compara con el anterior y es la base del siguiente", [v["libre-a"].gkgd, v.d14.gkgd], [g(1000, 1050, 3), g(1050, 1100, 4)]);
+  eq("las estadísticas siguen con los 5 fijos", TL.growthVelocities(p).d14.gkgd, g(1000, 1100, 7));
+  const q = Object.assign(baby(), { birthLength: 35 });
+  q.hosp.growthControls = { d7: { date: "2026-10-08", weight: 1000 }, d28: { date: "2026-10-29", weight: 1300, length: 39 } };
+  eq("talla: 4 cm en 28 días aunque el control de 7 días no la traiga", TL.growthVelocities(q).d28.lweek, 1);
+  const check = (r) => TL.TIMELINES.weight.validate(Object.assign({ id: "n", weight: "", length: "", hc: "" }, r), p, p.hosp.weightControls);
+  ok("la misma medida del mismo día no se carga dos veces", /control de 7 días/.test(check({ date: "2026-10-08", weight: 1010 }) || ""));
+  eq("otra medida de ese día sí", check({ date: "2026-10-08", hc: 26 }), null);
+}
+
+// ---- PED-53 · pesquisas ----
+const S = window.NEOSALUD_SCHEMA;
+const seen = [];
+JSON.stringify([S.ADMISSION_SECTIONS, S.HOSP_SECTIONS, S.DISCHARGE_SECTIONS], (k, v) => { if (["label", "sub", "title", "help"].includes(k)) seen.push(v); return v; });
+eq("ninguna pantalla de la ficha dice FEI, OEA ni ABR", seen.filter((t) => /\b(FEI|OEA|ABR)\b/.test(t)), []);
+const field = (k) => S.HOSP_SECTIONS.flatMap((x) => x.fields).find((f) => f.key === k);
+eq("AABR: las tres respuestas del médico", field("screenAbr").options, ["Pasa", "No pasa / refiere", "No realizado"]);
+eq("ampliada: Sí o No, no obligatoria", [field("screenFeiExt").type, field("screenFeiExt").optional], ["yesno", true]);
+{
+  const p = baby();
+  Object.assign(p.discharge, { condition: "Alta a domicilio", screenFei: "Tomada · resultado normal", screenOea: "Pasa ambos oídos" });
+  const line = () => E.generateEpicrisisDraft(p).split("\n").find((l) => l.startsWith("Pesquisas:"));
+  ok("epicrisis: lo no respondido de ampliada y AABR no se nombra", line().startsWith("Pesquisas: endocrino-metabólica Tomada · resultado normal · EOA Pasa ambos oídos · Oximetría"));
+  Object.assign(p.discharge, { screenFeiExt: "Sí", screenAbr: "No pasa / refiere" });
+  ok("epicrisis: ampliada y AABR", line().includes("· ampliada Sí · EOA Pasa ambos oídos · AABR No pasa / refiere ·"));
+}
+
+// ---- PED-54 · ingreso sin códigos ----
+const seed = window.NEOSALUD_COHORT && D.createSeedState();
+const withCodes = seed.patients.filter((p) => /SNOMED|CIE-10|\b[A-Z]\d{2}\.\d\b/.test(E.generateAdmissionDraft(p, T)));
+eq("el ingreso de los 30 pacientes no trae códigos", [seed.patients.length, withCodes.map((p) => p.id)], [30, []]);
+
 console.log(fails ? `${fails} de ${total} con error` : `Pedidos 6 · OK · ${total} casos`);
 process.exit(fails ? 1 : 0);

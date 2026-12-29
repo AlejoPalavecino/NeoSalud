@@ -2,7 +2,7 @@ import { expect } from "vitest";
 import { ALL_FIELDS } from "@/clinical-schema";
 
 // Cambios de la maqueta que esperan la validación del médico y todavía no están en el producto
-// (docs/14 PED-42, tablero maqueta-pedidos-reunion-diciembre, TASK-011; docs/15 PED-50 y PED-51, tablero
+// (docs/14 PED-42, tablero maqueta-pedidos-reunion-diciembre, TASK-011; docs/15 PED-50 a PED-54, tablero
 // maqueta-respuestas-medico-diciembre, TASK-007). Se descuentan con nombre propio y todo lo demás se
 // sigue comparando igual. Al llevarlos a src/ se borra
 // este archivo: assertStillPending falla para que no quede tapando diferencias.
@@ -10,7 +10,7 @@ import { ALL_FIELDS } from "@/clinical-schema";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 /** Columnas de las pesquisas que solo existen en la maqueta. */
-const NEW_FIELDS = [
+export const NEW_FIELDS = [
   "screenFeiDate",
   "screenFeiNote",
   "screenOeaDate",
@@ -18,7 +18,13 @@ const NEW_FIELDS = [
   "screenAbr",
   "screenAbrDate",
   "screenAbrNote",
+  "screenFeiExt",
 ];
+/** Rótulos de columnas que cambiaron en la maqueta (docs/15 PED-53). */
+const OLD_LABELS: Record<string, string> = {
+  screenFei: "Pesquisa endócrino-metabólica (FEI)",
+  screenOea: "Otoemisiones acústicas (OEA)",
+};
 /** Pesquisas que la maqueta mudó del egreso a «Prematurez y screening». */
 const MOVED_FIELDS = ["screenFei", "screenOea"];
 export const SCREENING_SECTION = "h-screening";
@@ -44,10 +50,35 @@ export function exportWithoutPending(table: {
   order.splice(at, 0, ...MOVED_FIELDS.map((k) => keys.indexOf(k)));
   return {
     derived: table.derived,
-    headers: order.map((i) => table.headers[i]!),
+    headers: order.map((i): [string, string] => [keys[i]!, OLD_LABELS[keys[i]!] ?? table.headers[i]![1]]),
     rows: table.rows.map((r) => order.map((i) => r[i])),
   };
 }
+
+/**
+ * Velocidades de talla y CC: el producto divide por los días desde el control anterior aunque ese control
+ * no traiga la medida, y la infla. La maqueta ya lo corrige (docs/15 PED-52). Se comparan las de peso.
+ */
+export const weightVelocities = (rows: Record<string, any>) =>
+  Object.fromEntries(
+    Object.entries(rows).map(([id, v]) => [id, { gkgd: v.gkgd ?? null, gweek: v.gweek ?? null }]),
+  );
+
+/** Ingreso del producto sin los códigos de los diagnósticos, que la maqueta ya no pone en el texto (PED-54). */
+export function admissionWithoutCodes(text: string) {
+  const title = "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)";
+  expect(text, "el producto ya no pone los códigos: borrar admissionWithoutCodes").toContain(title);
+  return text
+    .replace(title, "5. DIAGNÓSTICOS DE INGRESO")
+    .replace(/^(\d+\. .+?) · SNOMED CT [^·\n]+ · CIE-10 [^·\n]+$/gm, "$1");
+}
+
+/** Epicrisis de la maqueta con los nombres anteriores de las pesquisas y sin la ampliada (PED-53). */
+export const epicrisisWithOldNames = (text: string) =>
+  text.replace(
+    /^Pesquisas: endocrino-metabólica (.+?)(?: · ampliada [^·]+)? · EOA (.+)$/m,
+    "Pesquisas: FEI $1 · OEA $2",
+  );
 
 /** Hoja de indicaciones del producto sin el aviso de formato provisorio, que la maqueta ya no lleva (PED-51). */
 export function sheetWithoutPending(sheet: string | null) {

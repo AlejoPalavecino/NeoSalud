@@ -39,11 +39,12 @@
 - **Blocker:** none
 
 ### TASK-004 — Nutrición, pesquisas y texto del ingreso (PED-52, 53, 54)
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** TASK-001
 - **Owner:** orchestrator
 - **Acceptance:** docs/15 §3, filas 52 a 54.
-- **Evidence:** pending
+- **Evidence:** `verificar-pedidos-6.js`: orden y velocidades con controles de otra fecha, misma medida del mismo día rechazada, nombres y opciones de las pesquisas, epicrisis con y sin ampliada y AABR, ingreso de los 30 pacientes sin códigos. En Chromium: un control de otra fecha se carga, se ve en su lugar y en las curvas, y se borra con motivo; un estado guardado con las opciones viejas de ABR y un borrador con códigos se actualizan (lo descartado queda en la auditoría); ningún texto visible dice FEI, OEA ni ABR; 390 px sin desborde. `pnpm check` en verde.
+- **Corrección de cálculo:** la velocidad de talla y de CC salía inflada cuando el control anterior no traía la medida (dividía por los días desde ese control). Corregido en la maqueta. El producto (`src/clinical-engine/series.ts`) todavía lo tiene: va en TASK-007.
 - **Blocker:** none
 
 ### TASK-005 — Obstetricia y foto de Recepciones (PED-55, 56)
@@ -66,6 +67,6 @@
 - **State:** BLOCKED
 - **Depends on:** TASK-006
 - **Owner:** orchestrator
-- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` borrado y contraste completo en verde.
+- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` borrado y contraste completo en verde. Incluye corregir la velocidad de talla y CC en `src/clinical-engine/series.ts` (ver TASK-004).
 - **Evidence:** pending
 - **Blocker:** validación médica de la maqueta. Reemplaza a TASK-011 de `maqueta-pedidos-reunion-diciembre.md`.

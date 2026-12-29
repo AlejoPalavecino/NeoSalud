@@ -126,6 +126,8 @@
       SCHEMA.migrateNeuroV3(p);
       DATA.ensureCareFields(p, ENG.todayFor(p));
     });
+    upgradeScreening(st);
+    plainAdmissionDiagnoses(st);
     if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
@@ -201,6 +203,37 @@
       if (snap && snap.indicationRespBlock === HALO) snap.indicationRespBlock = "";
       (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Halo en desuso",
         target: `${p.id} (${p.fullName})`, detail: "Se quitó «Halo» del soporte a indicar" });
+    });
+  }
+
+  // docs/15 PED-53: respuestas de los potenciales auditivos en las palabras del servicio. «Sin resultado
+  // aún» no tiene equivalente: queda sin responder, con lo descartado en la auditoría.
+  function upgradeScreening(st) {
+    const MAP = { "Normal en ambos oídos": "Pasa", "Alterado · derivar a ORL": "No pasa / refiere", "Realizado · sin resultado aún": "" };
+    st.patients.forEach((p) => {
+      const d = p.discharge || {};
+      const old = d.screenAbr;
+      if (!(old in MAP)) return;
+      d.screenAbr = MAP[old];
+      const lost = d.screenAbr ? [] : [["screenAbrDate", "fecha", ENG.fmtDate], ["screenAbrNote", "observaciones", String]].filter(([k]) => d[k]).map(([k, lab, fmt]) => { const v = fmt(d[k]); d[k] = ""; return `${lab}: ${v}`; });
+      const snap = p.epicrisisDraft && p.epicrisisDraft.snapshot;
+      if (snap && snap.screenAbr === old) snap.screenAbr = d.screenAbr;
+      (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Opciones de AABR",
+        target: `${p.id} (${p.fullName})`, detail: `${old} → ${d.screenAbr || "Sin responder"}${lost.length ? ` · Subcampos descartados: ${lost.join(", ")}` : ""}` });
+    });
+  }
+
+  // docs/15 PED-54: los borradores sin firmar que ya estaban generados pierden los códigos de la sección 5.
+  // Un ingreso firmado no se toca.
+  function plainAdmissionDiagnoses(st) {
+    const clean = (text) => String(text || "")
+      .replace("5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)", "5. DIAGNÓSTICOS DE INGRESO")
+      .replace(/^(\d+\. .+?) · SNOMED CT [^·\n]+ · CIE-10 [^·\n]+$/gm, "$1");
+    st.patients.forEach((p) => {
+      const dr = p.admissionDraft;
+      if (!dr || dr.validated || !dr.text) return;
+      dr.text = clean(dr.text);
+      if (dr.generatedText) dr.generatedText = clean(dr.generatedText);
     });
   }
 
@@ -1443,11 +1476,29 @@
     const canEdit = activeRole().permissions.editClinical;
     const data = p.hosp[cfg.store] || {};
     const stay = ENG.getPatientStayDays(p);
-    const rows = cfg.rows.map((r) => Object.assign({}, r, { t: r.target(p) })).filter((r) => r.t !== null);
-    const vel = which === "growth" ? TL.growthVelocities(p) : {};
+    const growth = which === "growth";
+    // Los controles de otra fecha se intercalan con los fijos según el día de vida (docs/15 PED-52).
+    const free = growth ? (p.hosp.weightControls || []).filter((c) => c.date).map((c) => ({ id: `libre-${c.id}`, free: c, at: TL.dayOf(p, c.date) })) : [];
+    const rows = cfg.rows.map((r) => Object.assign({}, r, { t: r.target(p) })).filter((r) => r.t !== null)
+      .map((r) => Object.assign(r, { at: growth && (data[r.id] || {}).date ? TL.dayOf(p, data[r.id].date) : r.t })).concat(free);
+    if (growth) rows.sort((a, b) => a.at - b.at);
+    const vel = growth ? TL.growthVelocities(p, true) : {};
+    const calcCells = (v) => ["gkgd", "gweek", "lweek", "hcweek"].map((k) => `<td class="num calc">${v[k] ?? "—"}</td>`).join("");
     const dis = canEdit ? "" : "disabled";
     const outOfWindow = [];
     const body = rows.map((r) => {
+      if (r.free) {
+        const c = r.free;
+        const seen = (v) => (v === "" || v === undefined || v === null ? "—" : Number(v).toLocaleString("es-AR"));
+        const shown = { weight: seen(c.weight), length: seen(c.length), hc: seen(c.hc) };
+        return `
+        <tr class="is-free">
+          <th scope="row"><span>Día ${esc(r.at)}</span>${c.note ? `<span class="field-hint free-note">${esc(c.note)}</span>` : ""}</th>
+          <td><span class="free-date">${esc(ENG.fmtDate(c.date))}${canEdit ? `<button class="link-btn" type="button" data-tl-edit="weight" data-tl-id="${esc(c.id)}" aria-label="Editar el control del ${esc(ENG.fmtDate(c.date))}">Editar</button>` : ""}</span></td>
+          ${cfg.inputs.map(([key]) => `<td class="num">${shown[key] ?? ""}</td>`).join("")}
+          ${calcCells(vel[r.id] || {})}
+        </tr>`;
+      }
       const c = data[r.id] || {};
       const future = r.t > stay && !c.date;
       let warn = "";
@@ -1466,7 +1517,7 @@
           <td><input class="input input-cell" type="date" aria-label="${esc(r.label)} · fecha" data-series="${which}" data-row="${r.id}" data-key="date" value="${esc(c.date || "")}" ${dis} />${warn ? `<span class="cell-warn">${esc(warn)}</span>` : ""}</td>
           ${cfg.inputs.map(([key]) => cell(key)).join("")}
           ${cfg.note ? `<td><input class="input input-cell input-note" type="text" aria-label="${esc(r.label)} · observaciones" data-series="${which}" data-row="${r.id}" data-key="note" value="${esc(c.note || "")}" ${dis} /></td>` : ""}
-          ${which === "growth" ? `<td class="num calc">${v.gkgd ?? "—"}</td><td class="num calc">${v.gweek ?? "—"}</td><td class="num calc">${v.lweek ?? "—"}</td><td class="num calc">${v.hcweek ?? "—"}</td>` : ""}
+          ${growth ? calcCells(v) : ""}
         </tr>`;
     }).join("");
     const head = `<tr><th>Control</th><th>Fecha</th>${cfg.inputs.map(([, l, u]) => `<th>${esc(l)}${u ? `<span class="th-unit">${esc(u)}</span>` : ""}</th>`).join("")}${cfg.note ? "<th>Observaciones</th>" : ""}${which === "growth" ? `<th class="calc">Ganancia<span class="th-unit">g/kg/día</span></th><th class="calc">Ganancia<span class="th-unit">g/semana</span></th><th class="calc">Talla<span class="th-unit">cm/semana</span></th><th class="calc">CC<span class="th-unit">cm/semana</span></th>` : ""}</tr>`;
@@ -1476,9 +1527,10 @@
           <div>
             <h2 class="panel-title">${which === "growth" ? "Evaluación nutricional seriada" : "Exámenes quincenales del prematuro"}</h2>
             <p class="panel-sub">${which === "growth"
-              ? "Los z-score se copian de la calculadora Fenton; las velocidades (columnas sombreadas) se calculan contra el control anterior o el nacimiento"
+              ? "Los 5 controles fijos y los de cualquier otra fecha, en orden. Los z-score se copian de la calculadora Fenton; las velocidades (columnas sombreadas) se calculan contra el control anterior o el nacimiento"
               : `Cada control tiene su día esperado con margen de ± ${cfg.window} días; fuera de la ventana el dato vale pero no es comparable`}</p>
           </div>
+          ${growth && canEdit ? `<button class="btn btn-secondary btn-sm" type="button" data-tl-add="weight">Agregar control con otra fecha</button>` : ""}
         </div>
         <div class="panel-body tight">
           ${outOfWindow.length ? `<div class="banner banner-warn"><div>Fuera de la ventana: ${esc(outOfWindow.join(", "))}.</div></div>` : ""}
@@ -1523,7 +1575,7 @@
     { id: "respiratorio", label: "Respiratorio", panels: [{ id: "resp", before: true }, { id: "dxResp" }] },
     { id: "cardio", label: "Cardiovascular", panels: [{ id: "cardio" }, { id: "dxCardio" }] },
     { id: "infeccioso", label: "Infeccioso", panels: [{ id: "iaas", when: "iaas" }, { id: "dxInfec" }] },
-    { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "workweight", after: "h-growth" }, { id: "growth", when: "growthSeries", after: "h-growth" }, { id: "curves", after: "h-growth" }] },
+    { id: "nutricion", label: "Nutrición y crecimiento", panels: [{ id: "nutr", before: true }, { id: "growth", when: "growthSeries", or: (p) => (p.hosp.weightControls || []).length > 0, after: "h-growth" }, { id: "curves", after: "h-growth" }, { id: "workweight", after: "h-growth" }] },
     { id: "prematurez", label: "Prematurez y screening", panels: [{ id: "labs", when: "biweeklyLabs", after: "h-prem-labs" }, { id: "rop", when: "ropScreening", after: "h-rop" }] },
     { id: "neuro", label: "Neurológico", panels: [{ id: "neuroimg", after: "h-neuro" }, { id: "dxNeuro" }] },
     { id: "hemato", label: "Hematología", panels: [{ id: "tx", when: "transfusionNeeded", after: "h-transfusion" }] },
@@ -1663,7 +1715,7 @@
     }
     // Cada registro aparece cuando la pregunta que lo habilita vale «Sí» (como en la referencia).
     // Va antes de las preguntas (before), después de una sección dada (after) o al final.
-    const shown = (tab.panels || []).filter((x) => !x.when || p.hosp[x.when] === "Sí");
+    const shown = (tab.panels || []).filter((x) => !x.when || p.hosp[x.when] === "Sí" || (x.or && x.or(p)));
     const inContext = tabSections(p, tab.id);
     // Fuera de su población (p. ej. ROP en un RN de término) se ofrece igual, sin contar como pendiente.
     const sections = SCHEMA.HOSP_SECTIONS.filter((x) => x.tab === tab.id && (x.offRoutine || inContext.includes(x)));
@@ -1688,7 +1740,7 @@
       cardio: (() => { const cv = ENG.deriveCardio(p); return [`Ecocardiogramas: ${cv.echoCount || (h.cardio && h.cardio.echo ? `0 (antes: realizado ${h.cardio.echo})` : "0")}`, `Ductus: ${val(cv.dap)}${cv.dap === "Sí" && cv.cyclesKnown ? ` · ${cv.cycles} ciclo(s)` : ""}`]; })(),
       infeccioso: [`Sepsis precoz: ${val(h.earlySepsis)}`, `IAAS: ${(h.iaasEpisodes || []).length} episodio(s)`],
       nutricion: [`Parenteral: ${nutr.nptDays} d`, `100 cc/kg/día: ${nutr.day100cc !== null ? `día ${nutr.day100cc}` : "aún no"}`, `NEC: ${val(h.nec)}`],
-      prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`, `FEI: ${val(p.discharge.screenFei)}`, `OEA: ${val(p.discharge.screenOea)}`],
+      prematurez: [`ROP: ${rop.summary}`, `Quincenales: ${val(h.biweeklyLabs)}`, `Endocrino-metabólica: ${val(p.discharge.screenFei)}`, `EOA: ${val(p.discharge.screenOea)}`],
       neuro: (() => { const ni = ENG.deriveNeuroImaging(p); return [`Neuroimagen: ${ni.count ? `${ni.count} estudio(s)${ni.worstUs ? ` · peor ecografía: ${ni.worstUs}` : ""}` : h.neuro && h.neuro.usDone ? `sin estudios (antes: ecografía realizada ${h.neuro.usDone})` : "sin estudios"}`, ...(ENG.deriveElectro(p).count ? [`Electrofisiología: ${ENG.deriveElectro(p).count} estudio(s) · crisis eléctricas: ${ENG.deriveElectro(p).seizures || "sin informar"}`] : []), `Apneas: ${val(h.neuro && h.neuro.apnea)}`]; })(),
       hemato: [`Grupo RN / madre: ${val(h.rnBloodGroup)} / ${val(h.motherBloodGroup)}`, `Transfusiones: ${(h.transfusions || []).length}`, `Hiperbilirrubinemia: ${val(h.hyperbili)}${h.hyperbili === "Sí" && h.phototherapy === "Sí" ? ` · fototerapia${h.phototherapyType ? " " + h.phototherapyType.toLowerCase() : ""}` : ""}`],
       metabolico: (() => { const m = ENG.deriveMetabolic(p); return [`Eventos: ${m.count}${m.count ? ` (${m.summary})` : ""}`, `Hipoglucemia: ${val(m.hypoEver)}`]; })(),
@@ -2495,11 +2547,11 @@
     render();
   }
 
-  // Dato único: FEI, OEA y ABR se cargan en Prematurez y screening; acá se leen.
+  // Dato único: las pesquisas metabólica y auditivas se cargan en Prematurez y screening; acá se leen.
   function screeningReadoutHtml(p) {
     const d = p.discharge;
     if (d.condition === "Fallecido") return "";
-    return `<div class="screen-read">${[["FEI", "screenFei"], ["OEA", "screenOea"], ["ABR", "screenAbr"]].map(([lab, k]) => `<div><span class="derived-label">${lab}</span><strong>${esc(d[k] || "Sin responder")}</strong>${d[`${k}Date`] ? `<span class="field-hint">${esc(ENG.fmtDate(d[`${k}Date`]))}</span>` : ""}</div>`).join("")}
+    return `<div class="screen-read">${[["Endocrino-metabólica", "screenFei"], ["Endocrino-metabólica ampliada", "screenFeiExt"], ["EOA", "screenOea"], ["AABR", "screenAbr"]].map(([lab, k]) => `<div><span class="derived-label">${lab}</span><strong>${esc(d[k] || "Sin responder")}</strong>${d[`${k}Date`] ? `<span class="field-hint">${esc(ENG.fmtDate(d[`${k}Date`]))}</span>` : ""}</div>`).join("")}
       <button class="btn btn-ghost btn-sm" type="button" data-he-tab="prematurez">Cargar en Prematurez y screening</button></div>`;
   }
 

@@ -85,9 +85,9 @@ term.hosp.ropScreening = "Sí";
 eq("término con ROP respondida: se conserva", E.sectionApplies(term, rop.applies, rop), true);
 eq("término sin controles: fuera de riesgo", E.deriveRopWorst(baby({ gaWeeks: 39, birthWeight: 3300 })).inRisk, false);
 const secOf = (k) => [...S.ADMISSION_SECTIONS, ...S.HOSP_SECTIONS, ...S.DISCHARGE_SECTIONS].filter((x) => x.fields.some((f) => f.key === k)).map((x) => x.id);
-eq("dato único: FEI, OEA y ABR en una sola sección", ["screenFei", "screenOea", "screenAbr"].map(secOf), [["h-screening"], ["h-screening"], ["h-screening"]]);
+eq("dato único: pesquisa metabólica, EOA y AABR en una sola sección", ["screenFei", "screenOea", "screenAbr"].map(secOf), [["h-screening"], ["h-screening"], ["h-screening"]]);
 const noAbr = E.generateEpicrisisDraft(st.patients.find((x) => x.status === "egresado"));
-ok("epicrisis sin ABR cargado: no cambia", !/ABR/.test(noAbr));
+ok("epicrisis sin AABR cargado: no lo nombra", !/ABR/.test(noAbr));
 
 console.log(fails ? `${fails} de ${total} con error` : `Pedidos 5 · OK · ${total} casos`);
 process.exit(fails ? 1 : 0);

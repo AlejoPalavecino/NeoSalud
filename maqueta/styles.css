@@ -2353,6 +2353,9 @@ div.cuna-free { cursor: default; }
 .input.input-cell { width: 92px; padding: 5px 8px; font-size: var(--fs-sm); }
 .input.input-cell[type="date"] { width: 148px; }
 .series-table .calc { background: var(--surface-clinical); font-weight: 600; text-align: right; }
+.series-table tr.is-free > * { vertical-align: middle; }
+.series-table .free-date { display: flex; justify-content: space-between; gap: 10px; }
+.series-table .free-note { max-width: 180px; white-space: normal; }
 .series-table tr.is-future td, .series-table tr.is-future th { opacity: .62; }
 .cell-warn { display: block; max-width: 148px; white-space: normal; font-size: 12px; color: var(--danger-ink); line-height: 1.3; margin-top: 3px; }
 .tl-form { align-items: start; }

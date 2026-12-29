@@ -245,7 +245,7 @@
   const NOT_DECEASED = { key: "condition", notEq: "Fallecido" };
   const FEI_OPTIONS = ["Tomada · resultado normal", "Tomada · resultado alterado (en seguimiento)", "Tomada · sin resultado aún", "No tomada"];
   const OEA_OPTIONS = ["Pasa ambos oídos", "No pasa oído derecho", "No pasa oído izquierdo", "No pasa ambos oídos · derivar a ORL", "Realizada en otro centro", "No realizada"];
-  const ABR_OPTIONS = ["Normal en ambos oídos", "Alterado · derivar a ORL", "Realizado · sin resultado aún", "No realizado"];
+  const AABR_OPTIONS = ["Pasa", "No pasa / refiere", "No realizado"]; // docs/15 PED-53
 
   const HOSP_SECTIONS = [
     // ---------- Respiratorio ----------
@@ -350,7 +350,7 @@
         { key: "minWeightDay", scope: "h", label: "Día de vida del peso mínimo", type: "number", core: true, min: 0 },
         { key: "enteralFullDay", scope: "h", label: "Día de alimentación enteral completa", type: "number", core: false, min: 0 },
         { key: "growthSeries", scope: "h", label: "Registra evaluación nutricional seriada", type: "yesno", core: true,
-          help: "Los z-score se copian de la calculadora Fenton; las velocidades de crecimiento se calculan solas" }
+          help: "Con «Sí» se abre la tabla de controles: los 5 fijos y los de cualquier otra fecha" }
       ]
     },
     {
@@ -392,24 +392,25 @@
         { key: "ropScreening", scope: "h", label: "Evaluación de ROP realizada", type: "yesno", core: true }
       ]
     },
-    // FEI y OEA se guardaban con el egreso y conservan su clave y su lugar (scope "d"): cambia dónde se
+    // La pesquisa metabólica y las EOA se guardaban con el egreso y conservan su clave y su lugar (scope "d"): cambia dónde se
     // cargan, no el dato. dueAtDischarge: en un internado todavía no están pendientes.
     {
       id: "h-screening", tab: "prematurez", dueAtDischarge: true, title: "Pesquisas neonatales",
-      sub: "Pesquisa endócrino-metabólica (Ley 26.279) e hipoacusia (Ley 25.415). Se cargan acá una sola vez y se leen en el egreso",
+      sub: "Pesquisa endocrino-metabólica (Ley 26.279) e hipoacusia (Ley 25.415). Se cargan acá una sola vez y se leen en el egreso",
       fields: [
-        { key: "screenFei", scope: "d", rowStart: true, label: "Pesquisa endócrino-metabólica (FEI)", type: "select", core: true,
+        { key: "screenFei", scope: "d", rowStart: true, label: "Pesquisa endocrino-metabólica", type: "select", core: true,
           options: FEI_OPTIONS, showIf: NOT_DECEASED },
-        { key: "screenFeiDate", scope: "d", label: "Fecha de la FEI", type: "date", optional: true, showIf: { key: "screenFei", in: FEI_OPTIONS.slice(0, 3) } },
-        { key: "screenFeiNote", scope: "d", label: "Observaciones de la FEI", type: "text", optional: true, showIf: { key: "screenFei", in: FEI_OPTIONS } },
-        { key: "screenOea", scope: "d", rowStart: true, label: "Otoemisiones acústicas (OEA)", type: "select", core: true,
+        { key: "screenFeiDate", scope: "d", label: "Fecha de la pesquisa endocrino-metabólica", type: "date", optional: true, showIf: { key: "screenFei", in: FEI_OPTIONS.slice(0, 3) } },
+        { key: "screenFeiNote", scope: "d", label: "Observaciones de la pesquisa endocrino-metabólica", type: "text", optional: true, showIf: { key: "screenFei", in: FEI_OPTIONS } },
+        { key: "screenFeiExt", scope: "d", label: "Pesquisa endocrino-metabólica ampliada", type: "yesno", optional: true, showIf: NOT_DECEASED },
+        { key: "screenOea", scope: "d", rowStart: true, label: "Emisiones otoacústicas (EOA)", type: "select", core: true,
           options: OEA_OPTIONS, showIf: NOT_DECEASED },
-        { key: "screenOeaDate", scope: "d", label: "Fecha de las OEA", type: "date", optional: true, showIf: { key: "screenOea", in: OEA_OPTIONS.slice(0, 5) } },
-        { key: "screenOeaNote", scope: "d", label: "Observaciones de las OEA", type: "text", optional: true, showIf: { key: "screenOea", in: OEA_OPTIONS } },
-        { key: "screenAbr", scope: "d", rowStart: true, label: "Potenciales auditivos (ABR)", type: "select", core: false,
-          options: ABR_OPTIONS, showIf: NOT_DECEASED },
-        { key: "screenAbrDate", scope: "d", label: "Fecha de los ABR", type: "date", optional: true, showIf: { key: "screenAbr", in: ABR_OPTIONS.slice(0, 3) } },
-        { key: "screenAbrNote", scope: "d", label: "Observaciones de los ABR", type: "text", optional: true, showIf: { key: "screenAbr", in: ABR_OPTIONS } }
+        { key: "screenOeaDate", scope: "d", label: "Fecha de las EOA", type: "date", optional: true, showIf: { key: "screenOea", in: OEA_OPTIONS.slice(0, 5) } },
+        { key: "screenOeaNote", scope: "d", label: "Observaciones de las EOA", type: "text", optional: true, showIf: { key: "screenOea", in: OEA_OPTIONS } },
+        { key: "screenAbr", scope: "d", rowStart: true, label: "Potenciales auditivos automatizados (AABR)", type: "select", optional: true,
+          options: AABR_OPTIONS, showIf: NOT_DECEASED },
+        { key: "screenAbrDate", scope: "d", label: "Fecha de los AABR", type: "date", optional: true, showIf: { key: "screenAbr", in: AABR_OPTIONS.slice(0, 2) } },
+        { key: "screenAbrNote", scope: "d", label: "Observaciones de los AABR", type: "text", optional: true, showIf: { key: "screenAbr", in: AABR_OPTIONS } }
       ]
     },
 
@@ -565,7 +566,7 @@
     },
     {
       id: "d-pesquisas", title: "Pesquisas y vacunas al alta",
-      sub: "Cardiopatías, reflejo rojo y calendario nacional. FEI, OEA y ABR vienen de «Prematurez y screening»",
+      sub: "Cardiopatías, reflejo rojo y calendario nacional. La pesquisa endocrino-metabólica, las EOA y los AABR vienen de «Prematurez y screening»",
       fields: [
         { key: "screenOximetry", scope: "d", label: "Oximetría de pulso pre y posductal", type: "select", core: true,
           options: ["Normal", "Alterada · derivar a cardiología", "No realizada"], showIf: ALIVE },
