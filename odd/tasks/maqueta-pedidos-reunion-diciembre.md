@@ -80,20 +80,20 @@
 - **Blocker:** none
 
 ### TASK-009 — Aplicar las respuestas de la hoja de paro
-- **State:** BLOCKED
+- **State:** DONE
 - **Depends on:** TASK-008
 - **Owner:** orchestrator
 - **Acceptance:** docs/14 §4.1, filas 1 a 9 y 16, con sus casos de prueba.
-- **Evidence:** pending
-- **Blocker:** respuestas del médico a las preguntas 1 a 9 y 16. Las 1 a 4 y la 16 cambian dosis.
+- **Evidence:** respuestas del 28/12/2026 (docs/15), aplicadas en TASK-001 de `maqueta-respuestas-medico-diciembre.md` (PED-46 a 48).
+- **Blocker:** none
 
 ### TASK-010 — Aplicar las respuestas de vademécum, indicaciones y screening
-- **State:** BLOCKED
+- **State:** DONE
 - **Depends on:** TASK-008
 - **Owner:** orchestrator
 - **Acceptance:** docs/14 §4.1, filas 10 a 15; logo, Excel y textos del servicio cargados.
-- **Evidence:** pending
-- **Blocker:** respuestas del médico a las preguntas 10 a 15 y envío de A (logo), B (Excel en blanco) y C (textos respiratorios).
+- **Evidence:** respuestas del 28/12/2026 (docs/15), aplicadas en TASK-002, 003, 004 de `maqueta-respuestas-medico-diciembre.md` (PED-49 a 53). El vademécum ya lo editaba la jefatura.
+- **Blocker:** none
 
 ### TASK-011 — Llevar PED-33 a PED-45 al producto
 - **State:** BLOCKED
@@ -101,4 +101,4 @@
 - **Owner:** orchestrator
 - **Acceptance:** docs/14 §5; `tests/contrast/pending-maqueta.ts` borrado y contraste completo en verde.
 - **Evidence:** pending
-- **Blocker:** validación médica de la maqueta.
+- **Blocker:** validación médica de la maqueta. La reemplaza TASK-007 de `maqueta-respuestas-medico-diciembre.md`.

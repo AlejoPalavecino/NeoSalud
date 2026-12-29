@@ -34,23 +34,23 @@ Fuentes: mensajes del médico hasta el 28/12/2026 y el Excel `HE_Neo_Indicacione
 
 | PED | Qué cambia | Dónde | Estado |
 | :--- | :--- | :--- | :--- |
-| 46 | Dosis, ampollas, tubo, adenosina, surfactantes y decimales | Hoja de paro | Pendiente |
-| 48 | Mejor formato de la hoja impresa | Hoja de paro | Pendiente |
-| 50 | Respiratorio sin halo; Ictericia con el texto del servicio y solo en Básico | Ingreso → Indicaciones | Pendiente |
-| 51 | Hoja de indicaciones con el formato del Excel del servicio, en Excel y en PDF | Ingreso → Descargar indicaciones | Pendiente |
-| 52 | Una sola evaluación nutricional: la seriada, con las curvas | Nutrición y crecimiento | Pendiente |
-| 53 | «Pesquisa endocrino-metabólica» (sin «FEI»), «EOA» y «AABR» | Prematurez y screening, egreso, epicrisis | Pendiente |
-| 54 | Los diagnósticos salen sin códigos SNOMED CT ni CIE-10 | Texto del ingreso | Pendiente |
+| 46 | Dosis, ampollas, tubo, adenosina, surfactantes y decimales | Hoja de paro | En la maqueta |
+| 48 | Mejor formato de la hoja impresa | Hoja de paro | En la maqueta |
+| 50 | Respiratorio sin halo; Ictericia con el texto del servicio y solo en Básico | Ingreso → Indicaciones | En la maqueta |
+| 51 | Hoja de indicaciones con el formato del Excel del servicio, en Excel y en PDF | Ingreso → Descargar indicaciones | En la maqueta |
+| 52 | Una sola evaluación nutricional: la seriada, con las curvas | Nutrición y crecimiento | En la maqueta |
+| 53 | «Pesquisa endocrino-metabólica» (sin «FEI»), «EOA» y «AABR» | Prematurez y screening, egreso, epicrisis | En la maqueta |
+| 54 | Los diagnósticos salen sin códigos SNOMED CT ni CIE-10 | Texto del ingreso | En la maqueta |
 
 ### 2.2 Crear
 
 | PED | Qué se crea | Dónde | Estado |
 | :--- | :--- | :--- | :--- |
-| 47 | **Peso de trabajo**, con historial | Nutrición y crecimiento; hoja de paro; indicaciones | Pendiente |
-| 49 | Logo y nombre del Hospital Español en todos los documentos | Ingreso, epicrisis, resúmenes, paro, indicaciones | Pendiente |
-| 53 | Pesquisa endocrino-metabólica **ampliada** (Sí / No) | Prematurez y screening | Pendiente |
-| 55 | Usuario y rol de **Obstetricia**: solo carga recepciones | Administración y Recepciones | Pendiente |
-| 56 | Origen de la foto: cartilla, libro de partos o carnet perinatal | Recepciones | Pendiente |
+| 47 | **Peso de trabajo**, con historial | Nutrición y crecimiento; hoja de paro; indicaciones | En la maqueta |
+| 49 | Logo y nombre del Hospital Español en todos los documentos | Ingreso, epicrisis, resúmenes, paro, indicaciones | En la maqueta |
+| 53 | Pesquisa endocrino-metabólica **ampliada** (Sí / No) | Prematurez y screening | En la maqueta |
+| 55 | Usuario y rol de **Obstetricia**: solo carga recepciones | Administración y Recepciones | En la maqueta |
+| 56 | Origen de la foto: cartilla, libro de partos o carnet perinatal | Recepciones | En la maqueta |
 
 ### 2.3 Eliminar
 
@@ -77,7 +77,7 @@ Fuentes: mensajes del médico hasta el 28/12/2026 y el Excel `HE_Neo_Indicacione
 | 49 | El logo viene cargado y se puede cambiar en Configuración | Está en pantalla, PDF, Word y Excel |
 | 50 | Un estado guardado con halo elegido lo pierde, y queda en la auditoría | Con nivel UCI o UTI no se ofrece Ictericia |
 | 51 | Copia la sección 6 del ingreso, renglón por renglón; no interpreta ni elige medicamentos | Ninguna línea se pierde; el Excel abre, se edita y no está protegido |
-| 52 | Los 5 controles fijos y los de otra fecha, en una tabla y en orden | Un control con fecha libre se carga y se borra desde esa tabla; aparece en las curvas |
+| 52 | Los 5 controles fijos y los de otra fecha, en una tabla y en orden. Cada velocidad se calcula desde el último control que trae **esa** medida | Un control con fecha libre se carga y se borra desde esa tabla; aparece en las curvas |
 | 53 | «Normal» pasa a «Pasa» y «Alterado» a «No pasa / refiere». «Sin resultado aún» queda sin responder, con auditoría | Ningún texto visible dice FEI, OEA ni ABR |
 | 54 | Los códigos siguen en la ficha y en la exportación | El ingreso de los 30 pacientes no trae códigos |
 | 55 | Sin acceso a historias, estadísticas ni exportación. No interna | Entrando como obstetra solo se ve Recepciones |
@@ -113,7 +113,9 @@ Siguen la numeración de docs/14. Mientras estén abiertas, la maqueta las muest
 | P24 🟡 | Médico | ¿Los códigos se sacan también de la **epicrisis**? | Solo se sacaron del ingreso, que es lo que pidió |
 | P25 🔴 | Alejo | **Foto de Recepciones:** opción A, B o C (§4) | A, y C habilitada |
 
-Siguen pendientes de docs/14 §1.6: indicadores de la base maestra (5) y lista de usuarios reales con su rol (6). El logo recibido mide 216 × 152 px: alcanza para los documentos, pero convendría pedirlo en mayor tamaño.
+Siguen pendientes de docs/14 §1.6: indicadores de la base maestra (5) y lista de usuarios reales con su rol (6). El logo recibido (216 × 152 px) alcanza para todos los documentos.
+
+**Error encontrado de paso.** La velocidad de crecimiento de talla y CC salía inflada cuando el control anterior no traía esa medida: dividía por los días desde ese control y no desde la última medición. En la maqueta está corregido; en el producto (`src/clinical-engine/series.ts`) se corrige en el paso 7.
 
 ## 6. Plan
 

@@ -2627,6 +2627,7 @@
           </div>
         </div>
         <div class="panel-body">
+          ${decisionNote(24)}
           ${diffs.length ? `
             <div class="banner banner-warn">
               <div><strong>${epiSigned ? "La epicrisis firmada no refleja los datos actuales:" : "Epicrisis desfasada:"}</strong> cambió ${diffs.map((x) => `${esc(x.label)} (${esc(x.prev)} → ${esc(x.curr)})`).join(" · ")}.${epiSigned ? " El documento firmado no se modifica: creá una enmienda para incorporar los cambios." : ""}</div>
@@ -4490,10 +4491,10 @@
       <ol class="guide-steps">
         <li><strong>Inicio (2 min).</strong> Las 12 cunas del servicio, los internados por nivel y las cunas libres. <em>Thiago Fernández</em>: aislamiento protector; combiná dos precauciones en otro bebé.
           <span class="guide-ask">Preguntar: ¿cuál es el enlace al protocolo de niveles (Configuración)?</span></li>
-        <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: cargá una recepción con «foto de la planilla» e internala; los datos pasan a la ficha sin volver a cargarse.
-          <span class="guide-ask">Preguntar: ¿quién carga la recepción hoy? Pedir la planilla en blanco.</span></li>
-        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo de indicaciones Básico + Ictericia y el borrador.
-          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿Nos pasan los textos de sus modelos?</span></li>
+        <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: entrá como <em>Dra. Julia Ferreyra</em> (Obstetricia), cargá una recepción y después internala como Jefatura; los datos pasan a la ficha sin volver a cargarse.
+          <span class="guide-ask">Preguntar: ¿la carga Obstetricia desde el celular o se pasa de una foto?</span></li>
+        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo Ictericia y la hoja de indicaciones en Excel y PDF.
+          <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿La hoja de indicaciones quedó como la que usan?</span></li>
         <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
           <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan?</span></li>
         <li><strong>Estadísticas y exportación (3 min).</strong> Ocupación sobre las 12 cunas y tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
