@@ -5,6 +5,7 @@
   const TL = window.NEOSALUD_TIMELINES;
   const COHORT = window.NEOSALUD_COHORT;
   const ARREST = window.NEOSALUD_ARREST;
+  const BRAND = window.NEOSALUD_BRAND;
   const CATALOGS = window.NEOSALUD_CATALOGS;
   const DOCV = window.NEOSALUD_DOCVIEW;
   const XLSX = window.NEOSALUD_XLSX;
@@ -113,6 +114,9 @@
     if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
     if (!Array.isArray(st.receptions)) st.receptions = null; // se genera al final, con los pacientes ya preparados
     if (st.levelProtocol === undefined) st.levelProtocol = "";
+    // docs/15 PED-49. null = Jefatura lo quitó: no se vuelve a poner.
+    if (st.institutionLogo === undefined) st.institutionLogo = BRAND.logo;
+    if (!st.institutionName || st.institutionName === BRAND.OLD_NAME) st.institutionName = BRAND.name;
     st.patients.forEach((p) => {
       SCHEMA.migrateAdmissionV4(p);
       p.hosp = p.hosp || {};
@@ -1725,7 +1729,7 @@
           <span class="brand-mark login-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></span>
           <div>
             <h1 class="login-title">NeoSalud · Neonatología</h1>
-            <p class="login-sub">${esc(state.institution?.name || "Servicio de Neonatología")} · Entorno de demostración con datos ficticios</p>
+            <p class="login-sub">${esc(state.institutionName)} · Entorno de demostración con datos ficticios</p>
           </div>
         </header>
         <p class="login-lead">Elegí con qué perfil querés entrar. Debajo de cada uno figura qué puede hacer; los permisos los administra la jefatura del servicio.</p>
@@ -3963,7 +3967,7 @@
   // Logo del membrete: lo sube el servicio en Configuración.
   function logoHtml() {
     const l = state.institutionLogo;
-    return l ? `<img class="inst-logo" src="${esc(l.src)}" alt="Logo de la institución" />` : "";
+    return l ? `<img class="inst-logo" src="${esc(l.src)}" alt="Logo de ${esc(state.institutionName)}" />` : "";
   }
   function pngBytes(src) {
     const bin = atob(src.split(",")[1]);
@@ -5576,7 +5580,7 @@
     if (hist) { openHistory(hist.getAttribute("data-history")); return; }
     if (t.id === "btn-dl-nutrition") { openDocumentDownload("nutrition"); return; }
     if (t.id === "inst-logo-rm") {
-      delete state.institutionLogo;
+      state.institutionLogo = null;
       logAudit("Logo institucional quitado", "Membrete", "");
       render();
       return;

@@ -23,11 +23,11 @@
 - **Blocker:** none
 
 ### TASK-002 — Logo e institución (PED-49)
-- **State:** TODO
+- **State:** DONE
 - **Depends on:** none
 - **Owner:** orchestrator
 - **Acceptance:** docs/15 §3, fila 49.
-- **Evidence:** pending
+- **Evidence:** `maqueta/brand.js` con el logo extraído del Excel del servicio. En Chromium: el logo sale en el ingreso (PDF y Word) y en la hoja de paro, que sigue en una sola A4; un estado guardado con el nombre de ejemplo pasa al del hospital; si Jefatura quita el logo, no vuelve a aparecer al recargar. `verificar-pedidos-6.js` controla el PNG. `pnpm check` en verde.
 - **Blocker:** none
 
 ### TASK-003 — Indicaciones: textos y hoja del servicio (PED-50, 51)

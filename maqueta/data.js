@@ -1285,7 +1285,6 @@
     return {
       version: STATE_VERSION,
       activeRoleId: "planta",
-      institutionName: "Clínica Materno-Infantil · Servicio de Neonatología",
       sessionTimeoutMin: 25,
       serviceBeds: SERVICE_BEDS,
       levelProtocol: "",
