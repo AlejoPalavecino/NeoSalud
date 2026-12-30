@@ -129,6 +129,7 @@
     });
     upgradeScreening(st);
     plainAdmissionDiagnoses(st);
+    conciseEpicrises(st);
     if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => u.roleId !== "obstetricia" && /^(Dra?\.)/.test(u.name)).map((u) => u.name));
     return st;
   }
@@ -249,6 +250,33 @@
       if (!dr || dr.validated || !dr.text) return;
       dr.text = clean(dr.text);
       if (dr.generatedText) dr.generatedText = clean(dr.generatedText);
+    });
+  }
+
+  // docs/16 PED-57: las epicrisis guardadas con el formato anterior se rearman concisas si nadie las tocó:
+  // borradores sin editar y las que la demo trae firmadas. Una firmada o editada por el servicio queda igual.
+  function conciseEpicrises(st) {
+    const list = st.patients.filter((p) => {
+      const dr = p.epicrisisDraft;
+      return dr && dr.text && /^Cobertura de cronología:/m.test(dr.text) && dr.text === dr.generatedText && !(dr.versions || []).length && !ENG.computeDraftDiff(p, "epicrisis").length;
+    });
+    if (!list.length) return;
+    const seeds = DATA.createSeedState().patients;
+    // Respuestas de la demo que se contradecían (ictericia sin hiperbilirrubinemia, hierro después del alta).
+    const FIXED = ["hyperbili", "phototherapy", "phototherapyType", "exchangeTransfusion", "ivig", "ironDay", "vitDDay", "zincDay", "vitAcdDay", "phosphateDay", "calciumDay", "enteralFullDay", "minWeightDay"];
+    list.forEach((p) => {
+      const dr = p.epicrisisDraft;
+      if (dr.validated) {
+        const seed = seeds.find((x) => x.id === p.id && x.fullName === p.fullName && x.epicrisisDraft.validated
+          && x.epicrisisDraft.validatedAt === dr.validatedAt && x.epicrisisDraft.validatedBy === dr.validatedBy);
+        if (!seed) return;
+        FIXED.forEach((k) => { if (seed.hosp[k] !== undefined) p.hosp[k] = seed.hosp[k]; });
+      }
+      dr.text = ENG.generateEpicrisisDraft(p);
+      dr.generatedText = dr.text;
+      dr.snapshot = ENG.epicrisisSnapshot(p);
+      (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Epicrisis concisa",
+        target: `${p.id} (${p.fullName})`, detail: dr.validated ? "Epicrisis de ejemplo rearmada solo con lo positivo" : "Borrador sin editar rearmado solo con lo positivo" });
     });
   }
 
@@ -467,6 +495,7 @@
   }
 
   function closeModal() {
+    if (document.activeElement && document.activeElement.id === "dis-ind-text") document.activeElement.blur(); // guarda lo escrito (Escape)
     ddClose(false);
     dropRecPhoto();
     document.getElementById("modal-backdrop").hidden = true;
@@ -808,8 +837,8 @@
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
 
-  // ===================== DECISIONES PENDIENTES (docs/15 §5) =====================
-  // Mismo número que en docs/15 §5 y en el mensaje al médico. Al resolverse una, se quita de esta
+  // ===================== DECISIONES PENDIENTES (docs/15 §5 y docs/16 §4) =====================
+  // Mismo número que en esos documentos y en el mensaje al médico. Al resolverse una, se quita de esta
   // lista y con eso desaparecen sus carteles.
   const DECISIONS = [
     { n: 17, urgent: true, where: "Hoja de paro", text: "Survanta: ¿4 mL/kg (100 mg/kg) en cada dosis? Es la del prospecto; faltó decirnos cuál usan." },
@@ -819,7 +848,10 @@
     { n: 20, where: "Ficha de ingreso › Descargar indicaciones", text: "«N.º caso» del Excel: ¿es la historia clínica u otro número? Hoy lleva la HC." },
     { n: 21, where: "Ficha de ingreso › Indicaciones", text: "CPAP: ¿el renglón va con PIM, FR y Ti, o esos son solo de NIPPV? Hoy es el mismo en los dos, como lo mandaron." },
     { n: 22, where: "Ficha de ingreso › Indicaciones", text: "Alta frecuencia: falta el texto. Hoy queda «_____» para completar." },
-    { n: 24, where: "Epicrisis", text: "Los códigos CIE-10 se sacaron del texto del ingreso. ¿Se sacan también de la epicrisis?" }
+    { n: 24, where: "Epicrisis", text: "Los códigos CIE-10 se sacaron del texto del ingreso. ¿Se sacan también de la epicrisis?" },
+    { n: 26, where: "Epicrisis", text: "Lo contestado «No» tampoco sale (por ejemplo, convulsiones: No). Sí salen los resultados aunque sean normales: ecocardiograma, pesquisas, vacunas y serologías. El motivo de ingreso copia el ingreso firmado, con sus «No». ¿Está bien así?" },
+    { n: 27, where: "Epicrisis › Descargar resumen de internación", text: "El resumen de internación, para el bebé que sigue internado, todavía marca lo que falta. ¿También va solo con lo positivo?" },
+    { n: 28, where: "Epicrisis › Indicaciones al alta", text: "Falta el texto que usa el servicio para las indicaciones al alta. El que está es de ejemplo." }
   ];
   const DECISION_ASSETS = [];
   const pickDecisions = (ids) => DECISIONS.concat(DECISION_ASSETS).filter((d) => ids.includes(d.n));
@@ -2556,27 +2588,98 @@
   }
 
   // ===================== VIEW 5: EPICRISIS =====================
-  // PED-18: «Usar plantilla» copia el texto de la plantilla a las indicaciones del egreso, que siguen
-  // siendo editables. La epicrisis toma el texto al generarse: editar la plantilla no toca documentos.
+  // Indicaciones al alta (PED-18 y docs/16 PED-58): un botón abre la hoja con la plantilla del servicio,
+  // editable. El texto es el mismo campo «Indicaciones y controles» del egreso que toma la epicrisis;
+  // editar la plantilla en Configuración no toca documentos.
   function dischargeTemplate() {
     return (state.indicationTemplates || []).find((t) => t.kind === "discharge" && t.active !== false) || null;
   }
+  const dischargeEditable = (p) => activeRole().permissions.editClinical && !p.epicrisisDraft.validated;
   function dischargeTemplateBarHtml(p, canEdit) {
-    const tpl = dischargeTemplate();
-    if (!tpl || !canEdit) return "";
+    if (!canEdit) return "";
+    const has = !!String(p.discharge.indications || "").trim();
     return `
       <div class="tpl-use-bar" data-panel="discharge-tpl">
-        <span>Plantilla «${esc(tpl.name)}»${tpl.example ? ` <span class="badge-confirm">ejemplo · A confirmar</span>` : ""}: completa las indicaciones al alta; después se pueden editar.</span>
-        <button class="btn btn-secondary btn-sm" type="button" id="btn-use-discharge-tpl">Usar plantilla</button>
+        <span>${has ? "Hoja para entregar con estas indicaciones y la medicación." : "Escribilas en el cuadro de arriba o partí de la plantilla del servicio."}</span>
+        <button class="btn btn-secondary btn-sm" type="button" data-open-discharge>${has ? "Ver e imprimir" : "Usar plantilla"}</button>
       </div>`;
   }
-  function applyDischargeTemplate(p) {
+  // Lo que conviene resolver antes de entregar la hoja. No impide descargarla.
+  function dischargeSheetIssues(p) {
+    const d = p.discharge;
+    const doc = (ENG.dischargeSheet(p) || "").replace(/^Firma y sello.*$/m, "");
+    return [
+      doc.includes("_____") && "Quedan espacios _____ por completar.",
+      !p.epicrisisDraft.validated && !d.requiresMeds && "Medicación al alta: sin responder. No sale en la hoja.",
+      !p.epicrisisDraft.validated && d.requiresMeds === "Sí" && !String(d.medications || "").trim() && "Requiere medicación, pero no está escrita. No sale en la hoja.",
+      !p.epicrisisDraft.validated && "Sale como borrador hasta validar la epicrisis."
+    ].filter(Boolean);
+  }
+  function refreshDischargeSheet(p) {
+    const text = ui.disInd.text;
+    // La vista previa usa lo escrito aunque todavía no esté guardado.
+    const view = Object.assign({}, p, { discharge: Object.assign({}, p.discharge, { indications: text }) });
+    const doc = dischargeDocument(view);
+    const issues = dischargeSheetIssues(view);
+    document.getElementById("doc-preview").innerHTML = doc.text ? docSheetHtml(p, doc) : `<div class="empty-state"><strong>${dischargeEditable(p) ? "La hoja está vacía" : "Sin indicaciones al alta"}</strong>${dischargeEditable(p) ? "Escribí las indicaciones o usá la plantilla." : "Todavía no hay nada cargado."}</div>`;
+    document.getElementById("dis-ind-issues").innerHTML = issues.length ? `<ul>${issues.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+    const status = document.getElementById("dis-ind-state");
+    if (status) status.textContent = text === String(p.discharge.indications || "") ? (text ? "Guardado en la ficha." : "") : "Todavía sin guardar en la ficha.";
+    ["doc-dl-docx", "doc-dl-pdf"].forEach((id) => { document.getElementById(id).disabled = !doc.text; });
+  }
+  function openDischargeInstructions() {
+    const p = activePatient();
+    if (!p || p.discharge.condition === "Fallecido") return;
+    const canEdit = dischargeEditable(p);
     const tpl = dischargeTemplate();
-    if (!tpl) return;
-    p.discharge.indications = tpl.text;
+    const own = String(p.discharge.indications || "");
+    ui.disInd = { text: own.trim() || !canEdit || !tpl ? own : tpl.text };
+    ui.docDl = { kind: "discharge" };
+    openModal(
+      `Indicaciones al alta · ${p.fullName}`,
+      `${decisionNote(28)}
+      ${canEdit ? `
+        <div class="field dis-ind-edit">
+          <label class="field-label" for="dis-ind-text">Indicaciones y controles</label>
+          <textarea class="textarea" id="dis-ind-text" rows="8">${esc(ui.disInd.text)}</textarea>
+          <div class="dis-ind-bar">
+            <span class="field-hint" id="dis-ind-state" role="status"></span>
+            ${tpl ? `<button class="btn btn-secondary btn-sm" type="button" id="dis-ind-tpl">Usar plantilla</button>` : ""}
+          </div>
+        </div>` : ""}
+      <div class="dis-ind-issues" id="dis-ind-issues"></div>
+      <div id="doc-preview" class="docv"></div>`,
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
+       ${canEdit ? `<button class="btn btn-secondary" type="button" id="dis-ind-save">Guardar</button>` : ""}
+       <button class="btn btn-secondary" type="button" id="doc-dl-docx">${canEdit ? "Guardar y descargar Word" : "Descargar Word (.docx)"}</button>
+       <button class="btn btn-primary" type="button" id="doc-dl-pdf">${canEdit ? "Guardar y descargar PDF" : "Descargar PDF"}</button>`
+    );
+    document.querySelector(".modal-dialog")?.classList.add("modal-wide");
+    refreshDischargeSheet(p);
+    const ta = document.getElementById("dis-ind-text");
+    if (!ta) return;
+    ta.oninput = () => { ui.disInd.text = ta.value; refreshDischargeSheet(p); };
+    // Como los demás campos: lo escrito se guarda al salir del cuadro, aunque se cierre sin «Guardar».
+    ta.onchange = () => { ta.oninput(); saveDischargeInstructions(p); refreshDischargeSheet(p); };
+    document.getElementById("dis-ind-save").onclick = () => { saveDischargeInstructions(p); closeModal(); toast("Indicaciones al alta guardadas en la ficha."); };
+    const back = document.getElementById("dis-ind-tpl");
+    if (back) back.onclick = () => {
+      // Con texto propio se pide un segundo clic: la plantilla lo reemplaza completo.
+      if (ta.value.trim() && ta.value !== tpl.text && !back.dataset.sure) { back.dataset.sure = "1"; back.textContent = "Reemplazar lo escrito"; return; }
+      delete back.dataset.sure;
+      back.textContent = "Usar plantilla";
+      ta.value = tpl.text;
+      ta.oninput();
+      ta.focus();
+    };
+  }
+  // Un solo dato: lo escrito en la hoja es «Indicaciones y controles» del egreso.
+  function saveDischargeInstructions(p) {
+    if (!ui.disInd || !dischargeEditable(p) || ui.disInd.text === String(p.discharge.indications || "")) return;
+    const tpl = dischargeTemplate();
+    p.discharge.indications = ui.disInd.text;
     saveState();
-    logAudit("Plantilla de indicaciones al alta aplicada", `${p.id} (${p.fullName})`, tpl.name);
-    toast("Indicaciones al alta completadas con la plantilla. Podés editarlas.");
+    logAudit("Indicaciones al alta", `${p.id} (${p.fullName})`, tpl && ui.disInd.text === tpl.text ? `Completadas con la plantilla «${tpl.name}»` : "Texto editado");
     render();
   }
 
@@ -2598,6 +2701,9 @@
     const diffs = ENG.computeDraftDiff(p, "epicrisis");
     const epiSigned = !!p.epicrisisDraft.validated;
     const epiMissing = epicrisisMissingItems(p);
+    // Lo que falta en Hospitalización no sale en la epicrisis (docs/16 PED-57): se avisa acá, antes de firmar.
+    const hospGaps = HE_TABS.filter((t) => !["resumen", "epicrisis"].includes(t.id)).map((t) => [t, tabProgress(p, t.id).missing]).filter(([, n]) => n > 0);
+    const noDx = !(p.discharge.diagnoses || []).length && !(p.admission.diagnoses || []).length;
     // Variables núcleo del egreso que siguen sin respuesta, con enlace a cada campo.
     const epiPending = isActive(p) ? [] : SCHEMA.DISCHARGE_SECTIONS.concat(SCHEMA.HOSP_SECTIONS.filter((x) => x.dueAtDischarge)).flatMap((sec) => sec.fields)
       .filter((f) => f.core && SCHEMA.conditionMet(p, f) && SCHEMA.readField(p, f) === "" && !["date", "condition"].includes(f.key));
@@ -2605,10 +2711,11 @@
     return `
       <div class="page-header">
         <div>
-          <p class="step-lead">Completá la condición de egreso y generá la epicrisis: se arma sola con lo cargado en la internación. Al firmarla se cierra la internación.</p>
+          <p class="step-lead">Completá la condición de egreso y generá la epicrisis: se arma sola con lo positivo cargado en la internación. Al firmarla se cierra la internación.</p>
         </div>
         <div class="page-actions">
           ${canEdit && !epiSigned ? `<button class="btn btn-secondary" type="button" id="btn-gen-epi-draft" ${ui.draftLoading === "epicrisis" ? "disabled" : ""}>${ui.draftLoading === "epicrisis" ? '<span class="spinner" aria-hidden="true"></span>Sintetizando...' : "Generar epicrisis"}</button>` : ""}
+          ${d.condition === "Fallecido" ? "" : `<button class="btn btn-secondary" type="button" data-open-discharge>Indicaciones al alta</button>`}
           <button class="btn btn-secondary" type="button" id="btn-preview-epi-pdf" ${ui.draftLoading === "epicrisis" ? "disabled" : ""}>Vista impresión</button>
           ${isActive(p) ? `<button class="btn btn-secondary" type="button" id="btn-dl-summary">Descargar resumen de internación</button>` : ""}
           ${epiSigned
@@ -2623,11 +2730,11 @@
         <div class="panel-head">
           <div>
             <h2 class="panel-title">Borrador de epicrisis por sistemas</h2>
-            <p class="panel-sub">Se completa automáticamente desde las líneas de tiempo respiratoria, nutricional, infecciosa, vascular, ROP y cirugías</p>
+            <p class="panel-sub">Solo lo positivo y los resultados cargados. Lo que no se respondió o es «No» no sale, y un sistema sin nada para contar no aparece.</p>
           </div>
         </div>
         <div class="panel-body">
-          ${decisionNote(24)}
+          ${decisionNote(24, 26, ...(isActive(p) ? [27] : []))}
           ${diffs.length ? `
             <div class="banner banner-warn">
               <div><strong>${epiSigned ? "La epicrisis firmada no refleja los datos actuales:" : "Epicrisis desfasada:"}</strong> cambió ${diffs.map((x) => `${esc(x.label)} (${esc(x.prev)} → ${esc(x.curr)})`).join(" · ")}.${epiSigned ? " El documento firmado no se modifica: creá una enmienda para incorporar los cambios." : ""}</div>
@@ -2639,12 +2746,15 @@
             <div class="banner banner-ok"><div>Epicrisis validada por <strong>${esc(p.epicrisisDraft.validatedBy)}</strong> el <span class="mono">${esc(ENG.fmtDate(p.epicrisisDraft.validatedAt))}</span>. Documento de solo lectura.</div></div>
           ` : ""}
 
-          ${!epiSigned && (epiMissing.length || epiPending.length) ? `
+          ${!epiSigned && (epiMissing.length || epiPending.length || hospGaps.length || noDx) ? `
             <div class="banner banner-warn epi-check">
               <div>
                 ${epiMissing.length ? `<p><strong>Para poder firmar falta:</strong> ${epiMissing.map(esc).join(" · ")}.</p>` : ""}
                 ${epiPending.length ? `<p><strong>Sin responder</strong> (no impiden firmar, pero quedan como deuda de registro):</p>
                   <ul class="goto-list">${epiPending.map((f) => `<li><button class="link-btn" type="button" ${SCHEMA.DISCHARGE_SECTIONS.some((x) => x.fields.includes(f)) ? `data-goto-field="${esc(f.key)}"` : `data-he-tab="prematurez"`}>${esc(f.label)}</button></li>`).join("")}</ul>` : ""}
+                ${hospGaps.length ? `<p><strong>Sin responder en Hospitalización</strong> (no sale en la epicrisis; revisá que no falte cargar algo positivo):</p>
+                  <ul class="goto-list" id="epi-hosp-gaps">${hospGaps.map(([t, n]) => `<li><button class="link-btn" type="button" data-he-tab="${t.id}">${esc(t.label)} (${n})</button></li>`).join("")}</ul>` : ""}
+                ${noDx ? `<p><strong>Sin diagnósticos:</strong> la epicrisis sale sin el apartado de diagnósticos de egreso.</p>` : ""}
               </div>
             </div>
           ` : ""}
@@ -2670,7 +2780,7 @@
                 <div class="skeleton-line" style="width:68%"></div>
               </div>
             ` : epiSigned ? `<div class="docv docv-inline">${DOCV.toHtml(p.epicrisisDraft.text)}</div>` : `
-              <textarea class="draft-textarea" id="epi-draft-text" placeholder="Hacé clic en «Generar epicrisis» para armar el resumen completo por sistemas..." ${dis}>${esc(p.epicrisisDraft.text || "")}</textarea>
+              <textarea class="draft-textarea" id="epi-draft-text" placeholder="Hacé clic en «Generar epicrisis» para armar el resumen por sistemas..." ${dis}>${esc(p.epicrisisDraft.text || "")}</textarea>
             `}
             <div class="draft-sheet-foot">
               <span>Generación determinística sin IA.</span>
@@ -4495,8 +4605,8 @@
           <span class="guide-ask">Preguntar: ¿la carga Obstetricia desde el celular o se pasa de una foto?</span></li>
         <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo Ictericia y la hoja de indicaciones en Excel y PDF.
           <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿La hoja de indicaciones quedó como la que usan?</span></li>
-        <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
-          <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan?</span></li>
+        <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emma Acosta</em>, cinco días por ictericia: epicrisis corta e <em>Indicaciones al alta</em>. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
+          <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan? ¿Sobra o falta algo en la epicrisis de Emma?</span></li>
         <li><strong>Estadísticas y exportación (3 min).</strong> Ocupación sobre las 12 cunas y tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
           <span class="guide-ask">Preguntar: ¿son las tasas que informan? ¿Falta alguna columna?</span></li>
         <li><strong>Cierre (2 min).</strong> Volvé a las cuatro preguntas y anotá las respuestas. El diccionario CSV (Exportación) sirve como planilla de relevamiento.</li>
@@ -4567,6 +4677,17 @@
       grid: XLSX.indicationsGrid(indicationsInfo(p))
     };
   }
+  // Hoja para la familia (docs/16 PED-58).
+  function dischargeDocument(p) {
+    const signed = !!(p.epicrisisDraft || {}).validated;
+    return {
+      title: "Indicaciones al alta",
+      text: ENG.dischargeSheet(p) || "",
+      file: `Indicaciones_alta_${slug(p.id)}${signed ? "" : "_borrador"}`,
+      audit: "Descarga de las indicaciones al alta",
+      detail: signed ? "De la epicrisis firmada" : "Borrador sin validar"
+    };
+  }
   // Datos de la hoja: del ingreso (firmado o borrador) y de la ficha. Lo que falta queda en blanco en
   // el papel, para completar a mano. «Obra social» y peso no se cargan acá: se leen.
   function indicationsInfo(p) {
@@ -4599,7 +4720,7 @@
     return `<div class="docv-head">${logoHtml()}<span>${esc(state.institutionName)}</span></div>${DOCV.toHtml(doc.text)}${charts}`;
   }
   const docFor = (kind, p, cutDate) =>
-    kind === "nutrition" ? nutritionDocument(p) : kind === "summary" ? summaryDocument(p, cutDate) : kind === "indications" ? indicationsDocument(p) : admissionDocument(p);
+    kind === "nutrition" ? nutritionDocument(p) : kind === "summary" ? summaryDocument(p, cutDate) : kind === "indications" ? indicationsDocument(p) : kind === "discharge" ? dischargeDocument(p) : admissionDocument(p);
   function openDocumentDownload(kind) {
     const p = activePatient();
     if (!p) return;
@@ -4634,6 +4755,7 @@
   function downloadDocument(format) {
     const p = activePatient();
     if (!p || !ui.docDl) return;
+    if (ui.docDl.kind === "discharge") { saveDischargeInstructions(p); refreshDischargeSheet(p); }
     const doc = docFor(ui.docDl.kind, p, ui.docDl.cutDate);
     logAudit(doc.audit, `${p.id} (${p.fullName})`, `${doc.detail} · ${{ docx: "Word (.docx)", xlsx: "Excel (.xlsx)" }[format] || "PDF"}`);
     saveState();
@@ -5627,22 +5749,7 @@
       return;
     }
 
-    if (t.closest("#btn-use-discharge-tpl")) {
-      const p = activePatient();
-      if (!p) return;
-      if (!String(p.discharge.indications || "").trim()) { applyDischargeTemplate(p); return; }
-      openModal("Usar plantilla de indicaciones al alta",
-        "<p>Las indicaciones al alta ya tienen texto. La plantilla lo reemplaza por completo.</p>",
-        `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
-         <button class="btn btn-primary" type="button" id="confirm-discharge-tpl">Reemplazar</button>`);
-      return;
-    }
-    if (t.closest("#confirm-discharge-tpl")) {
-      closeModal();
-      const p = activePatient();
-      if (p) applyDischargeTemplate(p);
-      return;
-    }
+    if (t.closest("[data-open-discharge]")) { openDischargeInstructions(); return; }
 
     if (t.closest("#btn-add-tpl")) {
       state.indicationTemplates.push({ id: `tpl-${Date.now()}`, kind: "addon", name: "Nuevo complemento", text: "", active: true });

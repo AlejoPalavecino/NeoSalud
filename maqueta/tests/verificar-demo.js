@@ -21,6 +21,9 @@ const active = st.patients.filter((p) => p.status === "hospitalizado" || p.statu
 const GAPS_ON_PURPOSE = new Set(st.patients.filter((p) => p.demoGaps).map((p) => p.id));
 
 
+// Hitos con día de vida: en una internación corta no llegan a pasar, y sin día no son un hueco.
+const START_DAYS = ["ironDay", "vitDDay", "zincDay", "vitAcdDay", "phosphateDay", "calciumDay", "enteralFullDay"];
+
 // Completitud: con la misma regla de la exportación (NA = rama cerrada o sección que no aplica, no cuenta).
 const schemaKeys = new Set([...S.ADMISSION_SECTIONS, ...S.HOSP_SECTIONS, ...S.DISCHARGE_SECTIONS].flatMap((s) => s.fields.map((f) => f.key)));
 const dischargeKeys = new Set(S.DISCHARGE_SECTIONS.flatMap((s) => s.fields.map((f) => f.key)));
@@ -33,6 +36,7 @@ function completeness(p) {
     const k = h[0], v = t.rows[0][i];
     if (!schemaKeys.has(k) || v === "NA") return;
     if (!egresado && dischargeKeys.has(k)) return;
+    if (v === "" && START_DAYS.includes(k)) return;
     total++;
     if (v !== "") answered++; else missing.push(k);
   });
@@ -44,6 +48,13 @@ const rows = st.patients.map((p) => ({ p, c: completeness(p) }));
 for (const { p, c } of rows) {
   if (detail) console.log(`${p.id} ${p.fullName.padEnd(22)} ${String(p.status).padEnd(18)} ${String(p.sector || "-").padEnd(5)} ${String(c.pct).padStart(3)} %  ${c.missing.slice(0, 8).join(", ")}`);
   if (!GAPS_ON_PURPOSE.has(p.id)) check(c.pct >= 90, `${p.id} ${p.fullName}: ${c.pct} % completo (faltan ${c.missing.slice(0, 6).join(", ")}…)`);
+}
+
+// Los datos no se contradicen: la epicrisis concisa los pone uno al lado del otro (docs/16 PED-57).
+for (const { p } of rows) {
+  const lastDay = Math.round((new Date(p.discharge.date || E.REF_DATE) - new Date(p.birthDate)) / 864e5);
+  for (const k of [...START_DAYS, "minWeightDay"]) check(!(Number(p.hosp[k]) > lastDay), `${p.id}: ${k} = ${p.hosp[k]} después del último día de internación (${lastDay})`);
+  if (p.status !== "ingreso_incompleto" && [...(p.admission.diagnoses || []), ...(p.discharge.diagnoses || [])].some((c) => /^P59/.test(c))) check(p.hosp.hyperbili === "Sí", `${p.id}: internado por ictericia sin hiperbilirrubinemia`);
 }
 
 // Cada pestaña de Hospitalización tiene al menos un paciente con datos.

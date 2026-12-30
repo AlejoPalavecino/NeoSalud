@@ -1627,8 +1627,319 @@
     return generateEpicrisisDraft(p, { cutDate });
   }
 
+  // ---------------------------------------------------------------------------
+  // Epicrisis concisa (docs/16 PED-57): solo lo positivo registrado. No sale lo que está sin responder
+  // ni lo contestado «No»; un apartado sin nada no se escribe y los demás se numeran corridos. Los
+  // resultados de estudios, pesquisas, vacunas y serologías salen aunque sean normales: son datos.
+  // Lo que falta se ve en la pantalla (pestañas y aviso de la epicrisis), no en el documento.
+  // ---------------------------------------------------------------------------
+  const NEGATIVE = /^(no|ningun[oa]|sin patología|no aplica\b.*|no consignado|desconocid[oa]|no se solicitaron otras)$/i;
+  // Valor para el documento: vacío si no hay dato o si es un «No».
+  function positiveText(p, key) {
+    const t = String(fieldText(p, key, "")).trim();
+    return NEGATIVE.test(t) ? "" : t;
+  }
+
+  // Quita de una línea del ingreso firmado lo que la aplicación marcó como sin dato («Edad materna: Sin
+  // responder ·», «Abdomen: _____»). Devuelve null si no queda nada. Solo toca las marcas de la
+  // aplicación: «sin responder a estímulos», escrito por el médico, queda tal cual.
+  function dropUnanswered(line) {
+    if (/^(Score CRIB II: no calculable|Calculadora Kaiser: no calculable|Neocosur · .*: pendiente de cálculo|1\. Sin diagnósticos consignados)/.test(line)) return null;
+    const M = "(?:Sin responder|_____)";
+    let t = line
+      .replace(/^No se consignaron las condiciones de la transición ni las maniobras de reanimación\.\s*/, "")
+      .replace(/^(Fenton 2025|Intergrowth-21st): no calculable/, "$1: Sin responder")
+      .replace(/\b(peso|talla|PC) sin dato/g, "$1 Sin responder")
+      .replace(/(Fórmula obstétrica:|Corioamnionitis clínica:|histológica:|de sexo|edad gestacional|\(punción|\(tipo) sin responder/g, "$1 Sin responder")
+      .replace(" (detalle no consignado;", " (")
+      // Apgar con un valor faltante: se dice de qué minuto es cada uno, para que 5/—/8 no se lea 5/8.
+      .replace(/Apgar (Sin responder|\d+) \/ (Sin responder|\d+)(?: \/ (\d+))?\./, (all, a1, a5, a10) => {
+        if (/^\d+$/.test(a1) && /^\d+$/.test(a5)) return all;
+        const got = [["1 min", a1], ["5 min", a5], ["10 min", a10]].filter(([, v]) => /^\d+$/.test(v || ""));
+        return got.length ? `Apgar: ${got.map(([m, v]) => `${v} (${m})`).join(", ")}.` : "";
+      });
+    if (!new RegExp(M).test(t)) return t.trim() ? t : null;
+    const clause = `[^·;,.():/]*:?\\s*${M}`;
+    for (let prev = ""; prev !== t;) {
+      prev = t;
+      t = t
+        .replace(new RegExp(`\\s*[·;,/]\\s*${clause}(?=\\s*(?:[·;,.)]|$))`, "g"), "")
+        .replace(new RegExp(`\\s*\\(\\s*${clause}\\s*\\)`, "g"), "")
+        .replace(new RegExp(`(^|[.:(]\\s*)${clause}\\s*[·;,/]\\s*`), "$1")
+        .replace(new RegExp(`(^|\\.\\s+)[^·;,./]*${M}(?:\\.|$)`), "$1");
+    }
+    t = t.replace(/\(\s+/g, "(").replace(/\s{2,}/g, " ").replace(/\s+\./g, ".").trim();
+    if (!t || /^[^:]+:$/.test(t)) return null;
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  }
+
+  // Motivo de ingreso. Con ingreso firmado, su texto (PED-17) sin lo que quedó sin dato; sin firmar, las
+  // frases fijas con lo registrado. «§» es el número del apartado, que se conoce al armar el documento.
+  function conciseAdmission(p) {
+    const nar = admissionNarrative(p);
+    if (nar.source === "ingreso") {
+      const [head, , ...body] = nar.lines;
+      const kept = body.map((l) => (l.trim() ? dropUnanswered(l) : "")).filter((l) => l !== null);
+      // Un subtítulo sin contenido no se escribe.
+      const isTitle = (l) => /^3\.\d [A-ZÁÉÍÓÚÑ ]{6,}/.test(l || "");
+      const out = kept.filter((l, i) => !isTitle(l) || kept.slice(i + 1).find((x) => x.trim()) && !isTitle(kept.slice(i + 1).find((x) => x.trim())));
+      const cut = body.some((l) => l.trim() && !kept.includes(l));
+      return { source: "ingreso", lines: [`${head}${cut ? " Se omite lo que no tenía dato." : ""}`, "", ...out.map((l) => l.replace(/^3\.(\d )/, "§.$1"))] };
+    }
+    const a = p.admission || {};
+    const delivery = a.deliveryType ? ` por ${/^Vaginal/.test(a.deliveryType) ? "parto " : ""}${a.deliveryType.charAt(0).toLowerCase()}${a.deliveryType.slice(1)}` : "";
+    const ga = num(p.gaWeeks) === null ? "" : ` a las ${fmtGa(p.gaWeeks, p.gaDays)} semanas`;
+    const bw = num(p.birthWeight) === null ? "" : `, con peso de ${fmtWeight(p.birthWeight)}`;
+    const out = [];
+    if (delivery || ga || bw) out.push(`Paciente${p.sex ? ` de sexo ${sexLabel(p.sex).toLowerCase()}` : ""} que nace${delivery}${ga}${bw}.`);
+    if (a.resuscitation === "Sí") {
+      const done = [["vppi", "VPP"], ["drCpap", "CPAP"], ["intubation", "intubación endotraqueal"], ["chestCompressions", "masaje cardíaco"],
+        ["adrenaline", `adrenalina${num(a.adrenalineDoses) !== null ? ` (${a.adrenalineDoses} dosis)` : ""}`],
+        ["drSurfactant", "surfactante"]].filter(([k]) => a[k] === "Sí").map(([, t]) => t);
+      out.push(`Requiere reanimación en sala de partos${done.length ? ` con ${joinY(done)}` : ""}.`);
+    }
+    const apgar = [["1 min", num(a.apgar1)], ["5 min", num(a.apgar5)], ["10 min", num(a.apgar10)]].filter(([, v]) => v !== null);
+    if (apgar.length) out.push(apgar.length > 1 && apgar[1][0] === "5 min" ? `Apgar ${apgar.map(([, v]) => v).join("/")}.` : `Apgar: ${apgar.map(([m, v]) => `${v} (${m})`).join(", ")}.`);
+    const dx = a.diagnoses || [];
+    if (dx.length) out.push(`Ingresa a la unidad por ${lookupDx(dx[0], p)}${dx.length > 1 ? `; otros diagnósticos de ingreso: ${dx.slice(1).map((c) => lookupDx(c, p)).join("; ")}` : ""}.`);
+    return { source: "datos", lines: out.length ? [out.join(" ")] : [] };
+  }
+
+  // Antecedentes perinatales. El ingreso firmado ya los trae: con él, acá va solo lo que ese texto no
+  // lleva y lo que cambió en la ficha después de la firma (una serología que llegó más tarde).
+  const NOT_IN_ADMISSION = ["substanceUse", "veganDiet", "cordClamping"];
+  function concisePerinatal(p, copied) {
+    const S = schemaRef();
+    if (!S) return [];
+    const snap = (copied && p.admissionDraft && p.admissionDraft.snapshot) || null;
+    const pairs = S.ADMISSION_SECTIONS.filter((sec) => ["embarazo", "serologias", "parto"].includes(sec.id)).flatMap((sec) => sec.fields)
+      .filter((f) => S.conditionMet(p, f) && positiveText(p, f.key))
+      .filter((f) => !snap || NOT_IN_ADMISSION.includes(f.key) || snap[f.key] !== String(S.readField(p, f)))
+      .map((f) => [f.label, positiveText(p, f.key)]);
+    if (!pairs.length) return [];
+    return [...(snap ? ["Además de lo que figura en el ingreso firmado:"] : []), twoColumnTable(pairs)];
+  }
+
+  // Medicación e indicaciones al alta: las mismas líneas en la epicrisis y en la hoja para la familia.
+  function dischargeInstructions(p) {
+    const d = p.discharge || {};
+    const block = (label, text) => {
+      const lines = String(text || "").split("\n").map((l) => l.trim()).filter(Boolean);
+      return lines.length > 1 ? [`${label}:`, ...lines.map((l) => (/^[-•]\s/.test(l) ? l : `- ${l}`))] : lines.length ? [`${label}: ${lines[0]}`] : [];
+    };
+    return [...block("Medicación", d.requiresMeds === "No" ? "no requiere." : d.medications), ...block("Indicaciones", d.indications)];
+  }
+
+  // Las frases de neurología (PED-30) sin las partes que dicen «sin responder».
+  const quiet = (t) => t
+    .replace(/ \((?:duración|motivo): sin responder\)/g, "")
+    .replace(": Sí (anticonvulsivantes: sin responder)", "")
+    .replace(/; (?:fármaco que queda|recalentamiento|tratamiento): sin responder/g, "")
+    .replace(/ \(sin fecha\)/g, "").replace(/: resultado sin responder/g, "").replace(", cantidad sin responder", "")
+    .replace(/\(punciones evacuadoras: (?:sin responder|no|desconocido|no aplica|no consignado)(?:; )?/, "(").replace(" ()", "");
+
+  function conciseEpicrisis(p) {
+    const h = p.hosp || {};
+    const d = p.discharge || {};
+    const yes = (k) => fieldIs(p, k, "Sí");
+    const val = (k) => positiveText(p, k);
+    const got = (v) => v !== "" && v !== null && v !== undefined;
+    const detail = (xs, sep) => { const on = xs.filter(Boolean); return on.length ? ` (${on.join(sep || "; ")})` : ""; };
+    const row = (xs) => xs.filter(Boolean).join(" | ");
+    const sentence = (xs) => { const on = xs.filter(Boolean); return on.length ? `${on.join(". ")}.` : ""; };
+    const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+    const sections = [];
+    const add = (title, lines) => { const on = lines.filter(Boolean); if (on.length) sections.push([title, lines]); };
+    const deceased = d.condition === "Fallecido";
+
+    add("DATOS DEL PACIENTE Y DE LA HOSPITALIZACIÓN", [
+      row([`Paciente: ${p.fullName}`, `ID: ${p.id}`, p.hc && `HC: ${p.hc}`, p.sex && `Sexo: ${sexLabel(p.sex)}`]),
+      row([num(p.gaWeeks) !== null && `EG: ${fmtGa(p.gaWeeks, p.gaDays)} sem`, num(p.birthWeight) !== null && `Peso al nacer: ${fmtWeight(p.birthWeight)}`,
+        (p.admitDate || p.birthDate) && `Estadía: ${plural(getPatientStayDays(p), "día", "días")}`]),
+      row([p.admitDate && `Ingreso: ${fmtDate(p.admitDate)}`, d.date && `Egreso: ${fmtDate(d.date)}`, val("origin") && `Procedencia: ${val("origin")}`])
+    ]);
+
+    const adm = conciseAdmission(p);
+    add("ANTECEDENTES PERINATALES", concisePerinatal(p, adm.source === "ingreso"));
+    add("MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL", adm.lines);
+
+    // Respiratorio. Sin soporte (solo aire ambiente) no hay nada positivo para contar.
+    const r = deriveRespiratory(p);
+    const events = [...(h.respEvents || [])].sort((a, b) => a.day - b.day);
+    const supported = events.some((e) => e.modality !== "AA");
+    const days = [["O2", "o2"], ["cánula de bajo flujo", "cn"], ["cánula de alto flujo", "cnaf"], ["CPAP", "cpap"], ["VNI", "vni"], ["VMC", "vmc"], ["VAFO", "vafo"], ["iNO", "ino"]]
+      .filter(([, k]) => r.totals[k] > 0).map(([lab, k]) => `${lab} ${r.totals[k]} d`);
+    const jensen = val("dbpJensenConsigned");
+    const grade = (t) => (/Grado \d/.exec(t || "") || [""])[0];
+    add("EVOLUCIÓN RESPIRATORIA", [
+      sentence([
+        yes("sdr") && "Síndrome de dificultad respiratoria (membrana hialina)",
+        (yes("surfactant") || num(h.surfactantDoses) > 0) && `Surfactante${detail([num(h.surfactantDoses) > 0 && `${h.surfactantDoses} dosis`, num(h.surfactantHours) !== null && `primera a ${dec(h.surfactantHours)} h de vida`, val("surfactantRoute")], ", ")}`,
+        yes("pneumothorax") && `Neumotórax${yes("pneumoDrain") ? " con drenaje pleural" : ""}`
+      ]),
+      supported && days.length ? `Días acumulados: ${days.join(" · ")}${r.complete ? "" : " (cronología incompleta)"}.` : "",
+      supported ? row([r.maxFio224 && `FiO2 máx primeras 24 h: ${r.maxFio224}%`, r.o2Day28 === "Sí" && "O2 al día 28: Sí", r.o2At36w === "Sí" && "O2 a las 36 sem: Sí"]) : "",
+      supported ? `Secuencia de soporte: ${events.map((e) =>
+        `día ${e.day}${e.precision === "Fecha y hora" && e.time ? ` (${e.time} h)` : ""}: ${[e.event && e.event.toLowerCase(), e.modality].filter(Boolean).join(" → ")}${e.fio2 ? `, FiO2 ${e.fio2}%` : ""}${e.flow ? `, ${dec(e.flow)} L/min` : ""}${e.ino === "Sí" ? `, con iNO${e.inoPpm ? ` ${e.inoPpm} ppm` : ""}` : ""}`).join("; ")}.` : "",
+      r.hasDbp === true ? `Displasia broncopulmonar: Jensen ${r.jensen} | Bancalari ${r.bancalari}.` : "",
+      // La consignada sale si suma algo: un grado que la cronología no da, o una que no coincide con ella.
+      jensen && grade(jensen) !== (r.hasDbp === true ? grade(r.jensen) : "") ? `DBP consignada por el servicio: ${grade(jensen) ? "Jensen " : ""}${jensen}.` : ""
+    ]);
+
+    // Cardiovascular. Si el ecocardiograma no mostró nada positivo, se dice qué se descartó en él.
+    const cv = deriveCardio(p);
+    const cardioFacts = [["DAP", cv.dap], ["alteración de la función ventricular", cv.ventDysf], ["HTP", cv.htp]];
+    const ruledOut = cardioFacts.some(([, v]) => v === "Sí") ? [] : cardioFacts.filter(([, v]) => v === "No").map(([lab]) => lab);
+    const invasive = cv.invasive && !NEGATIVE.test(cv.invasive) ? cv.invasive.toLowerCase() : "";
+    add("EVOLUCIÓN CARDIOVASCULAR", [sentence([
+      yes("cardio.chd") && `Cardiopatía congénita${detail([(h.cardio || {}).chdDetail])}`,
+      cv.echoCount > 0 && `Ecocardiogramas: ${cv.echoCount}${ruledOut.length ? ` (sin ${ruledOut.join(", sin ")})` : ""}`,
+      cv.dap === "Sí" && `Ductus arterioso permeable${detail([
+        cv.drugs.length && `tratamiento: ${cv.drugs.join(", ").toLowerCase()}${cv.cyclesKnown && cv.cycles ? `, ${plural(cv.cycles, "ciclo", "ciclos")}` : ""}`,
+        invasive && `cierre invasivo: ${invasive}`])}`,
+      cv.ventDysf === "Sí" && "Alteración de la función ventricular",
+      cv.htp === "Sí" && "Hipertensión pulmonar",
+      cv.dva === "Sí" && `Drogas vasoactivas${detail([cv.dvaDrugs.join(", ").toLowerCase()])}`
+    ])]);
+
+    // Infeccioso. Con serología materna reactiva, la conducta con el bebé sale siempre que esté respondida.
+    const germ = h.earlySepsisGerm === "Otro (detallar)" ? h.earlySepsisGermOther || "otro germen" : h.earlySepsisGerm;
+    const vertical = [["chagas", "Reactiva", "Chagas congénito", "chagasRn"], ["vdrl", "Reactiva", "Sífilis congénita", "syphilisRn"], ["hivSerology", "Reactiva", "Profilaxis HIV", "hivProphylaxis"],
+      ["hbsag", "Reactiva", "Profilaxis hepatitis B", "hbvProphylaxis"], ["cmv", "IgG + / IgM +", "CMV congénito", "cmvRn"], ["hcv", "Reactiva", "Hepatitis C", "hcvRn"]]
+      .filter(([k, v, , rn]) => fieldIs(p, k, v) && fieldText(p, rn, "")).map(([, , lab, rn]) => `${lab}: ${fieldText(p, rn)}`);
+    const iaas = (h.iaasEpisodes || []).map((e) => `día ${e.day}: ${[e.syndrome || "infección", e.germ, [e.abx1, e.abx2, e.abx3].filter(Boolean).join(" + "), got(e.days) && `${e.days} d`].filter(Boolean).join(" · ")}`);
+    add("EVOLUCIÓN INFECCIOSA", [
+      yes("earlySepsis") ? `Sepsis precoz${detail([val("earlySepsisCulture"), germ], ", ")}.` : "",
+      iaas.length ? `Infecciones asociadas a cuidados: ${iaas.join("; ")}.` : yes("iaas") ? "Infección asociada a cuidados." : "",
+      yes("colonization") ? `Colonización sin infección${detail([h.colonizationDetail])}.` : "",
+      vertical.length ? `Transmisión vertical: ${vertical.join(" · ")}.` : ""
+    ]);
+
+    const n = deriveNutrition(p);
+    add("EVOLUCIÓN NUTRICIONAL Y GASTROINTESTINAL", [
+      row([n.nptDays > 0 ? `Nutrición parenteral: ${plural(n.nptDays, "día", "días")}` : yes("npt") && "Nutrición parenteral: Sí",
+        n.enteralStartDay !== null && `Inicio enteral: DDV ${n.enteralStartDay}`, n.day100cc !== null && `100 cc/kg/d: DDV ${n.day100cc}`,
+        num(h.enteralFullDay) !== null && `Enteral completa: DDV ${h.enteralFullDay}`,
+        n.fortificationDay !== null && `Fortificación: DDV ${n.fortificationDay}`, n.probioticsDay !== null && `Probióticos: DDV ${n.probioticsDay}`]),
+      SUPPLEMENTS.some(([k]) => num(h[k]) !== null) ? supplementsLine(h) : "",
+      num(h.minWeight) !== null ? `Peso mínimo: ${fmtWeight(h.minWeight)}${num(h.minWeightDay) !== null ? ` (DDV ${h.minWeightDay})` : ""}.` : "",
+      sentence([
+        yes("nec") && `Enterocolitis necrotizante${val("necStage") ? `, Bell ${val("necStage")}` : ""}${yes("necSurgery") ? `, con cirugía${detail([h.necSurgeryType, h.necSurgeryDate && fmtDate(h.necSurgeryDate)], ", ")}` : ""}`,
+        yes("sip") && "Perforación intestinal espontánea",
+        yes("b12Study") && `Vitamina B12 del RN${val("b12Value") ? `: ${val("b12Value")} pg/mL` : " estudiada"}${yes("b12Treatment") ? ", recibió tratamiento" : ""}`
+      ])
+    ]);
+
+    const ni = deriveNeuroImaging(p);
+    const worst = (v) => (/^(sin hallazgos|normal)$/i.test(v || "") ? ` (${v.toLowerCase()})` : v ? ` (peor hallazgo: ${v})` : "");
+    const images = [ni.usCount && `${plural(ni.usCount, "ecografía cerebral", "ecografías cerebrales")}${worst(ni.worstUs)}`,
+      ni.mriCount && `${ni.mriCount} RMN${worst(ni.worstMri)}`, ni.ctCount && `${ni.ctCount} TAC de cráneo`].filter(Boolean);
+    const rop = deriveRopWorst(p);
+    add("EVOLUCIÓN NEUROLÓGICA Y OFTALMOLÓGICA", [
+      yes("neuro.apnea") ? "Apneas." : "",
+      quiet(hypothermiaLine(p)), quiet(electroLine(p)), quiet(seizuresLine(p)),
+      images.length ? `Neuroimagen: ${images.join("; ")}.` : "",
+      yes("neuro.hydrocephalus") ? quiet(ventricularLine(p)) : "",
+      (h.ropExams || []).length ? `ROP: ${rop.summary}.` : yes("ropScreening") ? "Evaluación de ROP realizada." : ""
+    ]);
+
+    // Hematología no estaba en la epicrisis: en una internación por ictericia es lo principal.
+    const bili = [yes("phototherapy") && `fototerapia${val("phototherapyType") ? ` ${val("phototherapyType").toLowerCase()}` : ""}`,
+      yes("exchangeTransfusion") && "exanguinotransfusión", yes("ivig") && "gammaglobulina EV"].filter(Boolean);
+    add("EVOLUCIÓN HEMATOLÓGICA", [
+      yes("hyperbili") ? `Hiperbilirrubinemia${bili.length ? ` tratada con ${joinY(bili)}` : ""}.` : "",
+      row([val("rnBloodGroup") && `Grupo y factor del RN: ${val("rnBloodGroup")}`, val("motherBloodGroup") && `Grupo y factor de la madre: ${val("motherBloodGroup")}`, val("coombs") && `Coombs directo: ${val("coombs")}`]),
+      (h.transfusions || []).length ? `Transfusiones: ${h.transfusions.length}.` : yes("transfusionNeeded") ? "Requirió transfusión." : "",
+      yes("thrombocytopenia") ? "Trombocitopenia significativa." : ""
+    ]);
+
+    const c = deriveCatheters(p);
+    const metab = deriveMetabolic(p);
+    const access = [["access.cvu", "catéter venoso umbilical"], ["access.cau", "catéter arterial umbilical"], ["access.picc", "PICC"], ["access.cvc", "otro catéter venoso central"]].filter(([k]) => yes(k)).map(([, lab]) => lab);
+    add("ACCESOS VASCULARES Y OTRAS TERAPIAS", [
+      c.count ? `Catéteres centrales: ${c.count} (${plural(c.totalDays, "día-catéter", "días-catéter")}).` : access.length ? `Accesos vasculares: ${joinY(access)}.` : "",
+      (h.surgeries || []).length ? `Procedimientos quirúrgicos: ${h.surgeries.map((x) => `día ${x.day}: ${x.procedure || "cirugía"}${detail([x.outcome])}`).join("; ")}.` : yes("surgeryDuring") ? "Cirugía durante la internación." : "",
+      yes("otherProcedures") ? `Otros procedimientos: ${h.otherProceduresDetail ? String(h.otherProceduresDetail).trim().replace(/\.$/, "") : "Sí"}.` : "",
+      metab.count && metab.summary ? `Alteraciones metabólicas: ${metab.summary}${metab.hypoIvTreated === "Sí" ? "; hipoglucemia con tratamiento EV" : ""}${metab.hyperInsulin === "Sí" ? "; hiperglucemia con insulina" : ""}.` : ""
+    ]);
+
+    if (deceased) {
+      add("FALLECIMIENTO", [
+        row(["Condición: Fallecido", d.date && `Fecha: ${fmtDate(d.date)}`, p.birthDate && d.date && `Días de vida: ${diffDays(p.birthDate, d.date)}`, val("deathPlace") && `Lugar: ${val("deathPlace")}`]),
+        row([d.deathCause && `Causa básica: ${d.deathCause}`, d.deathImmediate && `Causa inmediata: ${d.deathImmediate}`, yes("autopsy") && "Autopsia: Sí"])
+      ]);
+    } else {
+      const screens = [["endocrino-metabólica", "screenFei"], ["ampliada", "screenFeiExt"], ["EOA", "screenOea"], ["AABR", "screenAbr"], ["oximetría", "screenOximetry"], ["reflejo rojo", "screenRedReflex"]]
+        .filter(([, k]) => val(k)).map(([lab, k]) => `${lab} ${val(k)}`);
+      const vaccines = [["BCG", val("vacBcg") || d.vaccines], ["Hepatitis B", val("vacHbv")]].filter(([, v]) => v).map(([lab, v]) => `${lab} ${v}`);
+      add("CONDICIÓN AL EGRESO", [
+        row([d.condition && `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""}`, val("healthStatus") && `Estado: ${val("healthStatus")}`]),
+        row([num(d.weightG) !== null && `Peso: ${fmtWeight(d.weightG)}`, num(d.lengthCm) !== null && `Talla: ${dec(d.lengthCm)} cm`, num(d.hcCm) !== null && `PC: ${dec(d.hcCm)} cm`]),
+        row([val("feeding") && `Alimentación: ${val("feeding")}`, yes("homeO2") && `Oxígeno domiciliario: Sí${num(d.homeO2Flow) !== null ? ` (${dec(d.homeO2Flow)} L/min)` : ""}`]),
+        screens.length ? `Pesquisas: ${screens.join(" · ")}.` : "",
+        ...[["Pesquisa endocrino-metabólica", "screenFei"], ["EOA", "screenOea"], ["AABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
+          .map(([lab, k]) => `${lab}${d[`${k}Date`] ? ` del ${fmtDate(d[`${k}Date`])}` : ""}${d[`${k}Note`] ? `: ${d[`${k}Note`]}` : ""}.`),
+        vaccines.length ? `Vacunas: ${vaccines.join(" · ")}.` : ""
+      ]);
+    }
+
+    const admDx = (p.admission || {}).diagnoses || [];
+    const codes = d.diagnoses && d.diagnoses.length ? d.diagnoses : admDx;
+    const bySystem = systemDiagnoses(p, codes.map((code) => dxInfo(p, code).cie));
+    add("DIAGNÓSTICOS DE EGRESO (CIE-10)", [
+      ...codes.map((code, i) => `${i + 1}. ${lookupDx(code, p)}`),
+      ...(bySystem.length ? ["Durante la internación, por sistema:", ...bySystem.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`)] : [])
+    ]);
+    add(deceased ? "INDICACIONES" : "TRATAMIENTO E INDICACIONES AL ALTA", deceased ? [d.indications || ""] : dischargeInstructions(p));
+
+    return compactLines([
+      "EPICRISIS NEONATAL · UNIDAD DE NEONATOLOGÍA",
+      "================================================================",
+      ...sections.flatMap(([title, lines], i) => [`${i + 1}. ${title}`,
+        ...lines.filter((l, k) => l || (title === "MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL" && k)).map((l) => l.replace(/^§/, String(i + 1))), ""]),
+      "----------------------------------------------------------------",
+      "Se informa solo lo positivo registrado en la ficha. Que un dato no figure no significa que se haya descartado.",
+      "Borrador generado por la aplicación. Requiere revisión y validación médica antes de archivarse en la ficha."
+    ]);
+  }
+
+  // Hoja «Indicaciones al alta» para entregar (docs/16 PED-58). Con la epicrisis firmada copia su
+  // apartado de indicaciones, tal cual; sin firmar, sale de los campos del egreso y va marcada como
+  // borrador. Sin nada escrito, o si falleció, no se arma: devuelve null.
+  function dischargeSheet(p) {
+    const d = p.discharge || {};
+    const dr = p.epicrisisDraft || {};
+    if (d.condition === "Fallecido") return null;
+    let body = [];
+    if (dr.validated) {
+      const lines = String(dr.text || "").split("\n");
+      const at = lines.findIndex((l) => /^\d+\.\s+TRATAMIENTO E INDICACIONES AL ALTA/.test(l));
+      const end = lines.findIndex((l, i) => i > at && /^-{10,}\s*$/.test(l));
+      if (at >= 0) body = lines.slice(at + 1, end < 0 ? undefined : end).filter((l) => l.trim());
+    } else body = dischargeInstructions(p);
+    if (!body.length) return null;
+    const row = (xs) => xs.filter(Boolean).join(" | ");
+    return compactLines([
+      "INDICACIONES AL ALTA",
+      ...(dr.validated ? [] : ["BORRADOR · SIN VALIDAR"]),
+      "================================================================",
+      row([`Paciente: ${p.fullName}`, p.hc && `HC: ${p.hc}`, p.birthDate && `Nacimiento: ${fmtDate(p.birthDate)}`]),
+      row([d.date && `Fecha de egreso: ${fmtDate(d.date)}`, num(d.weightG) !== null && `Peso al egreso: ${fmtWeight(d.weightG)}`, positiveText(p, "feeding") && `Alimentación: ${positiveText(p, "feeding")}`]),
+      "",
+      ...body,
+      "",
+      "----------------------------------------------------------------",
+      ...(dr.validated ? [`Tomado de la epicrisis firmada el ${fmtDate(dr.validatedAt)} por ${dr.validatedBy}.`] : []),
+      "Firma y sello del médico: ______________________________"
+    ]);
+  }
+
+  // Epicrisis: la concisa. El armado completo, con «sin responder», queda para el resumen de internación
+  // (docs/16 P27) y para comparar con el producto hasta que tome la concisa (opts.complete, ver
+  // odd/tasks/maqueta-epicrisis-concisa.md).
   function generateEpicrisisDraft(p0, opts) {
     const cutDate = opts && opts.cutDate;
+    if (!cutDate && !(opts && opts.complete)) return conciseEpicrisis(p0);
     const p = cutDate ? patientAtCut(p0, cutDate) : p0;
     const r = deriveRespiratory(p);
     const n = deriveNutrition(p);
@@ -2008,6 +2319,8 @@
     generateEpicrisisDraft,
     admissionNarrative,
     generateInternmentSummary,
+    dischargeSheet,
+    dropUnanswered,
     supplementsLine,
     sectionApplies,
     indicationsSheet,

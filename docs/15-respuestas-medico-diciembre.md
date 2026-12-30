@@ -1,5 +1,7 @@
 # 15 · Respuestas del médico y pedidos nuevos (28/12/2026)
 
+> **Sigue en [docs/16](./16-epicrisis-concisa-e-indicaciones-al-alta.md)** (29/12/2026): epicrisis solo con lo positivo e indicaciones al alta.
+>
 > **Qué es:** las respuestas a las preguntas de [docs/14 §4](./14-pedidos-medico-reunion-diciembre.md), más las correcciones y los pedidos que mandó después de probar la maqueta. Primero va todo a la maqueta; el producto (`src/`) se pone al día después (§6).
 
 Fuentes: mensajes del médico hasta el 28/12/2026 y el Excel `HE_Neo_Indicaciones_compacta_v4_margenes.xlsx`, en blanco, con el logo del hospital adentro. Su vademécum, sus vías y su lista de dieta son **idénticos** a los ya cargados (653, 17 y 39): no hay nada que actualizar.
