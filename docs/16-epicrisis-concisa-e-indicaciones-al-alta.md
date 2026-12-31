@@ -69,7 +69,7 @@ Sigue abierta P24 ([docs/15 §5](./15-respuestas-medico-diciembre.md)): si los c
 
 ## 5. Plan
 
-1. Maqueta: PED-57 y PED-58. Hecho.
+1. Maqueta: PED-57 y PED-58. Hecho (PR #25) y publicado el 30/12/2026.
 2. Validar con el médico y cerrar §4.
 3. Producto (`src/`): PED-57 y 58, junto con PED-33 a 56 ([docs/15 §6](./15-respuestas-medico-diciembre.md)).
 
