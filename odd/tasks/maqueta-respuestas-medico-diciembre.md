@@ -44,7 +44,7 @@
 - **Owner:** orchestrator
 - **Acceptance:** docs/15 §3, filas 52 a 54.
 - **Evidence:** `verificar-pedidos-6.js`: orden y velocidades con controles de otra fecha, misma medida del mismo día rechazada, nombres y opciones de las pesquisas, epicrisis con y sin ampliada y AABR, ingreso de los 30 pacientes sin códigos. En Chromium: un control de otra fecha se carga, se ve en su lugar y en las curvas, y se borra con motivo; un estado guardado con las opciones viejas de ABR y un borrador con códigos se actualizan (lo descartado queda en la auditoría); ningún texto visible dice FEI, OEA ni ABR; 390 px sin desborde. `pnpm check` en verde.
-- **Corrección de cálculo:** la velocidad de talla y de CC salía inflada cuando el control anterior no traía la medida (dividía por los días desde ese control). Corregido en la maqueta. El producto (`src/clinical-engine/series.ts`) todavía lo tiene: va en TASK-007.
+- **Corrección de cálculo:** la velocidad de talla y de CC salía inflada cuando el control anterior no traía la medida (dividía por los días desde ese control). Corregido en la maqueta; en el producto, en la TASK-008.
 - **Blocker:** none
 
 ### TASK-005 — Obstetricia y foto de Recepciones (PED-55, 56)
@@ -67,6 +67,14 @@
 - **State:** BLOCKED
 - **Depends on:** TASK-006
 - **Owner:** orchestrator
-- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` y `pending-epicrisis.ts` borrados y contraste completo en verde. Incluye corregir la velocidad de talla y CC en `src/clinical-engine/series.ts` (ver TASK-004).
+- **Acceptance:** docs/15 §6, paso 7; `tests/contrast/pending-maqueta.ts` y `pending-epicrisis.ts` borrados y contraste completo en verde. La velocidad de crecimiento ya se corrigió aparte (TASK-008).
 - **Evidence:** pending
 - **Blocker:** validación médica de la maqueta. Reemplaza a TASK-011 de `maqueta-pedidos-reunion-diciembre.md`.
+
+### TASK-008 — Velocidad de crecimiento en el producto
+- **State:** DONE
+- **Depends on:** TASK-004
+- **Owner:** orchestrator
+- **Acceptance:** cada velocidad se calcula desde el último control que trae esa medida (docs/15 §3, fila 52); el contraste con la maqueta compara todas las velocidades, sin descontar ninguna. Se adelanta a la TASK-007 porque es un error de cálculo y no depende de respuestas del médico (pedido del 31/12/2026).
+- **Evidence:** el error alcanzaba también al peso: un control sin peso, o con la fecha y sin medidas, inflaba la ganancia siguiente, que es la base de la mediana de ganancia de Estadísticas. `src/clinical-engine/series.test.ts` (6 casos con valores calculados a mano): 3 fallaban con el código anterior. En la demo cambian 26 valores de talla y CC de 15 pacientes, que salían entre 1,9 y 2,5 veces más altos; los de peso no cambian porque todos los controles lo traen. `tests/contrast/series.test.ts` compara las velocidades completas de los 30 pacientes y suma un control intermedio sin peso, sin talla y sin CC; se borró `weightVelocities` de `pending-maqueta.ts`. Las velocidades se calculan al mostrarlas: no hay datos guardados para corregir. `pnpm check` en verde, con PostgreSQL local.
+- **Blocker:** none

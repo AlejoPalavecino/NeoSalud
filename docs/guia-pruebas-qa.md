@@ -116,7 +116,7 @@ Marcar cada punto como ✅ (anda como se espera), ❌ (anotar hallazgo) o ➖ (n
 | H2 | Registros con fechas superpuestas, en el futuro o anteriores al nacimiento | El sistema no los acepta o avisa con «Ir al registro». Anotar cualquier caso que pase sin aviso |
 | H3 | Marcar cobertura «completa al corte» | Cambian los avisos y lo que cuenta como «dato pendiente» |
 | H4 | Prematuro < 32 semanas: cargar soporte respiratorio hasta las 36 semanas | Se calcula la DBP (clasificación Jensen) |
-| H5 | Evaluación nutricional y exámenes quincenales | Velocidad de crecimiento calculada; aviso fuera de la ventana |
+| H5 | Evaluación nutricional y exámenes quincenales | Velocidad de crecimiento calculada desde el último control que trae cada medida; aviso fuera de la ventana |
 | H6 | Pestaña marcada «no aplica» | Sale del avance y de las preguntas pendientes |
 | H7 | Comparar la prematura de 24+2 semanas / 640 g con la maqueta | Mismos resúmenes |
 

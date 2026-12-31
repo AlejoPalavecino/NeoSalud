@@ -117,7 +117,7 @@ Siguen la numeración de docs/14. Mientras estén abiertas, la maqueta las muest
 
 Siguen pendientes de docs/14 §1.6: indicadores de la base maestra (5) y lista de usuarios reales con su rol (6). El logo recibido (216 × 152 px) alcanza para todos los documentos.
 
-**Error encontrado de paso.** La velocidad de crecimiento de talla y CC salía inflada cuando el control anterior no traía esa medida: dividía por los días desde ese control y no desde la última medición. En la maqueta está corregido; en el producto (`src/clinical-engine/series.ts`) se corrige en el paso 7.
+**Error encontrado de paso.** La velocidad de crecimiento salía inflada cuando el control anterior no traía esa medida: dividía por los días desde ese control y no desde la última medición. Corregido en la maqueta y, el 31/12/2026, en el producto (`src/clinical-engine/series.ts`), donde también alcanzaba al peso.
 
 ## 6. Plan
 
