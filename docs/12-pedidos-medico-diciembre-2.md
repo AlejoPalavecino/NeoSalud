@@ -183,6 +183,8 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 
 ### PED-17 · Epicrisis: punto 3 narrativo y punto 11 con todos los diagnósticos
 
+> **Cambió el 29/12/2026 en la maqueta** ([docs/16](./16-epicrisis-concisa-e-indicaciones-al-alta.md), PED-57): la epicrisis lleva solo lo positivo, los apartados se numeran corridos y el ingreso se copia sin lo que quedó sin dato. El producto sigue como dice acá.
+
 **Hoy:** el punto 3 es telegráfico («Motivo de ingreso: X. Otros diagnósticos: …»); el punto 11 lista los diagnósticos de egreso o, si no hay, los de ingreso.
 
 **Cambio:**
@@ -194,6 +196,8 @@ Varios pedidos se resuelven con dos piezas que se construyen una sola vez.
 **Aceptación:** la epicrisis de un paciente con ingreso validado tiene en el punto 3 el mismo texto del ingreso sin «6. INDICACIONES»; la de un paciente sin ingreso validado tiene un párrafo narrativo sin datos inventados; el punto 11 incluye los diagnósticos agregados en Respiratorio y Neurológico.
 
 ### PED-18 · Plantilla de indicaciones generales al alta
+
+> **Ampliado el 29/12/2026 en la maqueta** ([docs/16](./16-epicrisis-concisa-e-indicaciones-al-alta.md), PED-58): botón «Indicaciones al alta» con la plantilla y una hoja para entregar. El producto sigue como dice acá.
 
 **Hoy:** el punto 12 toma medicación e indicaciones escritas a mano en el egreso.
 
