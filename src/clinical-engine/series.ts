@@ -127,39 +127,49 @@ export function seriesRows(
 
 export type Velocity = { gkgd?: number; gweek?: number; lweek?: number; hcweek?: number };
 
+const MEASURES = ["weight", "length", "hc"] as const;
+type Measure = (typeof MEASURES)[number];
+
 /**
- * Velocidades contra el control anterior con dato (o el nacimiento). Ganancia en g/kg/día por el
- * método exponencial: 1000 · ln(P2/P1) / días.
+ * Velocidades de crecimiento. Cada medida se compara con el último control que la trae (o el nacimiento):
+ * un control solo con peso no acorta los días de la talla ni de la CC, y al revés. Ganancia en g/kg/día
+ * por el método exponencial: 1000 · ln(P2/P1) / días.
  */
 export function growthVelocities(rec: ClinicalRecord, table: SeriesTable): Record<string, Velocity> {
   const out: Record<string, Velocity> = {};
   const birth = (rec.values.birthDate as string) || null;
   const n = (v: unknown) => Number(v) || null;
-  let prev = {
-    day: 0,
-    weight: n(rec.values.birthWeight),
-    length: n(rec.values.birthLength),
-    hc: n(rec.values.birthHc),
+  const last: Partial<Record<Measure, { day: number; value: number }>> = {};
+  const remember = (k: Measure, day: number, value: number | null) => {
+    if (value) last[k] = { day, value };
   };
+  remember("weight", 0, n(rec.values.birthWeight));
+  remember("length", 0, n(rec.values.birthLength));
+  remember("hc", 0, n(rec.values.birthHc));
   for (const row of GROWTH_SERIES.rows) {
     const c = table[row.id];
     if (!c || !c.date) continue;
     const day = dayOfLife(birth, String(c.date)) ?? 0;
-    const days = day - prev.day;
+    /** Valor de este control, el anterior que lo trae y los días entre los dos. */
+    const change = (k: Measure) => {
+      const now = n(c[k]);
+      const prev = last[k];
+      return now && prev && day > prev.day ? { now, before: prev.value, days: day - prev.day } : null;
+    };
+    const perWeek = (x: { now: number; before: number; days: number }, digits: number) =>
+      Number((((x.now - x.before) / x.days) * 7).toFixed(digits));
     const v: Velocity = {};
-    const w = n(c.weight);
-    const l = n(c.length);
-    const hc = n(c.hc);
-    if (days > 0) {
-      if (w && prev.weight) {
-        v.gkgd = Number(((1000 * Math.log(w / prev.weight)) / days).toFixed(1));
-        v.gweek = Number((((w - prev.weight) / days) * 7).toFixed(0));
-      }
-      if (l && prev.length) v.lweek = Number((((l - prev.length) / days) * 7).toFixed(2));
-      if (hc && prev.hc) v.hcweek = Number((((hc - prev.hc) / days) * 7).toFixed(2));
+    const weight = change("weight");
+    const length = change("length");
+    const hc = change("hc");
+    if (weight) {
+      v.gkgd = Number(((1000 * Math.log(weight.now / weight.before)) / weight.days).toFixed(1));
+      v.gweek = perWeek(weight, 0);
     }
+    if (length) v.lweek = perWeek(length, 2);
+    if (hc) v.hcweek = perWeek(hc, 2);
     out[row.id] = v;
-    prev = { day, weight: w || prev.weight, length: l || prev.length, hc: hc || prev.hc };
+    for (const k of MEASURES) remember(k, day, n(c[k]));
   }
   return out;
 }
