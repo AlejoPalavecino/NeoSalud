@@ -12,6 +12,7 @@ export const DELETABLE_TABLES = [
   "role_permissions",
   "clinical_events",
   "import_rows",
+  "bed_periods",
 ] as const;
 
 /** Crea o actualiza el usuario y sus permisos. Repetible: corre después de cada migración. */

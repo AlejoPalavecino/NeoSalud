@@ -9,16 +9,20 @@ import {
 } from "@/clinical-schema";
 import {
   ADMITTING_DESTINATION,
+  MAX_PHOTOS,
+  PHOTO_ORIGINS,
   REC_DESTINATIONS,
   REC_KEYS,
   REC_PATIENT_KEYS,
   RECEPTION_FIELD_KEYS,
   receptionPatientName,
 } from "@/clinical-engine/receptions";
+import { addDays, fmtDate } from "@/clinical-engine/format";
+import { lastEpisode, status28, type BirthRecord } from "@/clinical-engine/indicators";
 import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
 import { ClinicalRuleError, dateAt, insertAdmission, type Actor } from "@/server/clinical/census";
-import { arDate, isoDate, type FromReception } from "@/server/clinical/record";
+import { arDate, isoDate, loadAdmissions, type FromReception } from "@/server/clinical/record";
 import type { Db, Tx } from "@/server/db/client";
 
 // Recepciones (docs/11 PED-05; maqueta viewRecepciones). Libro de nacimientos: cada recién nacido
@@ -37,6 +41,12 @@ export type ReceptionRow = {
   levelName: string | null;
   receivedBy: string | null;
   source: "formulario" | "foto";
+  photoOrigin: string | null;
+  photoPages: number | null;
+  /** Respuesta del equipo sobre los 28 días (docs/17 PED-66). */
+  status28: string | null;
+  deathDate: string | null;
+  version: number;
   admission: { id: string; code: string } | null;
 };
 
@@ -56,6 +66,11 @@ export async function listReceptions(db: Db): Promise<ReceptionRow[]> {
     levelName: r.level?.name ?? null,
     receivedBy: r.receivedBy,
     source: r.source === "foto" ? "foto" : "formulario",
+    photoOrigin: r.photoOrigin,
+    photoPages: r.photoPages,
+    status28: r.status28,
+    deathDate: isoDate(r.deathDate),
+    version: r.version,
     admission: r.admission,
   }));
 }
@@ -89,6 +104,9 @@ const receptionInput = z.object({
   levelId: z.preprocess(blankToNull, z.string().max(20).nullable().optional()),
   receivedBy: z.preprocess(blankToNull, z.string().trim().max(120).nullable().optional()),
   source: z.enum(["formulario", "foto"]).default("formulario"),
+  // Solo se guarda de dónde eran las fotos y cuántas hojas: las fotos no salen del dispositivo.
+  photoOrigin: z.preprocess(blankToNull, z.enum(PHOTO_ORIGINS).nullable().optional()),
+  photoPages: z.coerce.number().int().min(0).max(MAX_PHOTOS).default(0),
   values: z.record(z.string(), z.unknown()).default({}),
 });
 export type ReceptionInput = z.input<typeof receptionInput>;
@@ -122,6 +140,9 @@ export async function createReception(
 ): Promise<{ id: string; code: string; discarded: string[] }> {
   const data = receptionInput.parse(input);
   if (data.birthDate > arDate(now)) throw new ClinicalRuleError("La fecha de nacimiento no puede ser futura");
+  const fromPhoto = data.source === "foto";
+  if (fromPhoto && data.photoPages > 0 && !data.photoOrigin)
+    throw new ClinicalRuleError("Elegí de dónde son las fotos");
   const parsed = parseReceptionValues(data.values);
   // Cero datos huérfanos: lo que quedó en una rama cerrada (p. ej. adrenalina sin reanimación) no se guarda.
   const { values, discarded } = pruneClosedBranches(parsed);
@@ -143,6 +164,8 @@ export async function createReception(
         levelId,
         receivedBy: data.receivedBy ?? null,
         source: data.source,
+        photoOrigin: fromPhoto ? (data.photoOrigin ?? null) : null,
+        photoPages: fromPhoto && data.photoPages > 0 ? data.photoPages : null,
         createdById: actor.userId,
       },
     });
@@ -157,12 +180,107 @@ export async function createReception(
         destination: data.destination,
         levelId,
         source: data.source,
+        photoOrigin: fromPhoto ? (data.photoOrigin ?? null) : null,
         fields: Object.keys(values).length,
         discarded: discarded.map((d) => ({ key: d.key, value: d.value })),
       },
     });
     return { id: row.id, code, discarded: discarded.map((d) => d.label) };
   });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Estado a los 28 días (docs/17 PED-66): lo responde el equipo cuando la app no lo puede saber. Con la
+// internación o el fallecimiento en sala de partos ya registrados, no se responde a mano (dato único).
+
+const status28Input = z
+  .object({
+    state: z.preprocess(blankToNull, z.enum(["Vivo", "Fallecido"]).nullable()),
+    deathDate: z.preprocess(blankToNull, z.iso.date("Fecha inválida").nullable()),
+  })
+  .transform((v) => ({ ...v, deathDate: v.state === "Fallecido" ? v.deathDate : null }));
+
+export async function saveStatus28(
+  db: Db,
+  actor: Actor,
+  receptionId: string,
+  input: { state: string; deathDate: string },
+  client: Client,
+  now: Date = new Date(),
+): Promise<{ code: string }> {
+  const data = status28Input.parse(input);
+  const today = arDate(now);
+  const records = (await loadAdmissions(db)).map((a) => a.record);
+  return db.$transaction(async (tx) => {
+    const row = await tx.reception.findUnique({
+      where: { id: receptionId },
+      include: { admission: { select: { code: true } } },
+    });
+    if (!row) throw new ClinicalRuleError("Recepción inexistente");
+    const birth = isoDate(row.birthDate)!;
+    if (data.state === "Fallecido" && (!data.deathDate || data.deathDate < birth || data.deathDate > today))
+      throw new ClinicalRuleError("Cargá la fecha del fallecimiento, entre el nacimiento y hoy");
+    if (data.state === "Vivo" && today < addDays(birth, 28))
+      throw new ClinicalRuleError(`Todavía no cumplió 28 días: los cumple el ${fmtDate(addDays(birth, 28))}`);
+    const own = records.find((r) => r.code === row.admission?.code) ?? null;
+    const known = status28(
+      { date: birth, destination: row.destination, status28: null, deathDate: null },
+      lastEpisode(records, own),
+      today,
+    );
+    if (known.derived)
+      throw new ClinicalRuleError("La aplicación ya sabe cómo estaba a los 28 días: sale de su internación");
+    const { count } = await tx.reception.updateMany({
+      where: { id: row.id, version: row.version },
+      data: {
+        status28: data.state,
+        deathDate: data.deathDate ? new Date(`${data.deathDate}T00:00:00Z`) : null,
+        version: row.version + 1,
+      },
+    });
+    if (!count) throw new ClinicalRuleError("Otra persona cambió esta recepción. Volvé a abrirla");
+    await writeAudit(tx, {
+      userId: actor.userId,
+      role: actor.role,
+      action: "reception.status28",
+      entity: "reception",
+      entityId: row.code,
+      ip: client.ip,
+      diff: {
+        from: { state: row.status28, deathDate: isoDate(row.deathDate) },
+        to: { state: data.state, deathDate: data.deathDate },
+      },
+    });
+    return { code: row.code };
+  });
+}
+
+/** Libro con el estado a los 28 días: lo que la aplicación ya sabe o lo que respondió el equipo. */
+export async function listReceptionsWithStatus(db: Db, today: string) {
+  const [rows, admissions] = await Promise.all([listReceptions(db), loadAdmissions(db)]);
+  const records = admissions.map((a) => a.record);
+  const byCode = new Map(records.map((r) => [r.code, r]));
+  return rows.map((r) => ({
+    ...r,
+    at28: status28(
+      toBirthRecord(r),
+      lastEpisode(records, byCode.get(r.admission?.code ?? "") ?? null),
+      today,
+    ),
+  }));
+}
+
+/** Recepciones como las usa el Tablero. */
+export function toBirthRecord(r: ReceptionRow): BirthRecord {
+  return {
+    id: r.id,
+    date: r.birthDate,
+    destination: r.destination,
+    values: r.values,
+    admissionCode: r.admission?.code ?? null,
+    status28: r.status28,
+    deathDate: r.deathDate,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------

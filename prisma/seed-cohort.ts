@@ -178,6 +178,8 @@ export async function seedCohort(prisma: PrismaClient, asOf = "2026-11-22") {
         levelId: r.levelId,
         receivedBy: r.receivedBy,
         source: r.source,
+        status28: r.status28,
+        deathDate: dateOf(r.deathDate),
         admissionId: linked?.id ?? null,
         createdById: userId("guardia"),
       },

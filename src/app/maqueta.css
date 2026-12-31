@@ -2696,11 +2696,14 @@ body.is-login .main-canvas { padding-top: 0; }
 
 /* Recepciones */
 .rec-filters { display: flex; gap: 8px; flex-wrap: wrap; }
-.rec-filters .input { min-width: 260px; }
+.rec-filters > * { flex: 1 1 180px; width: auto; }
+.rec-filters > .input { flex: 2 1 260px; }
+.rec-table .num { white-space: nowrap; }
 .kpi-static { cursor: default; }
 .badge-soft { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 999px; background: var(--surface-sunken); color: var(--text-muted, inherit); }
 .modal-dialog.modal-wide { width: min(1100px, 96vw); max-width: none; }
 .rec-photo-split { display: grid; grid-template-columns: minmax(260px, 1fr) 1.3fr; gap: 18px; align-items: start; }
+@media (min-width: 821px) { .rec-photo-split > :first-child { position: sticky; top: 0; } }
 @media (max-width: 820px) { .rec-photo-split { grid-template-columns: 1fr; } }
 .rec-photo { width: 100%; height: auto; border-radius: 8px; box-shadow: var(--shadow-soft); }
 .rec-photo .ph-bg { fill: #fbf8ef; stroke: #d9d2bd; }
@@ -3001,3 +3004,106 @@ input[type="file"] { max-width: 100%; }
 /* Plantilla de indicaciones al alta y resumen de internación (docs/12 PED-18, PED-19) */
 .tpl-use-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; padding: 10px 14px; border: 1px dashed var(--border-strong); border-radius: 8px; font-size: 13px; }
 .summary-preview { margin: 8px 0 0; padding: 12px 14px; max-height: 420px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-subtle); font-size: 12px; line-height: 1.5; white-space: pre-wrap; }
+
+.file-btn { position: relative; overflow: hidden; cursor: pointer; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.file-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.rec-photo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 10px; }
+.rec-photo-view { overflow: auto; max-height: 48vh; border: 1px solid var(--border-strong); border-radius: 8px; }
+.rec-photo-view img { display: block; width: 100%; height: auto; }
+.rec-photo-view.is-zoom img { width: 260%; max-width: none; }
+
+/* ---------- Tablero (docs/17 PED-66) ----------
+   Una serie: verde del acento. Segunda serie: naranja. Niveles de cuidado: el mismo verde, de oscuro a claro.
+   Colores validados (daltonismo y contraste) el 31/12/2026. Sin semáforos: no hay metas acordadas. */
+:root { --db-1: #00897b; --db-2: #d9772b; --db-o1: #0a4f49; --db-o2: #3f978c; --db-o3: #86beb5; }
+.db-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: end; }
+.db-filters .field { margin: 0; }
+.db-period { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--fs-sm); }
+.db-period strong { color: var(--ink); }
+.db-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 20px; }
+.db-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); color: var(--ink); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
+.db-card:hover { border-color: var(--accent); }
+.db-card[aria-current="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--surface-clinical); }
+.db-card-label { font-size: var(--fs-sm); font-weight: 600; color: var(--muted); line-height: 1.3; }
+.db-card-value { margin: 2px 0 4px; font-family: var(--font-display); font-size: 28px; font-weight: 600; color: var(--navy); line-height: 1.15; }
+.db-card-sub { font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; }
+.db-card-delta { margin-top: auto; padding-top: 6px; font-size: var(--fs-xs); font-weight: 600; color: var(--ink); }
+.db-panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; margin-bottom: 20px; }
+.db-panels > div { display: grid; gap: 20px; min-width: 0; }
+.db-panels .panel { margin: 0; min-width: 0; }
+.db-sub { margin: 18px 0 8px; font-size: var(--fs-md); color: var(--navy); }
+.db-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.db-table th, .db-table td { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.db-table thead th { font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.db-table tbody th { font-weight: 500; }
+.db-table tbody th span { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--muted); }
+.db-table :is(td, thead th:not(:first-child)) { text-align: right; }
+.db-table td { white-space: nowrap; }
+.db-plain { font-size: var(--fs-sm); }
+.db-plain tbody th { font-weight: 500; text-align: left; }
+.db-more { margin-top: 14px; }
+.db-more summary { cursor: pointer; font-weight: 600; color: var(--accent-dark); }
+.db-more[open] summary { margin-bottom: 10px; }
+.db-more .table-wrap { max-height: 360px; overflow: auto; }
+.db-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 10px; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.db-legend li { display: flex; align-items: center; gap: 7px; }
+.db-legend i { width: 12px; height: 12px; border-radius: 3px; }
+.db-legend .db-dash { height: 0; width: 20px; border-top: 2px dashed var(--muted); border-radius: 0; }
+.db-s1 { background: var(--db-1); } .db-s2 { background: var(--db-2); }
+.db-o1 { background: var(--db-o1); } .db-o2 { background: var(--db-o2); } .db-o3 { background: var(--db-o3); }
+.db-cols-wrap { margin: 0; }
+.db-cols { display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid var(--border-strong); margin-bottom: 24px; }
+.db-col { position: relative; flex: 1 1 0; min-width: 0; }
+.db-col-bars { display: flex; justify-content: center; gap: 2px; height: 170px; }
+.db-col-one { display: flex; flex: 0 1 24px; min-width: 0; flex-direction: column; justify-content: flex-end; align-items: center; padding-top: 20px; }
+.db-col-one > i { display: block; width: 100%; border-radius: 4px 4px 0 0; }
+.db-col-one:hover > i, .db-bar:hover i { filter: brightness(0.88); }
+.db-col-v { font-size: var(--fs-xs); line-height: 1.4; white-space: nowrap; }
+.db-col-x { position: absolute; top: 100%; left: 0; right: 0; padding-top: 4px; text-align: center; font-size: var(--fs-xs); color: var(--muted); }
+.db-bars { display: grid; gap: 7px; }
+.db-bar { display: grid; grid-template-columns: minmax(120px, 42%) 1fr minmax(84px, auto); gap: 10px; align-items: center; font-size: var(--fs-sm); }
+.db-bar .num { text-align: right; }
+.db-track { height: 12px; }
+.db-track i { display: block; height: 100%; min-width: 0; border-radius: 0 4px 4px 0; background: var(--db-1); }
+.db-stack { display: flex; gap: 2px; height: 28px; margin-bottom: 10px; }
+.db-stack span { min-width: 4px; padding: 0 8px; border-radius: 4px; color: #fff; font-size: var(--fs-xs); font-weight: 600; line-height: 28px; white-space: nowrap; }
+.db-stack .db-o3 { color: #14302c; }
+.db-line { position: relative; margin-bottom: 14px; padding-left: 26px; }
+.db-line-plot { position: relative; height: 180px; }
+.db-line-plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.db-line-plot path { fill: none; vector-effect: non-scaling-stroke; }
+.db-line-plot .db-grid { stroke: var(--border); stroke-width: 1; }
+.db-line-plot .db-area { fill: var(--db-1); fill-opacity: 0.1; }
+.db-line-plot .db-census { stroke: var(--db-1); stroke-width: 2; }
+.db-line-plot .db-cap { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.db-cap-label { position: absolute; right: 0; transform: translateY(-2px); font-size: var(--fs-xs); color: var(--muted); background: var(--surface); padding: 0 0 0 6px; }
+.db-line-y { position: absolute; left: 0; top: 0; height: 180px; width: 20px; }
+.db-line-y span { position: absolute; right: 0; transform: translateY(50%); font-size: var(--fs-xs); color: var(--muted); }
+.db-line-x { display: flex; justify-content: space-between; padding-top: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.db-hits { position: absolute; inset: 0; display: flex; }
+.db-hits span { flex: 1 1 0; }
+.db-hits span:hover { background: linear-gradient(var(--muted), var(--muted)) center / 1px 100% no-repeat; }
+.db-matrix { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: var(--fs-sm); }
+.db-matrix caption { padding-bottom: 6px; text-align: left; font-size: var(--fs-xs); color: var(--muted); }
+.db-matrix th { padding: 4px 6px; font-weight: 500; font-size: var(--fs-xs); text-align: left; white-space: nowrap; }
+.db-matrix thead th { text-align: center; color: var(--muted); }
+.db-matrix td { height: 32px; border-radius: 4px; text-align: center; background: color-mix(in srgb, var(--db-1) var(--p), var(--surface-subtle)); }
+#db-tip { position: fixed; z-index: 1300; max-width: 280px; padding: 7px 11px; border-radius: 8px; background: var(--navy); color: #fff; font-size: var(--fs-sm); line-height: 1.35; pointer-events: none; }
+.beds-title { margin: 0 0 4px; font-weight: 600; font-size: var(--fs-sm); }
+.beds-title span { font-weight: 400; color: var(--muted); }
+.beds-list { margin: 0; padding: 0; list-style: none; font-size: var(--fs-sm); }
+.beds-list li { padding: 4px 0; }
+.rec-page + .rec-page { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--border); }
+.rec-page-title { margin: 12px 0 0; font-size: var(--fs-md); }
+.rec-page-title span { font-weight: 400; color: var(--muted); font-size: var(--fs-sm); }
+@media (max-width: 1180px) { .db-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .db-panels { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .db-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .db-card { padding: 12px; }
+  .db-card-value { font-size: 24px; }
+  .db-bar { grid-template-columns: 1fr auto; gap: 2px 10px; }
+  .db-bar .db-track { grid-column: 1 / -1; grid-row: 2; }
+  .db-cols { gap: 2px; }
+  .db-table td:last-child { white-space: normal; }
+}

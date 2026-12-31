@@ -2,7 +2,13 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Role } from "@/generated/prisma/enums";
 import { saveSection } from "@/server/clinical/census";
 import { loadAdmission } from "@/server/clinical/record";
-import { admitFromReception, createReception, listReceptions } from "@/server/receptions/service";
+import {
+  admitFromReception,
+  createReception,
+  listReceptions,
+  listReceptionsWithStatus,
+  saveStatus28,
+} from "@/server/receptions/service";
 import { hasDb, resetDb, testPrisma } from "./db";
 
 // Recepciones (docs/11 PED-05): libro de nacimientos validado y podado como la ficha; «Internar» crea la
@@ -75,6 +81,94 @@ describe.skipIf(!hasDb)("recepciones", () => {
       maxO2Delivery: 40,
     },
   };
+
+  it("estado a los 28 días: se responde solo lo que la aplicación no sabe, y se audita", async () => {
+    const born = { ...base, birthDate: "2026-10-01", source: "formulario" as const };
+    const home = await createReception(
+      db,
+      actor,
+      { ...born, destination: "Internación conjunta" },
+      client,
+      NOW,
+    );
+    const find = async (code: string) =>
+      (await listReceptionsWithStatus(db, "2026-12-04")).find((r) => r.code === code)!;
+    expect((await find(home.code)).at28).toEqual({ state: "unknown", derived: false });
+
+    // Fallecido exige una fecha entre el nacimiento y hoy.
+    for (const deathDate of ["", "2026-09-30", "2026-12-05"])
+      await expect(
+        saveStatus28(db, actor, home.id, { state: "Fallecido", deathDate }, client, NOW),
+      ).rejects.toThrow(/fecha del fallecimiento/);
+    await saveStatus28(db, actor, home.id, { state: "Fallecido", deathDate: "2026-10-04" }, client, NOW);
+    expect((await find(home.code)).at28).toEqual({ state: "dead", age: 3, derived: false });
+    // «Vivo» descarta la fecha; vacío vuelve a «Sin responder».
+    await saveStatus28(db, actor, home.id, { state: "Vivo", deathDate: "2026-10-04" }, client, NOW);
+    expect(await find(home.code)).toMatchObject({ status28: "Vivo", deathDate: null });
+    await saveStatus28(db, actor, home.id, { state: "", deathDate: "" }, client, NOW);
+    expect((await find(home.code)).at28.state).toBe("unknown");
+    const log = await db.auditLog.findMany({
+      where: { action: "reception.status28", entityId: home.code },
+      orderBy: { id: "desc" },
+      take: 3,
+    });
+    expect(log[2]!.diff).toEqual({
+      from: { state: null, deathDate: null },
+      to: { state: "Fallecido", deathDate: "2026-10-04" },
+    });
+
+    // Todavía no cumplió 28 días: «Vivo» no se puede adelantar.
+    const recent = await createReception(
+      db,
+      actor,
+      { ...base, destination: "Internación conjunta" },
+      client,
+      NOW,
+    );
+    await expect(
+      saveStatus28(db, actor, recent.id, { state: "Vivo", deathDate: "" }, client, NOW),
+    ).rejects.toThrow(/los cumple el 31\/12\/2026/);
+
+    // Lo que sale de la internación o del destino no se responde a mano (dato único).
+    const neo = await createReception(db, actor, born, client, NOW);
+    await admitFromReception(db, actor, neo.id, client, NOW);
+    const room = await createReception(
+      db,
+      actor,
+      { ...born, destination: "Fallecido en sala de partos" },
+      client,
+      NOW,
+    );
+    expect((await find(neo.code)).at28).toEqual({ state: "alive", derived: true });
+    expect((await find(room.code)).at28).toEqual({ state: "dead", age: 0, derived: true });
+    for (const r of [neo, room])
+      await expect(
+        saveStatus28(db, actor, r.id, { state: "Vivo", deathDate: "" }, client, NOW),
+      ).rejects.toThrow(/ya sabe/);
+  });
+
+  it("fotos: guarda el origen y la cantidad de hojas, nunca la imagen", async () => {
+    await expect(createReception(db, actor, { ...base, photoPages: 2 }, client, NOW)).rejects.toThrow(
+      /de dónde son las fotos/,
+    );
+    await expect(
+      createReception(db, actor, { ...base, photoPages: 3, photoOrigin: "Libro de partos" }, client, NOW),
+    ).rejects.toThrow();
+    await createReception(db, actor, { ...base, photoPages: 2, photoOrigin: "Libro de partos" }, client, NOW);
+    // Sin foto, el origen no se guarda.
+    await createReception(
+      db,
+      actor,
+      { ...base, source: "formulario", photoPages: 2, photoOrigin: "Libro de partos" },
+      client,
+      NOW,
+    );
+    const list = await listReceptions(db);
+    expect(list.map((r) => [r.source, r.photoOrigin, r.photoPages]).sort()).toEqual([
+      ["formulario", null, null],
+      ["foto", "Libro de partos", 2],
+    ]);
+  });
 
   it("guarda con código REC-AAAA-NNNN, valida con el esquema, poda ramas cerradas y audita", async () => {
     const r1 = await createReception(db, actor, base, client, NOW);

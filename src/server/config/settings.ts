@@ -2,15 +2,30 @@ import { z } from "zod";
 import { KAISER_MODELS, type KaiserVersion } from "@/reference-data/kaiser";
 import { writeAudit } from "@/server/audit/audit";
 import type { Client } from "@/server/auth/service";
+import type { BedPeriod } from "@/clinical-engine/indicators";
 import type { Actor } from "@/server/clinical/census";
+import { arDate, isoDate } from "@/server/clinical/record";
 import type { Db } from "@/server/db/client";
 
 // Configuración del servicio (maqueta viewConfiguracion): datos institucionales, Kaiser, sectores,
 // financiadores y plantillas de indicaciones. La autorización (manageConfig) la hace quien llama.
 
+/** Camas operativas: las del principio y cada cambio con su fecha, en orden (docs/17 PED-66). */
+export async function bedPeriods(db: Db, base: number): Promise<BedPeriod[]> {
+  const rows = await db.bedPeriod.findMany({ orderBy: { startsOn: "asc" } });
+  return [{ from: null, beds: base }, ...rows.map((r) => ({ from: isoDate(r.startsOn), beds: r.beds }))];
+}
+
+/** Configuración del servicio. `serviceBeds` son las camas vigentes: las del último cambio. */
 export async function getSettings(db: Db) {
   const s = await db.institutionSettings.findUniqueOrThrow({ where: { id: 1 } });
-  return { ...s, kaiserVersion: (s.kaiserVersion === "2017" ? "2017" : "2024") as KaiserVersion };
+  const beds = await bedPeriods(db, s.serviceBeds);
+  return {
+    ...s,
+    serviceBeds: beds.at(-1)!.beds,
+    beds,
+    kaiserVersion: (s.kaiserVersion === "2017" ? "2017" : "2024") as KaiserVersion,
+  };
 }
 
 /** Incidencias que acepta la calculadora oficial para cada versión. */
@@ -64,44 +79,94 @@ export async function saveSettings(
 }
 
 const bedsSchema = z.object({
-  serviceBeds: z.coerce
-    .number({ message: "Cunas del servicio: escribí un número" })
-    .int("Cunas del servicio: número entero")
-    .min(1, "El servicio necesita al menos 1 cuna")
-    .max(80, "Máximo 80 cunas"),
-  levelProtocol: z
+  beds: z
     .string()
     .trim()
-    .max(500)
-    .refine(
-      (v) => v === "" || /^https?:\/\/\S+$/i.test(v),
-      "El enlace al protocolo tiene que empezar con https://",
-    )
-    .transform((v) => v || null),
+    .regex(/^\d+$/, "Camas operativas: escribí un número entero")
+    .transform(Number)
+    .refine((n) => n <= 80, "Máximo 80 camas"),
+  from: z.iso.date("Elegí desde qué fecha rigen"),
 });
 
-/** Cunas del servicio (intercambiables entre niveles) y enlace al protocolo de categorización. */
+/**
+ * Camas operativas desde una fecha (docs/17 PED-66): la ocupación de cada día usa las de ese día. Cargar
+ * dos veces la misma fecha la corrige. 0 = el servicio no tuvo camas habilitadas.
+ */
 export async function saveServiceBeds(
   db: Db,
   actor: Actor,
   input: z.input<typeof bedsSchema>,
   client: Client,
+  now: Date = new Date(),
 ) {
   const data = bedsSchema.parse(input);
+  if (data.from > arDate(now))
+    throw new z.ZodError([
+      { code: "custom", path: ["from"], message: "La fecha no puede ser futura", input: data.from },
+    ]);
+  const startsOn = new Date(`${data.from}T00:00:00Z`);
   await db.$transaction(async (tx) => {
-    const before = await tx.institutionSettings.findUniqueOrThrow({ where: { id: 1 } });
-    await tx.institutionSettings.update({ where: { id: 1 }, data });
+    const before = await tx.bedPeriod.findUnique({ where: { startsOn } });
+    await tx.bedPeriod.upsert({
+      where: { startsOn },
+      update: { beds: data.beds },
+      create: { startsOn, beds: data.beds },
+    });
     await writeAudit(tx, {
       userId: actor.userId,
       role: actor.role,
       action: "config.service_beds_saved",
       entity: "config",
-      entityId: "cunas",
+      entityId: "camas",
       ip: client.ip,
-      diff: {
-        from: { serviceBeds: before.serviceBeds, levelProtocol: before.levelProtocol },
-        to: data,
-      },
+      diff: { startsOn: data.from, from: before?.beds ?? null, to: data.beds },
+    });
+  });
+}
+
+/** Quita un cambio de camas cargado por error: desde esa fecha vuelven a regir las anteriores. */
+export async function removeBedPeriod(db: Db, actor: Actor, from: string, client: Client) {
+  const startsOn = new Date(`${z.iso.date().parse(from)}T00:00:00Z`);
+  await db.$transaction(async (tx) => {
+    const before = await tx.bedPeriod.findUnique({ where: { startsOn } });
+    if (!before) return;
+    await tx.bedPeriod.delete({ where: { startsOn } });
+    await writeAudit(tx, {
+      userId: actor.userId,
+      role: actor.role,
+      action: "config.service_beds_removed",
+      entity: "config",
+      entityId: "camas",
+      ip: client.ip,
+      diff: { startsOn: from, beds: before.beds },
+    });
+  });
+}
+
+const protocolSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (v) => v === "" || /^https?:\/\/\S+$/i.test(v),
+    "El enlace al protocolo tiene que empezar con https://",
+  )
+  .transform((v) => v || null);
+
+/** Enlace al protocolo de categorización por niveles. */
+export async function saveLevelProtocol(db: Db, actor: Actor, input: string, client: Client) {
+  const levelProtocol = protocolSchema.parse(input);
+  await db.$transaction(async (tx) => {
+    const before = await tx.institutionSettings.findUniqueOrThrow({ where: { id: 1 } });
+    await tx.institutionSettings.update({ where: { id: 1 }, data: { levelProtocol } });
+    await writeAudit(tx, {
+      userId: actor.userId,
+      role: actor.role,
+      action: "config.level_protocol_saved",
+      entity: "config",
+      entityId: "protocolo",
+      ip: client.ip,
+      diff: { from: before.levelProtocol, to: levelProtocol },
     });
   });
 }

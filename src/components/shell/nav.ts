@@ -24,6 +24,7 @@ export const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Gestión",
     items: [
       { href: "/importar", label: "Importar datos", icon: "upload", permission: "importFiles" },
+      { href: "/tablero", label: "Tablero", icon: "gauge", permission: "viewStats" },
       { href: "/estadisticas", label: "Estadísticas", icon: "chart", permission: "viewStats" },
       { href: "/exportar", label: "Exportar", icon: "download", permission: "exportPseudonymized" },
     ],

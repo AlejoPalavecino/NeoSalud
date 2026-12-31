@@ -178,7 +178,13 @@ const cohort = patients.map((p: any) => {
 const receivedBy = (maqueta.data.createSeedState().users ?? [])
   .filter((u: any) => /^(Dra?\.)/.test(u.name))
   .map((u: any) => u.name);
-const receptions = maqueta.cohort.generateReceptions(patients, receivedBy).map((r: any) => {
+// Los meses anteriores (generateReceptionHistory) llevan los números que siguen: el libro del producto
+// numera por año.
+const book = maqueta.cohort.generateReceptions(patients, receivedBy);
+const history = maqueta.cohort
+  .generateReceptionHistory(patients, receivedBy)
+  .map((r: any, i: number) => ({ ...r, id: `REC-2026-${String(book.length + 1 + i).padStart(4, "0")}` }));
+const receptions = [...book, ...history].map((r: any) => {
   const values: Record<string, FieldValue> = {};
   for (const k of RECEPTION_FIELD_KEYS) {
     const f = FIELD_BY_KEY.get(k)!;
@@ -198,6 +204,8 @@ const receptions = maqueta.cohort.generateReceptions(patients, receivedBy).map((
     levelId: r.level || null,
     receivedBy: r.receivedBy || null,
     source: r.source,
+    status28: r.status28?.state || null,
+    deathDate: r.status28?.deathDate || null,
     admissionCode: r.patientId || null,
   };
 });

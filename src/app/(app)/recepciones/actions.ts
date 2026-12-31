@@ -6,7 +6,12 @@ import { requirePermission } from "@/server/access";
 import { currentClient } from "@/server/auth";
 import { userMessage } from "@/server/clinical/actions-support";
 import { prisma } from "@/server/db/client";
-import { admitFromReception, createReception, type ReceptionInput } from "@/server/receptions/service";
+import {
+  admitFromReception,
+  createReception,
+  saveStatus28,
+  type ReceptionInput,
+} from "@/server/receptions/service";
 
 export type ReceptionState = { error?: string; created?: { code: string; discarded: string[] } } | undefined;
 
@@ -53,4 +58,25 @@ export async function admitFromReceptionAction(_prev: AdmitState, form: FormData
   revalidatePath("/inicio");
   revalidatePath("/ingresos");
   redirect(`/pacientes/${code}/ingreso`);
+}
+
+export type Status28State = { error?: string; saved?: true } | undefined;
+
+/** Estado del recién nacido a los 28 días, para la mortalidad neonatal (docs/17 PED-66). */
+export async function saveStatus28Action(_prev: Status28State, form: FormData): Promise<Status28State> {
+  const session = await requirePermission("createPatient");
+  try {
+    await saveStatus28(
+      prisma,
+      { userId: session.user.id, role: session.user.role },
+      String(form.get("id") ?? ""),
+      { state: String(form.get("state") ?? ""), deathDate: String(form.get("deathDate") ?? "") },
+      await currentClient(),
+    );
+  } catch (e) {
+    return { error: userMessage(e) };
+  }
+  revalidatePath("/recepciones");
+  revalidatePath("/tablero");
+  return { saved: true };
 }

@@ -30,6 +30,13 @@ const PATHS = {
       <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
     </>
   ),
+  gauge: (
+    <>
+      <path d="M4 18a9 9 0 1 1 16 0" />
+      <path d="m12 14 4-5" />
+      <circle cx="12" cy="14" r="1.2" />
+    </>
+  ),
   chart: <path d="M4 20V10m6 10V4m6 16v-7m4 7H2" />,
   download: (
     <>
