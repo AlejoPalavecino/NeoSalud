@@ -26,7 +26,7 @@ P26, P27 y P28 ([docs/16 §4](./16-epicrisis-concisa-e-indicaciones-al-alta.md))
 
 | PED | Qué cambia | Dónde | Maqueta | Producto |
 | :---: | :--- | :--- | :---: | :---: |
-| 59 | La hoja de indicaciones se edita en el mismo recuadro, antes de descargarla | Ingreso → Hoja de indicaciones | ✅ | §6 |
+| 59 | La hoja de indicaciones se edita en el mismo recuadro, antes de descargarla | Ingreso → Hoja de indicaciones | ✅ | ✅ (sin Excel, §6) |
 | 61 | CPAP y NIPPV son un solo bloque, «VNI», con el renglón completo. Alta frecuencia no se ofrece | Ingreso → Indicaciones | ✅ | Pendiente (depende de PED-38) |
 | 62 | El código CIE-10 va después del diagnóstico, entre paréntesis | Epicrisis | ✅ | ✅ |
 | 63 | Dos decimales por debajo de 1 ml | Hoja de paro | ✅ | Pendiente (la hoja de paro no está en el producto) |
@@ -120,8 +120,8 @@ También falta una cartilla y una página del libro de partos **en blanco**, y e
 
 ## 6. Producto
 
-- **Hecho:** PED-60, 62, 64, 65, 66, 67 y 68. Tablero: [`producto-tablero-y-recepciones.md`](../odd/tasks/producto-tablero-y-recepciones.md).
-- **En curso:** PED-59.
+- **Hecho:** PED-59, 60, 62, 64, 65, 66, 67 y 68. Tablero: [`producto-tablero-y-recepciones.md`](../odd/tasks/producto-tablero-y-recepciones.md).
+- **Falta de PED-59:** la descarga en Excel y las sugerencias de medicación al escribir. Dependen del vademécum (PED-34) y del logo del hospital (PED-49), que están solo en la maqueta.
 - **Pendiente:** PED-61 y 63 dependen de partes que el producto todavía no tiene (bloques respiratorios por soporte y hoja de paro). Van con PED-33 a 58 ([docs/15 §6](./15-respuestas-medico-diciembre.md), [docs/16 §5](./16-epicrisis-concisa-e-indicaciones-al-alta.md)).
 
 Tablero de la maqueta: [`maqueta-hoja-editable-y-tablero.md`](../odd/tasks/maqueta-hoja-editable-y-tablero.md).

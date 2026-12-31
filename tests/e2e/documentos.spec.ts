@@ -39,15 +39,13 @@ test("internado: plantilla al alta, resumen sin alta en Word e ingreso en Word, 
   expect(docx.headers()["content-disposition"]).toContain("-borrador.docx");
   expect([...(await docx.body()).subarray(0, 2)]).toEqual([0x50, 0x4b]);
 
-  // PED-21 provisoria (D23): la hoja de indicaciones sale de la sección 6 del borrador.
-  const sheetHref = await page
-    .getByRole("link", { name: "Hoja de indicaciones (Word)" })
-    .getAttribute("href");
-  const sheet = await page.request.get(sheetHref!);
+  // La hoja de indicaciones sale de la sección 6 del borrador (docs/17 PED-59; hoja-indicaciones.spec.ts).
+  const sheetHref = `/api/pacientes/${encodeURIComponent(code)}/indicaciones?formato=`;
+  const sheet = await page.request.get(`${sheetHref}docx`);
   expect(sheet.status()).toBe(200);
   expect(sheet.headers()["content-disposition"]).toContain("-indicaciones-borrador.docx");
-  const sheetHtml = await page.request.get(sheetHref!.replace("formato=docx", "formato=html"));
-  expect(await sheetHtml.text()).toContain("Tomado del borrador del ingreso, sin validar.");
+  const sheetHtml = await page.request.get(`${sheetHref}html`);
+  expect(await sheetHtml.text()).toContain("BORRADOR · SIN VALIDAR");
 
   await page.goto(`${base}/egreso`);
 
@@ -108,7 +106,7 @@ test("internado: plantilla al alta, resumen sin alta en Word e ingreso en Word, 
     "Plantilla de indicaciones al alta aplicada",
     "Resumen de internación (sin alta)",
     "Descarga en Word",
-    "Hoja de indicaciones (provisoria)",
+    "Descarga de la hoja de indicaciones",
   ])
     await expect(admin.getByText(label).first()).toBeVisible();
   await admin.context().close();

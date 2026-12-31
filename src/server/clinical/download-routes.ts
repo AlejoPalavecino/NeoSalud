@@ -7,6 +7,7 @@ import {
   downloadResponse,
   indicationsDownload,
   NoIndicationsError,
+  outputResponse,
   summaryDownload,
   SummaryRuleError,
   type Format,
@@ -80,7 +81,7 @@ export async function handleSummaryDownload(
   return downloadResponse(format, d.input, d.file);
 }
 
-/** Hoja de indicaciones provisoria (PED-21, D23), del ingreso vigente. */
+/** Hoja de indicaciones (docs/17 PED-59): la editada o la que sale del ingreso vigente. */
 export async function handleIndicationsDownload(code: string, format: Format): Promise<Response> {
   const auth = await authorized();
   if ("error" in auth) return auth.error;
@@ -97,5 +98,5 @@ export async function handleIndicationsDownload(code: string, format: Format): P
   }
   if (!d) return new Response("No encontrado", { status: 404 });
   await audit(auth.session, "document.indications", d.code, { ...d.audit, format });
-  return downloadResponse(format, d.input, d.file);
+  return outputResponse(format, d.output, d.file);
 }

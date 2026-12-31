@@ -214,14 +214,15 @@ model Admission {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  patient   Patient            @relation(fields: [patientId], references: [id])
-  sector    Sector?            @relation(fields: [sectorId], references: [id])
-  sections  RecordSection[]
-  events    ClinicalEvent[]
-  stays     SectorStay[]
-  documents ClinicalDocument[]
+  patient         Patient            @relation(fields: [patientId], references: [id])
+  sector          Sector?            @relation(fields: [sectorId], references: [id])
+  sections        RecordSection[]
+  events          ClinicalEvent[]
+  stays           SectorStay[]
+  documents       ClinicalDocument[]
+  indicationSheet IndicationSheet?
   /// Recepción desde la que se internó (Recepciones → «Internar»).
-  reception Reception?
+  reception       Reception?
 
   @@index([status])
   @@index([admitDate])
@@ -365,6 +366,24 @@ model ClinicalDocument {
 
   @@index([admissionId, kind])
   @@map("clinical_documents")
+}
+
+/// Hoja de indicaciones editada (docs/17 PED-59). Nace de la sección 6 del ingreso y se guarda aparte: el
+/// texto del ingreso no cambia. Sin fila, o con «blocks» en null, la hoja es la que sale del ingreso.
+model IndicationSheet {
+  admissionId String   @id @db.Uuid
+  /// Renglones por bloque; null = se volvieron a traer los del ingreso.
+  blocks      Json?
+  /// Sección 6 de la que salió, para avisar si el ingreso cambia después.
+  source      String
+  /// Control de concurrencia optimista: se incrementa en cada guardado.
+  version     Int      @default(1)
+  updatedAt   DateTime @updatedAt
+  updatedById String?  @db.Uuid
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@map("indication_sheets")
 }
 
 /// Parámetros del servicio (una sola fila): institución, incidencia local para Kaiser, etc.

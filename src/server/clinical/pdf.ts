@@ -12,7 +12,7 @@ export type PdfInput = {
   patient: { fullName: string; code: string; hc: string | null };
   body: string;
   /** «summary»: resumen de internación sin alta (PED-19), sin circuito de firma (D13). */
-  status: "draft" | "validated" | "amended" | "summary" | "indications";
+  status: "draft" | "validated" | "amended" | "summary";
   signer: { fullName: string; license: string | null } | null;
   validatedAt: Date | null;
   sha256: string | null;
@@ -36,9 +36,6 @@ const dateTime = (d: Date) =>
 /** Documentos sin circuito de firma propio: llevan esta aclaración en lugar del bloque de firma. */
 const UNSIGNED_NOTES: Partial<Record<PdfInput["status"], string>> = {
   summary: "Resumen generado por la aplicación, sin validación médica. No constituye epicrisis ni alta.",
-  // PED-21 provisoria (D23): copia la sección 6 del ingreso; la firma va en los espacios de la hoja.
-  indications:
-    "Hoja provisoria generada por la aplicación con la sección 6 del ingreso. Formato a confirmar con el servicio.",
 };
 
 /**

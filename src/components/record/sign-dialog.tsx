@@ -9,15 +9,22 @@ import { validateDocumentAction } from "@/app/(app)/pacientes/[code]/document-ac
 export function Modal({
   title,
   children,
+  className,
   onClose,
 }: {
   title: string;
   children: React.ReactNode;
+  className?: string;
   onClose: () => void;
 }) {
   return (
     <div className="modal-backdrop" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="draft-modal-title">
+      <div
+        className={`modal-dialog${className ? ` ${className}` : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="draft-modal-title"
+      >
         <div className="modal-head">
           <h2 id="draft-modal-title">{title}</h2>
           <button className="icon-btn" type="button" aria-label="Cerrar ventana" onClick={onClose}>

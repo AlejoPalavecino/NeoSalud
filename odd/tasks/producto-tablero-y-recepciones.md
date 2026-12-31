@@ -12,7 +12,10 @@
 - **Camas operativas:** un renglón por fecha de vigencia. El dato anterior queda como vigente desde siempre: la ocupación pasada no cambia al cargar un número nuevo.
 - **Fotos:** no salen del navegador. El servidor recibe solo el origen y cuántas fueron.
 - **Tablero:** permiso `viewStats`. No muestra datos identificatorios; los filtros van en la dirección.
-- **No incluye** PED-33 a 58, 61 y 63 (docs/17 §6).
+- **Hoja de indicaciones:** `src/clinical-engine/indication-sheet.ts` e `indication-grid.ts`, puros y comparados con la maqueta en los 30 pacientes. La pantalla, el PDF y el Word salen de la misma grilla.
+- **Migración `20261231150000_hoja_de_indicaciones`:** tabla `indication_sheets`, una fila por internación. «Volver a traer del ingreso» deja los renglones en null, no borra la fila: la versión no se reinicia.
+- **Reemplaza** la hoja provisoria (docs/12 PED-21, D23).
+- **No incluye** PED-33 a 58, 61 y 63, ni el Excel de la hoja (docs/17 §6).
 
 ## Tasks
 
@@ -33,9 +36,17 @@
 - **Blocker:** none
 
 ### TASK-003 — Hoja de indicaciones editable (PED-59)
-- **State:** IN_PROGRESS
+- **State:** DONE
 - **Depends on:** TASK-002
 - **Owner:** orchestrator
 - **Acceptance:** docs/17 §3 PED-59 y §4. La hoja se edita en la pantalla, se guarda con versión y auditoría sin tocar el ingreso, y el PDF y el Word salen con lo editado.
-- **Evidence:** pending
+- **Evidence:** 31/12/2026: contraste con la maqueta en los 30 pacientes, integración (`indication-sheet.test.ts`: versión, dos guardados a la vez, ingreso cambiado, egresado, auditoría) y `hoja-indicaciones.spec.ts` en verde. Unitarias 568/568, integración 121/121, `pnpm build` OK. PDF medido con Chromium: una A4 apaisada en los 30 pacientes; con 12 medicaciones más pasa a dos hojas. Pantalla revisada a 1440 y 390 px. `pnpm e2e` 43/45: los 2 rojos (`ingreso.spec.ts:80`, `recorrido4.spec.ts:109`) piden el PDF a Gotenberg, que no corre en este entorno (503). **Falta** ver la hoja salir por Gotenberg.
+- **Blocker:** none
+
+### TASK-004 — El guardado automático no pisa lo escrito en otra sección
+- **State:** DONE
+- **Depends on:** none
+- **Owner:** orchestrator
+- **Acceptance:** escribir en una sección de la ficha y enseguida en otra conserva los dos datos.
+- **Evidence:** falla encontrada el 31/12/2026 al correr los recorridos: la respuesta de la primera sección traía la ficha entera y borraba, sin aviso, lo escrito en la segunda antes de guardarse. `guardado-fichas.spec.ts` la reproduce (en rojo antes del arreglo, en verde después). También se descarta una respuesta vieja que llega tarde. Arreglo en `use-record-state.tsx`.
 - **Blocker:** none

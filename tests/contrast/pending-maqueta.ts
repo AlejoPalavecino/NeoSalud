@@ -73,14 +73,6 @@ export function admissionWithoutCodes(text: string) {
     .replace(/^(\d+\. .+?) · SNOMED CT [^·\n]+ · CIE-10 [^·\n]+$/gm, "$1");
 }
 
-/** Hoja de indicaciones del producto sin el aviso de formato provisorio, que la maqueta ya no lleva (PED-51). */
-export function sheetWithoutPending(sheet: string | null) {
-  if (sheet === null) return null;
-  const notice = "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.\n";
-  expect(sheet, "el producto ya usa la hoja del servicio: borrar sheetWithoutPending").toContain(notice);
-  return sheet.replace(notice, "");
-}
-
 /** El halo está en desuso: la maqueta ya no lo nombra junto al oxígeno libre (PED-50). */
 export const withoutHalo = <T>(value: T) => (value === "Oxígeno libre / halo" ? "Oxígeno libre" : value) as T;
 /* eslint-enable @typescript-eslint/no-explicit-any */
