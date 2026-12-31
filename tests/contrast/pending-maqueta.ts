@@ -55,15 +55,6 @@ export function exportWithoutPending(table: {
   };
 }
 
-/**
- * Velocidades de talla y CC: el producto divide por los días desde el control anterior aunque ese control
- * no traiga la medida, y la infla. La maqueta ya lo corrige (docs/15 PED-52). Se comparan las de peso.
- */
-export const weightVelocities = (rows: Record<string, any>) =>
-  Object.fromEntries(
-    Object.entries(rows).map(([id, v]) => [id, { gkgd: v.gkgd ?? null, gweek: v.gweek ?? null }]),
-  );
-
 /** Ingreso del producto sin los códigos de los diagnósticos, que la maqueta ya no pone en el texto (PED-54). */
 export function admissionWithoutCodes(text: string) {
   const title = "5. DIAGNÓSTICOS DE INGRESO (SNOMED CT · CIE-10)";

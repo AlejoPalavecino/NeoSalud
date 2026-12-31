@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { growthVelocities, seriesRows, type SeriesTable } from "@/clinical-engine/series";
 import { prepareLikeApp } from "./maqueta";
-import { weightVelocities } from "./pending-maqueta";
 import { maqueta, toRecord } from "./records";
 
 // Contraste con la maqueta (maqueta/app.js seriesHtml y timelines.js growthVelocities): filas que
@@ -54,16 +53,19 @@ describe("contraste con la maqueta: tablas seriadas", () => {
     const labs = (p.hosp.biweeklyControls ?? {}) as SeriesTable;
     expect(seriesRows("growth", rec, growth, REF_DATE)).toEqual(mRows("growth", p));
     expect(seriesRows("labs", rec, labs, REF_DATE)).toEqual(mRows("labs", p));
-    expect(weightVelocities(growthVelocities(rec, growth))).toEqual(weightVelocities(TL.growthVelocities(p)));
+    expect(growthVelocities(rec, growth)).toEqual(TL.growthVelocities(p));
   });
 
-  // Al corregir el producto este test falla: volver a comparar las velocidades completas y borrarlo.
-  it("pendiente: talla y CC cuando el control anterior no las trae", () => {
-    const differs = patients.filter((p: any) => {
-      const ours = growthVelocities(toRecord(p), (p.hosp.growthControls ?? {}) as SeriesTable);
-      return JSON.stringify(ours) !== JSON.stringify(TL.growthVelocities(p));
-    });
-    expect(differs.length).toBeGreaterThan(0);
+  // Los pacientes de la demo siempre traen el peso: se vacía una medida por vez en el control del día 14.
+  it.each(["weight", "length", "hc"])("velocidades con un control intermedio sin %s", (key) => {
+    const cases = patients.filter((p: any) => p.hosp.growthControls?.d14 && p.hosp.growthControls?.d28);
+    expect(cases.length).toBeGreaterThan(0);
+    for (const p of cases as any[]) {
+      const table = structuredClone(p.hosp.growthControls);
+      delete table.d14[key];
+      const other = { ...p, hosp: { ...p.hosp, growthControls: table } };
+      expect(growthVelocities(toRecord(p), table as SeriesTable)).toEqual(TL.growthVelocities(other));
+    }
   });
 
   it("el control fuera de la ventana de ± 4 días se avisa", () => {

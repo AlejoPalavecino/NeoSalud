@@ -27,7 +27,8 @@
 - **Acceptance:** docs/16 §3.
 - **Evidence:** `node maqueta/tests/verificar-pedidos-7.js` → 192 casos: el ejemplo del médico (3 días por ictericia, seis apartados), los 30 pacientes sin huecos escritos, y cada respuesta positiva de Hospitalización y Egreso llega al texto. Esa última prueba encontró dos omisiones, ya corregidas: un fallecido sin fecha ni causa no figuraba como tal, y un germen «Otro» sin detalle no salía. Una prueba con 4.000 ingresos incompletos al azar encontró otra: se perdían los gases si faltaban los datos de la recepción. Las demás `verificar-*.js`, en verde; las que comprueban el texto con «sin responder» ahora usan el armado completo.
   En Chromium: el botón abre la plantilla; abrir y cerrar no guarda; lo escrito se guarda, también con Escape; reemplazar un texto propio pide un segundo clic; Word y PDF de una página; con «Fallecido» no aparece; con la epicrisis firmada es de solo lectura. Con un estado guardado de la versión anterior se rearman las epicrisis de ejemplo, y no las firmadas ni las editadas por una persona. 390 px sin desborde y consola sin errores.
-  `pnpm check` en verde: 663 pruebas, con PostgreSQL local. `recorrido4.spec.ts`: la epicrisis completa coincide con la del producto; el paso del PDF no se pudo correr acá porque falta Gotenberg (503), lo corre el CI.
+  `pnpm check` en verde: 663 pruebas, con PostgreSQL local. `recorrido4.spec.ts`: la epicrisis completa coincide con la del producto; el paso del PDF no se pudo correr en local porque falta Gotenberg (503); pasó en el CI.
+  CI del PR #25, commit 439dc9d (run 52522235688): en verde, 663 pruebas y 39 recorridos de punta a punta, incluido el PDF del recorrido 4. Unido a `main` el 30/12/2026 (f189372) con el CI de `main` en verde (run 52862259817). Maqueta publicada en GitHub Pages (run 52862259789): los archivos principales de la web son iguales a los de `main`.
 - **Blocker:** none
 
 ### TASK-003 — Cerrar las preguntas para el servicio
