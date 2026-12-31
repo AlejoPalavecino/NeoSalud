@@ -196,6 +196,8 @@ describe.skipIf(!hasDb)("recepciones", () => {
     expect(list[1]!.source).toBe("foto");
     const audit = await db.auditLog.findFirstOrThrow({
       where: { action: "reception.create", entityId: "REC-2026-0002" },
+      // La bitácora no se vacía entre tests y los códigos se repiten: la de este test es la última.
+      orderBy: { id: "desc" },
     });
     expect(audit.diff).toMatchObject({
       destination: "Internación conjunta",
@@ -255,7 +257,10 @@ describe.skipIf(!hasDb)("recepciones", () => {
     expect(from.keys).not.toContain("apgar10"); // vacío en la recepción: se carga en la ficha
     const rec = await db.reception.findUniqueOrThrow({ where: { id } });
     expect(rec.admissionId).toBe(adm.id);
-    const audit = await db.auditLog.findFirstOrThrow({ where: { action: "admission.from_reception" } });
+    const audit = await db.auditLog.findFirstOrThrow({
+      where: { action: "admission.from_reception" },
+      orderBy: { id: "desc" },
+    });
     expect(audit).toMatchObject({ entityId: adm.code, diff: { reception: "REC-2026-0001" } });
 
     // Lo tomado no se edita en la ficha; lo demás sí.
