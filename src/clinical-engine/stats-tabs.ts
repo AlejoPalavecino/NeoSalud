@@ -1,3 +1,4 @@
+import { GA_GROUPS as BIRTH_GA, gaDaysOf, inBand, isMicro, WT_BANDS } from "./indicators";
 import { stayInput } from "./drafts";
 import { fmtDate, fmtGa, fmtWeight, num } from "./format";
 import {
@@ -50,20 +51,6 @@ function countBy(items: readonly unknown[]): Bar[] {
   return [...m.entries()].sort((a, b) => b[1] - a[1]).map(([label, n]) => ({ label, n }));
 }
 
-export const GA_BINS: readonly [string, (g: number) => boolean][] = [
-  ["< 24 sem", (g) => g < 24],
-  ["24–27+6", (g) => g >= 24 && g < 28],
-  ["28–31+6", (g) => g >= 28 && g < 32],
-  ["32–36+6", (g) => g >= 32 && g < 37],
-  ["≥ 37 sem", (g) => g >= 37],
-];
-export const WT_BINS: readonly [string, (w: number) => boolean][] = [
-  ["< 1.000 g", (w) => w < 1000],
-  ["1.000–1.499 g", (w) => w >= 1000 && w < 1500],
-  ["1.500–2.499 g", (w) => w >= 1500 && w < 2500],
-  ["≥ 2.500 g", (w) => w >= 2500],
-];
-
 export function populationTab(
   cohort: readonly ClinicalRecord[],
   asOf: string,
@@ -77,9 +64,16 @@ export function populationTab(
     n: cohort.length,
     preterm: knownGa.filter((r) => ga(r)! < 37).length,
     knownGa: knownGa.length,
-    gaBins: GA_BINS.map(([label, fn]) => ({ label, n: knownGa.filter((r) => fn(ga(r)!)).length })),
+    gaBins: BIRTH_GA.map(([id, label]) => ({
+      label,
+      n: knownGa.filter((r) => inBand(BIRTH_GA, gaDaysOf(r.values)) === id).length,
+    })),
     knownWt: knownWt.length,
-    wtBins: WT_BINS.map(([label, fn]) => ({ label, n: knownWt.filter((r) => fn(bw(r)!)).length })),
+    wtBins: WT_BANDS.map(([id, label]) => ({
+      label,
+      n: knownWt.filter((r) => inBand(WT_BANDS, bw(r)) === id).length,
+    })),
+    micro: cohort.filter((r) => isMicro(gaDaysOf(r.values), bw(r)) === true).length,
     outcome: [
       { label: "Internados", n: cohort.filter(isActive).length },
       { label: "Egresados vivos", n: cohort.filter((r) => r.status === "egresado").length },

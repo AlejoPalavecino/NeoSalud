@@ -1,8 +1,8 @@
 import { handleIndicationsDownload } from "@/server/clinical/download-routes";
 import { parseFormat } from "@/server/clinical/downloads";
 
-// Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección 6 del documento de ingreso vigente,
-// tal cual, en ?formato=pdf|docx|html. Sin esa sección responde 409. Queda en auditoría.
+// Hoja de indicaciones (docs/17 PED-59), con lo que se haya editado, en ?formato=pdf|docx|html. Sin
+// ingreso con su sección 6 responde 409. Queda en auditoría.
 
 export const dynamic = "force-dynamic";
 

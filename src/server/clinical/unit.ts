@@ -13,6 +13,7 @@ import type { Snapshot } from "@/clinical-engine/drafts";
 import { TIMELINE_IDS } from "@/clinical-schema/timelines";
 import type { Db } from "@/server/db/client";
 import { NO_ISOLATION, type Isolation } from "@/clinical-engine/care-levels";
+import { getSettings } from "@/server/config/settings";
 import { careLevels } from "./levels";
 import { loadAdmissions, type LoadedAdmission } from "./record";
 
@@ -110,10 +111,7 @@ export async function unitOverview(db: Db, asOf: string) {
   const byId = new Map(all.map((a) => [a.id, a]));
   const active = patients.filter((p) => p.active);
   const sectors = await careLevels(db);
-  const settings = await db.institutionSettings.findUnique({
-    where: { id: 1 },
-    select: { serviceBeds: true, levelProtocol: true },
-  });
+  const settings = await getSettings(db);
 
   const unsignedAdm = patients.filter(
     (p) => p.status === "ingreso_incompleto" || (p.active && !p.admissionSigned),
@@ -251,8 +249,8 @@ export async function unitOverview(db: Db, asOf: string) {
     active,
     sectors,
     /** Cunas del servicio, intercambiables entre niveles (no hay cunas por nivel). */
-    totalBeds: settings?.serviceBeds ?? 12,
-    levelProtocol: settings?.levelProtocol ?? null,
+    totalBeds: settings.serviceBeds,
+    levelProtocol: settings.levelProtocol,
     admittedToday: patients.filter((p) => p.admitDate === asOf),
     dischargedToday: patients.filter((p) => p.dischargeDate === asOf),
     unsignedAdm,

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CARDS, computeIndicators, monthsOf, periodOf } from "@/clinical-engine/indicators";
 import { computeStatistics } from "@/clinical-engine/statistics";
 import { receptionKpis } from "@/clinical-engine/receptions";
 import { loadAdmissions } from "@/server/clinical/record";
 import { listReceptions } from "@/server/receptions/service";
 import { seedCohort } from "../../prisma/seed-cohort";
 import { preparedPatients, maqueta } from "../contrast/records";
+import { loadIndicatorModel } from "@/server/stats/dashboard";
 import { hasDb, resetDb, testPrisma } from "./db";
 
 // La cohorte ficticia cargada en la base, leída por el servidor, da las mismas estadísticas que la maqueta.
@@ -30,12 +32,18 @@ describe.skipIf(!hasDb)("cohorte ficticia en la base", () => {
     const names = (maqueta.data.createSeedState().users ?? [])
       .filter((u: { name: string }) => /^(Dra?\.)/.test(u.name))
       .map((u: { name: string }) => u.name);
-    const m = maqueta.cohort.generateReceptions(preparedPatients(), names) as {
+    type MaquetaReception = {
       id: string;
       destination: string;
       patientId: string;
       f: Record<string, unknown>;
-    }[];
+    };
+    const book = maqueta.cohort.generateReceptions(preparedPatients(), names) as MaquetaReception[];
+    // Los meses anteriores siguen la numeración del año (scripts/export-demo-cohort.ts).
+    const older = (
+      maqueta.cohort.generateReceptionHistory(preparedPatients(), names) as MaquetaReception[]
+    ).map((r, i) => ({ ...r, id: `REC-2026-${String(book.length + 1 + i).padStart(4, "0")}` }));
+    const m = [...book, ...older];
     const list = await listReceptions(db);
     expect(list.map((r) => r.code).sort()).toEqual(m.map((r) => r.id).sort());
     expect(
@@ -54,6 +62,43 @@ describe.skipIf(!hasDb)("cohorte ficticia en la base", () => {
     expect(mk.total).toBeGreaterThan(0);
     expect((await seedCohort(db)).receptions).toBe(m.length);
     expect(await db.reception.count()).toBe(m.length);
+  });
+
+  it("tablero desde la base igual al de la maqueta (PED-66)", async () => {
+    const names = (maqueta.data.createSeedState().users ?? [])
+      .filter((u: { name: string }) => /^(Dra?\.)/.test(u.name))
+      .map((u: { name: string }) => u.name);
+    const patients = preparedPatients();
+    const receptions = [
+      ...maqueta.cohort.generateReceptions(patients, names),
+      ...maqueta.cohort.generateReceptionHistory(patients, names),
+    ];
+    const beds = [
+      { from: null, beds: 12 },
+      { from: "2026-11-10", beds: 10 },
+    ];
+    const I = maqueta.indicators;
+    const mk = I.build({
+      patients,
+      receptions,
+      beds: beds.map((b) => ({ ...b, from: b.from ?? "" })),
+      today: "2026-11-22",
+    });
+    const model = await loadIndicatorModel(db, beds, "2026-11-22");
+    expect(monthsOf(model)).toEqual(I.monthsOf(mk));
+    expect(model.bookGap).toBe(0);
+    for (const kind of ["month", "ytd", "r12"] as const) {
+      const a = computeIndicators(model, periodOf(model, kind, "2026-11"));
+      const b = I.compute(mk, I.periodOf(mk, kind, "2026-11"), {});
+      for (const [code] of CARDS)
+        expect([kind, code, a[code].value, a[code].n, a[code].d]).toEqual([
+          kind,
+          code,
+          b[code].value,
+          b[code].n,
+          b[code].d,
+        ]);
+    }
   });
 
   it("estadísticas desde la base iguales a la maqueta", async () => {

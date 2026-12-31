@@ -4,7 +4,14 @@ import { revalidatePath } from "next/cache";
 import { requirePermission } from "@/server/access";
 import { currentClient } from "@/server/auth";
 import { userMessage } from "@/server/clinical/actions-support";
-import { saveFinanciers, saveServiceBeds, saveSettings, saveTemplate } from "@/server/config/settings";
+import {
+  removeBedPeriod,
+  saveFinanciers,
+  saveLevelProtocol,
+  saveServiceBeds,
+  saveSettings,
+  saveTemplate,
+} from "@/server/config/settings";
 import { prisma } from "@/server/db/client";
 
 export type ConfigState = { error?: string; message?: string } | undefined;
@@ -33,19 +40,46 @@ export async function saveSettingsAction(_p: ConfigState, form: FormData): Promi
   }
 }
 
-export async function saveSectorsAction(_p: ConfigState, form: FormData): Promise<ConfigState> {
+/** Camas operativas desde una fecha (docs/17 PED-66). */
+export async function saveBedsAction(_p: ConfigState, form: FormData): Promise<ConfigState> {
   const s = await requirePermission("manageConfig");
   try {
     await saveServiceBeds(
       prisma,
       { userId: s.user.id, role: s.user.role },
-      {
-        serviceBeds: String(form.get("serviceBeds") ?? ""),
-        levelProtocol: String(form.get("levelProtocol") ?? ""),
-      },
+      { beds: String(form.get("beds") ?? ""), from: String(form.get("from") ?? "") },
       await currentClient(),
     );
-    return done("Cunas del servicio guardadas.");
+    revalidatePath("/tablero");
+    return done("Camas operativas guardadas.");
+  } catch (e) {
+    return { error: userMessage(e) };
+  }
+}
+
+/** Quita un cambio de camas cargado por error. */
+export async function removeBedsAction(form: FormData): Promise<void> {
+  const s = await requirePermission("manageConfig");
+  await removeBedPeriod(
+    prisma,
+    { userId: s.user.id, role: s.user.role },
+    String(form.get("from") ?? ""),
+    await currentClient(),
+  );
+  revalidatePath("/tablero");
+  revalidatePath("/configuracion");
+}
+
+export async function saveProtocolAction(_p: ConfigState, form: FormData): Promise<ConfigState> {
+  const s = await requirePermission("manageConfig");
+  try {
+    await saveLevelProtocol(
+      prisma,
+      { userId: s.user.id, role: s.user.role },
+      String(form.get("levelProtocol") ?? ""),
+      await currentClient(),
+    );
+    return done("Enlace al protocolo guardado.");
   } catch (e) {
     return { error: userMessage(e) };
   }

@@ -32,7 +32,7 @@ ok("nombre del hospital", B.name.startsWith("Hospital Español de Mendoza"));
 
 // ---- PED-50 · textos de indicaciones ----
 ok("el halo ya no está entre los soportes", !T.some((t) => /halo/i.test(t.id + t.name + t.text)));
-eq("soportes a indicar", T.filter((t) => t.kind === "resp-block").map((t) => t.id), ["tpl-resp-vmi", "tpl-resp-vafo", "tpl-resp-vni", "tpl-resp-nippv", "tpl-resp-cnaf", "tpl-resp-cn"]);
+eq("soportes a indicar", T.filter((t) => t.kind === "resp-block").map((t) => t.id), ["tpl-resp-vmi", "tpl-resp-vni", "tpl-resp-cnaf", "tpl-resp-cn"]);
 const icter = (sector) => { const p = baby({ sector }); p.admission.indicationProfile = "tpl-icter"; const b = E.resolveIndications(p, T).base; return b && b.id; };
 eq("Ictericia vale en cuidados básicos o sin nivel; en UCI y UTI manda el modelo del nivel", ["CE", "", "UCI", "UTI1", "UTI2"].map(icter), ["tpl-icter", "tpl-icter", "tpl-uci", "tpl-uti", "tpl-uti"]);
 const ictText = (() => { const p = baby({ sector: "CE" }); p.admission.indicationProfile = "tpl-icter"; return E.generateAdmissionDraft(p, T); })();

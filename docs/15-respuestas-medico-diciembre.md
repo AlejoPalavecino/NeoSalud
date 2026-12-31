@@ -1,6 +1,6 @@
 # 15 · Respuestas del médico y pedidos nuevos (28/12/2026)
 
-> **Sigue en [docs/16](./16-epicrisis-concisa-e-indicaciones-al-alta.md)** (29/12/2026): epicrisis solo con lo positivo e indicaciones al alta.
+> **Sigue en [docs/16](./16-epicrisis-concisa-e-indicaciones-al-alta.md)** (29/12/2026): epicrisis solo con lo positivo e indicaciones al alta. **Las preguntas P17 a P25 se respondieron el 30/12/2026:** [docs/17 §1](./17-hoja-editable-y-tablero.md).
 >
 > **Qué es:** las respuestas a las preguntas de [docs/14 §4](./14-pedidos-medico-reunion-diciembre.md), más las correcciones y los pedidos que mandó después de probar la maqueta. Primero va todo a la maqueta; el producto (`src/`) se pone al día después (§6).
 
@@ -105,15 +105,15 @@ Siguen la numeración de docs/14. Mientras estén abiertas, la maqueta las muest
 
 | # | Para quién | Pregunta | Qué hace la maqueta |
 | :--- | :--- | :--- | :--- |
-| P17 🔴 | Médico | **Survanta:** ¿4 mL/kg (100 mg/kg) en cada dosis? No mandó la dosis | Usa 4 mL/kg, la del [prospecto](https://www.rxabbvie.com/pdf/survanta_pi.pdf). No es la misma en mg/kg que Curosurf (200 y después 100) |
-| P18 🔴 | Médico | **Vasopresina:** en un mensaje dice 0,0002-0,0012 y en otro «0.002 a 0.0012», que está al revés. ¿Es 0,0002 a 0,0012 UI/kg/min? | Muestra 0,0002 - 0,0012, como la hoja de referencia |
-| P23 🔴 | Médico | **Infusiones:** escribió «los 4 ml». ¿Son los **24** mL de la hoja? | Calcula para 24 mL |
-| P19 🟡 | Médico | **Decimales:** con uno solo, la adenosina de un bebé de 600 g diría 0 mL y la de 1.755 g, 0,1 en lugar de 0,058. ¿Está bien dejar 2 o 3 en los volúmenes menores de 1 mL? | Un decimal desde 1 mL; dos por debajo; tres si es menos de 0,1 |
-| P20 🟡 | Médico | **«N.º caso»** del Excel: ¿es la historia clínica u otro número? | Pone la HC, escrita como «HC …» |
-| P21 🟡 | Médico | **CPAP:** ¿el renglón va con PIM, FR y Ti, o esos son solo de NIPPV? | El mismo renglón en los dos, como lo mandó |
-| P22 🟡 | Médico | **Alta frecuencia:** falta el texto | Queda «_____» para completar |
-| P24 🟡 | Médico | ¿Los códigos se sacan también de la **epicrisis**? | Solo se sacaron del ingreso, que es lo que pidió |
-| P25 🔴 | Alejo | **Foto de Recepciones:** opción A, B o C (§4) | A, y C habilitada |
+| P17 ✅ | Médico | **Survanta:** ¿4 mL/kg (100 mg/kg) en cada dosis? No mandó la dosis | Usa 4 mL/kg, la del [prospecto](https://www.rxabbvie.com/pdf/survanta_pi.pdf). No es la misma en mg/kg que Curosurf (200 y después 100) |
+| P18 ✅ | Médico | **Vasopresina:** en un mensaje dice 0,0002-0,0012 y en otro «0.002 a 0.0012», que está al revés. ¿Es 0,0002 a 0,0012 UI/kg/min? | Muestra 0,0002 - 0,0012, como la hoja de referencia |
+| P23 ✅ | Médico | **Infusiones:** escribió «los 4 ml». ¿Son los **24** mL de la hoja? | Calcula para 24 mL |
+| P19 ✅ | Médico | **Decimales:** con uno solo, la adenosina de un bebé de 600 g diría 0 mL y la de 1.755 g, 0,1 en lugar de 0,058. ¿Está bien dejar 2 o 3 en los volúmenes menores de 1 mL? | Un decimal desde 1 mL; dos por debajo; tres si es menos de 0,1 |
+| P20 ✅ | Médico | **«N.º caso»** del Excel: ¿es la historia clínica u otro número? | Pone la HC, escrita como «HC …» |
+| P21 ✅ | Médico | **CPAP:** ¿el renglón va con PIM, FR y Ti, o esos son solo de NIPPV? | El mismo renglón en los dos, como lo mandó |
+| P22 ✅ | Médico | **Alta frecuencia:** falta el texto | Queda «_____» para completar |
+| P24 ✅ | Médico | ¿Los códigos se sacan también de la **epicrisis**? | Solo se sacaron del ingreso, que es lo que pidió |
+| P25 🟡 | Alejo | **Foto de Recepciones:** opción A, B o C (§4) | A, y C habilitada |
 
 Siguen pendientes de docs/14 §1.6: indicadores de la base maestra (5) y lista de usuarios reales con su rol (6). El logo recibido (216 × 152 px) alcanza para todos los documentos.
 

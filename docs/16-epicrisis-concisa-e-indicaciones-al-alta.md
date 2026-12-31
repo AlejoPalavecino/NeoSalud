@@ -65,7 +65,7 @@ El número es el mismo que se ve en los carteles de la maqueta.
 | P27 🟡 | Médico | El **resumen de internación**, para el bebé que sigue internado, ¿también va solo con lo positivo? | Sigue marcando lo que falta |
 | P28 🟡 | Médico | Falta el **texto** que usa el servicio para las indicaciones al alta | El de ejemplo, marcado como tal |
 
-Sigue abierta P24 ([docs/15 §5](./15-respuestas-medico-diciembre.md)): si los códigos CIE-10 se sacan también de la epicrisis.
+P24 se respondió: los códigos quedan en la epicrisis, después del diagnóstico ([docs/17](./17-hoja-editable-y-tablero.md)). P26 a P28 siguen abiertas.
 
 ## 5. Plan
 

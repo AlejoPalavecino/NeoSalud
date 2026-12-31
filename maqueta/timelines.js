@@ -415,6 +415,8 @@
         { key: "htp", label: "Hipertensión pulmonar (HTP)", type: "select", options: YN },
         { key: "dva", label: "Requiere drogas vasoactivas (DVA)", type: "select", options: YN },
         { key: "dvaDrugs", label: "¿Cuáles?", type: "text", showIf: (r) => r.dva === "Sí" },
+        // docs/17 PED-67: sin la fecha de fin no se pueden contar los días de DVA.
+        { key: "dvaEnd", label: "Último día con DVA (si ya terminó)", type: "date", showIf: (r) => r.dva === "Sí" },
         { key: "notes", label: "Observaciones", type: "text", wide: true }
       ],
       columns: [
@@ -425,7 +427,7 @@
           ? ["Sí", isDrug(r.dapTx) ? `${r.dapTx}${r.dapCycle ? ` ciclo ${r.dapCycle}` : " (sin n.º de ciclo)"}` : "", r.dapInvasive && r.dapInvasive !== "No" ? r.dapInvasive : ""].filter(Boolean).join(" · ")
           : dash(r.dap))],
         ["Función ventricular / HTP", (r) => `${r.ventDysf === "Sí" ? "Alterada" : r.ventDysf === "No" ? "Normal" : "—"} / ${dash(r.htp)}`],
-        ["DVA", (r) => (r.dva === "Sí" ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}` : dash(r.dva))],
+        ["DVA", (r) => (r.dva === "Sí" ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}${r.dvaEnd ? ` · hasta ${fmt(r.dvaEnd)}` : ""}` : dash(r.dva))],
         ["Observaciones", (r) => dash(r.notes)]
       ],
       normalize: (r, p) => { r.day = dayOf(p, r.date); },

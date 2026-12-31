@@ -1,6 +1,6 @@
 # Roadmap del producto
 
-Estado al 22/12/2026. Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
+Estado al 31/12/2026. Detalle de cada etapa en [docs/10 §8](./10-diseno-implementacion.md) y tareas con evidencia en [`odd/tasks/`](../odd/tasks/).
 
 Cada etapa se cierra cuando corre en una computadora local con datos ficticios y coincide con la maqueta. La VPS (HostGator, San Pablo) se prepara al final.
 
@@ -15,13 +15,17 @@ Cada etapa se cierra cuando corre en una computadora local con datos ficticios y
 | 6 | Estadísticas, exportación e importación | ✅ Terminada | Estadísticas con filtros y 7 pestañas, cada tasa con su denominador y separando «fuera de riesgo» de «dato pendiente»; Excel Maestro de 7 hojas, CSV, CSV pseudonimizado, JSON y diccionario; importación de planillas Excel con barrera de 3 identificadores y bandeja de revisión |
 | 7 | Puesta en producción | 🟡 Preparada; falta la VPS | Listo y ensayado: despliegue con vuelta atrás, HTTPS, backups cifrados con restauración probada, endurecimiento y revisión de seguridad ([guía](./guia-produccion.md)). Falta: contratar la VPS, usuarios reales, capacitación y aprobar el [plan de contingencia](./plan-contingencia.md) |
 
+**Después de la etapa 6** se sumó el [Tablero](./17-hoja-editable-y-tablero.md): 12 indicadores y 7 paneles, camas operativas por fecha y estado a los 28 días.
+
+**Atraso con la maqueta:** PED-33 a 58, 61 y 63 (vademécum, hoja de paro, bloques respiratorios, pesquisas, epicrisis concisa, indicaciones al alta) están en la maqueta y no en el producto.
+
 ## Etapa 1 en detalle
 
 | Tarea | Estado | Nota |
 | :--- | :--- | :--- |
 | Calculadora Kaiser | ✅ | Coincide con 40 casos de la calculadora oficial |
 | Resúmenes de cronologías (DBP, nutrición, catéteres, ROP) | ✅ | Idénticos a la maqueta en los 30 pacientes ficticios; preguntas de DBP para el médico |
-| Esquema de la ficha y las 7 cronologías | ✅ | 188 campos y las cronologías, contrastados con la maqueta |
+| Esquema de la ficha y las 7 cronologías | ✅ | 193 campos y las cronologías, contrastados con la maqueta |
 | Borradores de ingreso y epicrisis | ✅ | Mismo texto que la maqueta en los 30 pacientes (salvo tamaño al nacer y CRIB II) |
 | Estadísticas con tricotomía | ✅ | Mismas cifras que la maqueta en 18 combinaciones de filtros |
 | Tamaño al nacer | 🟡 Bloqueada en parte | INTERGROWTH-21st de 24 a 32+6 listo; faltan datos oficiales de Fenton 2025 e INTERGROWTH de 33 a 42 semanas |

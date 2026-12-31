@@ -35,3 +35,21 @@ export function fmtWeight(g: unknown, missing: string = MISSING): string {
   if (w === null) return missing;
   return `${w.toLocaleString("es-AR")} g`;
 }
+
+/** Suma días a una fecha aaaa-mm-dd. */
+export function addDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Cantidad con un decimal, como la hoja de referencia del servicio, y dos por debajo de 1 (médico,
+ * 29/12/2026; docs/17 PED-63). Si dos tampoco alcanzan, los que hagan falta: una dosis no se muestra como 0.
+ */
+export function fmtAmount(v: number): string {
+  const a = Math.abs(v);
+  // 1 + 1e-9: toFixed redondea para abajo los medios que en binario quedan apenas cortos.
+  return (v * (1 + 1e-9))
+    .toFixed(a >= 1 ? 1 : a > 0 && a < 0.005 ? 4 : 2)
+    .replace(/\.?0+$/, "")
+    .replace(".", ",");
+}

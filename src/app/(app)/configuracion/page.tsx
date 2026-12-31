@@ -3,7 +3,16 @@ import { hasPermission, requirePagePermission } from "@/server/access";
 import { financiersByKind, getSettings, kaiserIncidences, listTemplates } from "@/server/config/settings";
 import { prisma } from "@/server/db/client";
 import { env } from "@/server/env";
-import { saveFinanciersAction, saveSectorsAction, saveSettingsAction, saveTemplateAction } from "./actions";
+import { fmtDate } from "@/clinical-engine/format";
+import { todayAR } from "@/server/clinical/today";
+import {
+  removeBedsAction,
+  saveBedsAction,
+  saveFinanciersAction,
+  saveProtocolAction,
+  saveSettingsAction,
+  saveTemplateAction,
+} from "./actions";
 import { Select } from "@/components/ui/select";
 
 export const metadata = { title: "Configuración · NeoSalud" };
@@ -28,6 +37,7 @@ export default async function ConfigPage() {
     }),
   ]);
   const exampleFin = await prisma.financier.count({ where: { example: true, active: true } });
+  const today = todayAR();
   const incidences = kaiserIncidences(settings.kaiserVersion);
   const fmt = (n: number) => n.toLocaleString("es-AR");
 
@@ -113,45 +123,93 @@ export default async function ConfigPage() {
         <section className="panel">
           <div className="panel-head">
             <div>
-              <h2 className="panel-title">Niveles de cuidado y cunas</h2>
+              <h2 className="panel-title">Niveles de cuidado y camas</h2>
               <p className="panel-sub">
-                Las cunas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es
+                Las camas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es
                 aparte y puede indicarse en cualquier nivel
               </p>
             </div>
           </div>
           <div className="panel-body">
-            <ConfigForm action={saveSectorsAction} canEdit={canEdit}>
+            <ConfigForm action={saveBedsAction} canEdit={canEdit} submitLabel="Guardar camas">
               <div className="form-grid">
                 <div className="field">
-                  <label htmlFor="inst-beds">Cunas del servicio</label>
+                  <label htmlFor="inst-beds">Camas operativas</label>
                   <input
+                    key={settings.serviceBeds}
                     className="input num"
                     id="inst-beds"
-                    name="serviceBeds"
+                    name="beds"
                     type="number"
-                    min={1}
+                    min={0}
                     max={80}
                     defaultValue={settings.serviceBeds}
                   />
                   <span className="field-hint">
+                    Las que se pueden usar de verdad, con personal y equipo.{" "}
                     {occupancy.reduce((n, o) => n + o._count, 0)} internados hoy
                   </span>
                 </div>
-                <div className="field field-wide">
-                  <label htmlFor="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
+                <div className="field">
+                  <label htmlFor="inst-beds-from">Vigentes desde</label>
                   <input
                     className="input"
-                    id="inst-protocol"
-                    name="levelProtocol"
-                    type="url"
-                    defaultValue={settings.levelProtocol ?? ""}
-                    placeholder="https://…"
+                    id="inst-beds-from"
+                    name="from"
+                    type="date"
+                    max={today}
+                    defaultValue={today}
                   />
-                  <span className="field-hint">
-                    Si se carga, «Ver protocolo» ofrece además abrir el documento completo
-                  </span>
+                  <span className="field-hint">Para un mes pasado, poné su primer día</span>
                 </div>
+              </div>
+            </ConfigForm>
+            <p className="beds-title mt-3">
+              Camas operativas por fecha <span>(el tablero calcula la ocupación con esto)</span>
+            </p>
+            <ul className="beds-list">
+              {settings.beds.map((b) => (
+                <li key={b.from ?? "inicio"}>
+                  <strong className="num">{b.beds}</strong> {b.beds === 1 ? "cama" : "camas"}{" "}
+                  {b.from
+                    ? `desde el ${fmtDate(b.from)}`
+                    : settings.beds.length > 1
+                      ? "al principio"
+                      : "en todo el período"}
+                  {canEdit && b.from && (
+                    <form action={removeBedsAction} className="inline">
+                      <input type="hidden" name="from" value={b.from} />{" "}
+                      <button
+                        className="link-btn"
+                        type="submit"
+                        aria-label={`Quitar el cambio del ${fmtDate(b.from)}`}
+                      >
+                        Quitar
+                      </button>
+                    </form>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <ConfigForm
+              action={saveProtocolAction}
+              canEdit={canEdit}
+              className="mt-3"
+              submitLabel="Guardar enlace"
+            >
+              <div className="field">
+                <label htmlFor="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
+                <input
+                  className="input"
+                  id="inst-protocol"
+                  name="levelProtocol"
+                  type="url"
+                  defaultValue={settings.levelProtocol ?? ""}
+                  placeholder="https://…"
+                />
+                <span className="field-hint">
+                  Si se carga, «Ver protocolo» ofrece además abrir el documento completo
+                </span>
               </div>
             </ConfigForm>
             <div className="table-wrap" style={{ marginTop: 14 }}>

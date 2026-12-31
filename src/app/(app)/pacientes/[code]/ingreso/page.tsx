@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdmissionForm } from "@/components/admission/admission-form";
 import { PatientFrame } from "@/components/clinical/patient-frame";
+import { indicationsSection } from "@/clinical-engine/drafts";
 import { hasPermission, requirePagePermission } from "@/server/access";
 import { loadAdmissions, META_SECTION, type MetaData } from "@/server/clinical/record";
 import { documentHistory } from "@/server/clinical/documents";
@@ -15,11 +16,13 @@ export default async function IngresoPage({ params }: { params: Promise<{ code: 
   const code = decodeURIComponent((await params).code);
   const [a] = await loadAdmissions(prisma, { code });
   if (!a) notFound();
-  const [settings, financiers, templates, history] = await Promise.all([
+  const [settings, financiers, templates, history, edited, canSign] = await Promise.all([
     getSettings(prisma),
     financiersByKind(prisma),
     listTemplates(prisma, true),
     documentHistory(prisma, a.id, "admission"),
+    prisma.indicationSheet.findUnique({ where: { admissionId: a.id }, select: { blocks: true } }),
+    hasPermission(session, "signDocuments"),
   ]);
   const toDoc = (d: (typeof history)[number]) => ({
     ...d,
@@ -40,6 +43,11 @@ export default async function IngresoPage({ params }: { params: Promise<{ code: 
         institution={{ kaiserVersion: settings.kaiserVersion, eosIncidence: settings.eosIncidence }}
         canEdit={await hasPermission(session, "editClinical")}
         signed={current?.status === "validated"}
+        sheet={{
+          institution: settings.name,
+          ready: Boolean(edited?.blocks || (current && indicationsSection(current.body))),
+          canEdit: canSign && ["hospitalizado", "ingreso_incompleto"].includes(a.record.status),
+        }}
         draft={{
           fullName: a.record.fullName,
           today: todayAR(),
@@ -56,7 +64,7 @@ export default async function IngresoPage({ params }: { params: Promise<{ code: 
             active: t.active,
             example: t.example,
           })),
-          canSign: await hasPermission(session, "signDocuments"),
+          canSign,
         }}
       />
     </PatientFrame>

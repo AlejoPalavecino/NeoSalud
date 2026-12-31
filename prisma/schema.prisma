@@ -214,14 +214,15 @@ model Admission {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
-  patient   Patient            @relation(fields: [patientId], references: [id])
-  sector    Sector?            @relation(fields: [sectorId], references: [id])
-  sections  RecordSection[]
-  events    ClinicalEvent[]
-  stays     SectorStay[]
-  documents ClinicalDocument[]
+  patient         Patient            @relation(fields: [patientId], references: [id])
+  sector          Sector?            @relation(fields: [sectorId], references: [id])
+  sections        RecordSection[]
+  events          ClinicalEvent[]
+  stays           SectorStay[]
+  documents       ClinicalDocument[]
+  indicationSheet IndicationSheet?
   /// Recepción desde la que se internó (Recepciones → «Internar»).
-  reception Reception?
+  reception       Reception?
 
   @@index([status])
   @@index([admitDate])
@@ -240,10 +241,10 @@ model ReceptionCounter {
 /// se interne o no. Los datos se validan con el esquema de la ficha y se podan como ella. «Internar»
 /// crea la internación con estos datos, que en la ficha quedan leídos («tomados de Recepciones»).
 model Reception {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String    @id @default(uuid()) @db.Uuid
   /// REC-AAAA-NNNN
-  code        String   @unique
-  birthDate   DateTime @db.Date
+  code        String    @unique
+  birthDate   DateTime  @db.Date
   /// HH:MM
   birthTime   String?
   /// Campos de la recepción (claves del esquema: madre, sexo, EG, peso, parto, Apgar, reanimación).
@@ -254,13 +255,21 @@ model Reception {
   levelId     String?
   receivedBy  String?
   /// formulario | foto (transcripta de la foto de la planilla).
-  source      String   @default("formulario")
+  source      String    @default("formulario")
+  /// De dónde salieron las fotos transcriptas: libro de partos, carnet perinatal o cartilla (docs/17
+  /// PED-64). Las fotos no se guardan: solo el origen y cuántas hojas eran.
+  photoOrigin String?
+  photoPages  Int?
+  /// Estado a los 28 días respondido por el equipo: Vivo o Fallecido. Null = sin responder (docs/17 PED-66).
+  status28    String?
+  /// Fecha del fallecimiento (solo con status28 = Fallecido).
+  deathDate   DateTime? @db.Date
   /// Internación creada con «Internar» (una sola por recepción).
-  admissionId String?  @unique @db.Uuid
-  version     Int      @default(1)
-  createdById String?  @db.Uuid
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  admissionId String?   @unique @db.Uuid
+  version     Int       @default(1)
+  createdById String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   level     Sector?    @relation(fields: [levelId], references: [id])
   admission Admission? @relation(fields: [admissionId], references: [id], onDelete: SetNull)
@@ -359,6 +368,24 @@ model ClinicalDocument {
   @@map("clinical_documents")
 }
 
+/// Hoja de indicaciones editada (docs/17 PED-59). Nace de la sección 6 del ingreso y se guarda aparte: el
+/// texto del ingreso no cambia. Sin fila, o con «blocks» en null, la hoja es la que sale del ingreso.
+model IndicationSheet {
+  admissionId String   @id @db.Uuid
+  /// Renglones por bloque; null = se volvieron a traer los del ingreso.
+  blocks      Json?
+  /// Sección 6 de la que salió, para avisar si el ingreso cambia después.
+  source      String
+  /// Control de concurrencia optimista: se incrementa en cada guardado.
+  version     Int      @default(1)
+  updatedAt   DateTime @updatedAt
+  updatedById String?  @db.Uuid
+
+  admission Admission @relation(fields: [admissionId], references: [id], onDelete: Cascade)
+
+  @@map("indication_sheets")
+}
+
 /// Parámetros del servicio (una sola fila): institución, incidencia local para Kaiser, etc.
 model InstitutionSettings {
   id             Int     @id @default(1)
@@ -367,12 +394,22 @@ model InstitutionSettings {
   /// Incidencia local de sepsis precoz por 1.000 nacidos vivos. Null = sin configurar (Kaiser no calcula).
   eosIncidence   Float?
   sessionIdleMin Int     @default(30)
-  /// Cunas del servicio, intercambiables entre niveles (médico, 03/12/2026). Sobreocupación avisa, no bloquea.
+  /// Camas del servicio, intercambiables entre niveles (médico, 03/12/2026). Sobreocupación avisa, no
+  /// bloquea. Es la cantidad del principio: los cambios con fecha están en BedPeriod (docs/17 PED-66).
   serviceBeds    Int     @default(12)
   /// Enlace opcional al protocolo de categorización por niveles («Ver protocolo» junto al selector).
   levelProtocol  String?
 
   @@map("institution_settings")
+}
+
+/// Cambios de las camas operativas, cada uno con la fecha desde la que rige (docs/17 PED-66). La ocupación
+/// del Tablero usa las camas de cada día; las vigentes hoy son las del último cambio.
+model BedPeriod {
+  startsOn DateTime @id @db.Date
+  beds     Int
+
+  @@map("bed_periods")
 }
 
 /// Permisos por rol ajustados por la jefatura (si no hay fila, vale la matriz por defecto del código).

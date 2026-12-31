@@ -9,6 +9,11 @@
   const CATALOGS = window.NEOSALUD_CATALOGS;
   const DOCV = window.NEOSALUD_DOCVIEW;
   const XLSX = window.NEOSALUD_XLSX;
+  const SHEET = window.NEOSALUD_SHEET;
+  const INDICATORS = window.NEOSALUD_INDICATORS;
+  const DASHBOARD = window.NEOSALUD_DASHBOARD;
+  // Nombres anteriores de los orígenes de la foto (docs/17 PED-64). Se usa al preparar el estado guardado.
+  const REC_ORIGIN_NAMES = { "Cartilla individual": "Cartilla de sala de partos", "Carnet perinatal": "Carnet perinatal online" };
   const GROWTH = window.NEOSALUD_GROWTH;
   const STORAGE_KEY = "neosalud.maqueta.v1";
 
@@ -113,6 +118,7 @@
     if (!st.catalogs) st.catalogs = CATALOGS.seed();
     if (!st.kaiserVersion) st.kaiserVersion = "2024";
     if (!Number(st.serviceBeds)) st.serviceBeds = DATA.SERVICE_BEDS;
+    if (!Array.isArray(st.bedHistory)) st.bedHistory = [{ from: "", beds: Number(st.serviceBeds) }]; // docs/17 PED-66
     if (!Array.isArray(st.receptions)) st.receptions = null; // se genera al final, con los pacientes ya preparados
     if (st.levelProtocol === undefined) st.levelProtocol = "";
     // docs/15 PED-49. null = Jefatura lo quitó: no se vuelve a poner.
@@ -130,7 +136,16 @@
     upgradeScreening(st);
     plainAdmissionDiagnoses(st);
     conciseEpicrises(st);
-    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, (st.users || []).filter((u) => u.roleId !== "obstetricia" && /^(Dra?\.)/.test(u.name)).map((u) => u.name));
+    codesAfterName(st);
+    demoAdditions(st);
+    const doctors = (st.users || []).filter((u) => u.roleId !== "obstetricia" && /^(Dra?\.)/.test(u.name)).map((u) => u.name);
+    if (!st.receptions) st.receptions = window.NEOSALUD_COHORT.generateReceptions(st.patients, doctors);
+    if (!st.receptionHistory) {
+      const has = new Set(st.receptions.map((r) => r.patientId).filter(Boolean));
+      st.receptions = st.receptions.concat(window.NEOSALUD_COHORT.generateReceptionHistory(st.patients, doctors).filter((r) => !r.patientId || !has.has(r.patientId)));
+      st.receptionHistory = true;
+    }
+    st.receptions.forEach((r) => { if (REC_ORIGIN_NAMES[r.photoOrigin]) r.photoOrigin = REC_ORIGIN_NAMES[r.photoOrigin]; });
     return st;
   }
 
@@ -143,22 +158,23 @@
       const stale = t.id === "tpl-icter" ? t.text === DATA.EXAMPLE_ICTER_TEXT : t.example && DATA.EXAMPLE_TEMPLATE_FIRST_LINES[t.id] === first(t);
       return fresh && stale ? Object.assign({}, fresh, { name: t.name === "Ictericia" ? fresh.name : t.name, active: t.active }) : t;
     });
-    // docs/14 PED-38 y PED-39: los bloques toman las modalidades nuevas e Ictericia pasa a modelo. El
-    // texto que el servicio haya editado se respeta.
-    const OLD_VNI = "Soporte respiratorio · VNI:";
+    // docs/14 PED-39 y docs/17 PED-61: los encabezados anteriores de VNI pasan al bloque único e Ictericia
+    // pasa a modelo. El texto que el servicio haya editado se respeta.
+    const OLD_VNI = ["Soporte respiratorio · VNI:", "Soporte respiratorio · CPAP:"];
     st.indicationTemplates = st.indicationTemplates.map((t) => {
       const fresh = DATA.INDICATION_TEMPLATES.find((x) => x.id === t.id);
       if (!fresh) return t;
-      if (t.id === "tpl-resp-vni" && first(t) === OLD_VNI) {
+      if (t.id === "tpl-resp-vni" && OLD_VNI.includes(first(t))) {
         const untouched = String(t.text).split("\n").slice(1).join("\n") === fresh.text.split("\n").slice(1).join("\n");
-        return Object.assign({}, untouched ? fresh : t, { name: fresh.name, modalities: fresh.modalities, active: t.active,
-          text: untouched ? fresh.text : String(t.text).replace(OLD_VNI, fresh.text.split("\n")[0]) });
+        return Object.assign({}, untouched ? fresh : t, { name: fresh.name, modalities: fresh.modalities, confirm: false, active: t.active,
+          text: untouched ? fresh.text : String(t.text).replace(first(t), fresh.text.split("\n")[0]) });
       }
       if (t.id === "tpl-resp-vmi" && (t.modalities || []).includes("VAFO")) return Object.assign({}, t, { modalities: fresh.modalities, name: t.name === "Respiratorio · VMI" ? fresh.name : t.name });
       if (t.id === "tpl-icter" && (t.kind === "addon" || !t.onlyLevels)) return Object.assign({}, t, { kind: "base", onlyLevels: fresh.onlyLevels, name: t.name === "Ictericia" ? fresh.name : t.name });
       return t;
     });
     retireHalo(st);
+    retireRespBlocks(st);
     const respAt = st.indicationTemplates.findIndex((t) => t.id === "tpl-resp");
     const missing = DATA.INDICATION_TEMPLATES.filter((t) => t.kind === "resp-block" && !st.indicationTemplates.some((x) => x.id === t.id)).map((t) => Object.assign({}, t));
     if (missing.length) st.indicationTemplates.splice(respAt >= 0 ? respAt + 1 : st.indicationTemplates.length, 0, ...missing);
@@ -205,6 +221,31 @@
       if (snap && snap.indicationRespBlock === HALO) snap.indicationRespBlock = "";
       (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Halo en desuso",
         target: `${p.id} (${p.fullName})`, detail: "Se quitó «Halo» del soporte a indicar" });
+    });
+  }
+
+  // docs/17 PED-61: «CPAP ciclado (NIPPV)» se une a VNI y alta frecuencia deja de ofrecerse. Si el servicio
+  // había editado alguno de los dos textos, queda copiado en la auditoría.
+  function retireRespBlocks(st) {
+    const GONE = {
+      "tpl-resp-nippv": { to: "tpl-resp-vni", name: "CPAP ciclado (NIPPV)", text: "Soporte respiratorio · CPAP ciclado (NIPPV):\nCPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo." },
+      "tpl-resp-vafo": { to: "", name: "Alta frecuencia (VAFO)", text: "Soporte respiratorio · Alta frecuencia (VAFO):\nParámetros: _____." }
+    };
+    const log = (action, target, detail) => (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action, target, detail });
+    st.indicationTemplates = st.indicationTemplates.filter((t) => {
+      const g = GONE[t.id];
+      if (g && String(t.text).trim() !== g.text) log("Bloque respiratorio retirado", g.name, `Tenía un texto editado: ${String(t.text).replace(/\n/g, " / ")}`);
+      return !g;
+    });
+    st.patients.forEach((p) => {
+      const a = p.admission || {};
+      const g = GONE[a.indicationRespBlock];
+      if (!g) return;
+      const was = a.indicationRespBlock;
+      a.indicationRespBlock = g.to;
+      const snap = p.admissionDraft && p.admissionDraft.snapshot;
+      if (snap && snap.indicationRespBlock === was) snap.indicationRespBlock = g.to;
+      log("Soporte a indicar", `${p.id} (${p.fullName})`, g.to ? `«${g.name}» → «VNI (CPAP / NIPPV)»` : `Se quitó «${g.name}» del soporte a indicar`);
     });
   }
 
@@ -277,6 +318,47 @@
       dr.snapshot = ENG.epicrisisSnapshot(p);
       (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Epicrisis concisa",
         target: `${p.id} (${p.fullName})`, detail: dr.validated ? "Epicrisis de ejemplo rearmada solo con lo positivo" : "Borrador sin editar rearmado solo con lo positivo" });
+    });
+  }
+
+  // Datos nuevos de los pacientes ficticios (docs/17) en una maqueta ya guardada. Solo en los que trae la
+  // demo y donde no hay respuesta; a los pacientes cargados por el servicio no se les agrega nada.
+  function demoAdditions(st) {
+    const missing = st.patients.filter((p) => p.admission && p.admission.caseNumber === undefined);
+    if (!missing.length) return;
+    const seeds = DATA.createSeedState().patients;
+    missing.forEach((p) => {
+      const seed = seeds.find((x) => x.id === p.id && x.fullName === p.fullName && x.birthDate === p.birthDate);
+      if (!seed) return;
+      ["caseNumber", "readmission"].forEach((k) => { if (p.admission[k] === undefined && seed.admission[k] !== undefined) p.admission[k] = seed.admission[k]; });
+      (p.hosp.cardioEvents || []).forEach((r) => {
+        const s = (seed.hosp.cardioEvents || []).find((x) => x.id === r.id && x.date === r.date);
+        if (s && s.dvaEnd && r.dvaEnd === undefined && r.dva === "Sí") r.dvaEnd = s.dvaEnd;
+      });
+    });
+  }
+
+  // docs/17 PED-62: en las epicrisis el código va después del nombre y entre paréntesis. Se cambia en los
+  // borradores (lo editado a mano se conserva) y en las firmadas que trae la demo sin tocar; una firmada
+  // por el servicio queda como se firmó.
+  function codesAfterName(st) {
+    const swap = (text) => DATA.CIE10_CATALOG.reduce((t, d) => t.split(`${d.code} - ${d.label}`).join(`${d.label} (CIE-10 ${d.code})`), String(text || ""))
+      .replace(/^((?:11\. )?DIAGNÓSTICOS DE EGRESO|\d+\. DIAGNÓSTICOS DE EGRESO) \(CIE-10\)$/m, "$1");
+    let seeds = null;
+    st.patients.forEach((p) => {
+      const dr = p.epicrisisDraft;
+      if (!dr || !dr.text) return;
+      const next = swap(dr.text);
+      if (next === dr.text) return;
+      if (dr.validated) {
+        seeds = seeds || DATA.createSeedState().patients;
+        const seed = seeds.find((x) => x.id === p.id && x.fullName === p.fullName && x.epicrisisDraft.validated && x.epicrisisDraft.validatedAt === dr.validatedAt && x.epicrisisDraft.validatedBy === dr.validatedBy);
+        if (!seed || dr.text !== dr.generatedText || (dr.versions || []).length) return;
+      }
+      dr.text = next;
+      if (dr.generatedText) dr.generatedText = swap(dr.generatedText);
+      (st.auditLog || (st.auditLog = [])).unshift({ ts: nowStamp(), user: "Sistema", role: "Actualización de la maqueta", action: "Códigos después del diagnóstico",
+        target: `${p.id} (${p.fullName})`, detail: "CIE-10 entre paréntesis, después del nombre" });
     });
   }
 
@@ -439,6 +521,7 @@
       file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
       upload: '<path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
       chart: '<path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/>',
+      gauge: '<path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.2"/>',
       download: '<path d="M12 4v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
       settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
     };
@@ -499,8 +582,10 @@
     ddClose(false);
     dropRecPhoto();
     document.getElementById("modal-backdrop").hidden = true;
-    document.querySelector(".modal-dialog")?.classList.remove("modal-wide");
+    document.querySelector(".modal-dialog")?.classList.remove("modal-wide", "modal-sheet");
     ui.recDraft = null;
+    ui.sheetReset = false;
+    if (ui.sheetDirty) { ui.sheetDirty = false; render(); } // el panel del ingreso muestra quién la editó
   }
 
   function renderNav() {
@@ -515,6 +600,7 @@
       { id: "ingresos", label: "Ingreso", icon: "clipboard", count: unsignedAdm || null, hint: "ingresos sin firmar" },
       { id: "he", label: "Hospitalización y epicrisis", icon: "activity", count: null },
       { id: "importar", label: "Importar datos", icon: "upload", count: pendingImport || null, hint: "filas por revisar" },
+      { id: "tablero", label: "Tablero", icon: "gauge", count: null },
       { id: "estadisticas", label: "Estadísticas", icon: "chart", count: null },
       { id: "exportacion", label: "Exportar", icon: "download", count: null },
       { id: "configuracion", label: "Configuración", icon: "settings", count: null },
@@ -548,6 +634,7 @@
       ingresos: "Ingreso",
       he: "Hospitalización y epicrisis",
       importar: "Importar datos",
+      tablero: "Tablero",
       estadisticas: "Estadísticas",
       exportacion: "Exportar",
       configuracion: "Configuración",
@@ -596,7 +683,7 @@
           ${arrestButtonHtml(p)}
           ${historyButtonHtml(p)}
         </div>
-        <p class="history-facts">${facts.map(esc).join(", ")} <span class="mono history-ids">${esc(p.id)}${p.hc ? `, ${esc(p.hc)}` : ""}</span></p>
+        <p class="history-facts">${facts.map(esc).join(", ")} <span class="mono history-ids">${esc(p.id)}${p.hc ? `, ${esc(p.hc)}` : ""}${p.admission.caseNumber ? `, caso ${esc(p.admission.caseNumber)}` : ""}</span></p>
         <nav class="hsteps" aria-label="Pasos de la internación">
           ${steps.map((s, i) => `
             <button class="hstep ${ui.route === s.route ? "is-current" : ""} hstep-${s.tone}" type="button" data-nav="${s.route}" ${ui.route === s.route ? 'aria-current="step"' : ""}>
@@ -837,30 +924,24 @@
     return `<div class="field${v === "" ? " is-empty" : ""}${wide}${rowStart}${branch}"><label for="${id}" id="${id}-lab">${mark}${esc(f.label)}${badge}</label>${control}${help}</div>`;
   }
 
-  // ===================== DECISIONES PENDIENTES (docs/15 §5 y docs/16 §4) =====================
-  // Mismo número que en esos documentos y en el mensaje al médico. Al resolverse una, se quita de esta
+  // ===================== DECISIONES PENDIENTES (docs/17 §5) =====================
+  // Mismo número que en ese documento y en el mensaje al médico. Al resolverse una, se quita de esta
   // lista y con eso desaparecen sus carteles.
   const DECISIONS = [
-    { n: 17, urgent: true, where: "Hoja de paro", text: "Survanta: ¿4 mL/kg (100 mg/kg) en cada dosis? Es la del prospecto; faltó decirnos cuál usan." },
-    { n: 18, urgent: true, where: "Hoja de paro", text: "Vasopresina: en un mensaje el rango es 0,0002 a 0,0012 y en otro «0.002 a 0.0012», que está al revés. Hoy muestra 0,0002 - 0,0012 UI/kg/min. ¿Es correcto?" },
-    { n: 23, urgent: true, where: "Hoja de paro", text: "Infusiones: en la respuesta dice «los 4 ml». ¿Son los 24 mL de la hoja? Hoy se calcula para 24." },
-    { n: 19, where: "Hoja de paro", text: "Decimales: va uno, como en la hoja de referencia, salvo en los volúmenes menores de 1 mL. Con uno solo, la adenosina de un bebé de 600 g diría 0 mL. ¿Está bien así?" },
-    { n: 20, where: "Ficha de ingreso › Descargar indicaciones", text: "«N.º caso» del Excel: ¿es la historia clínica u otro número? Hoy lleva la HC." },
-    { n: 21, where: "Ficha de ingreso › Indicaciones", text: "CPAP: ¿el renglón va con PIM, FR y Ti, o esos son solo de NIPPV? Hoy es el mismo en los dos, como lo mandaron." },
-    { n: 22, where: "Ficha de ingreso › Indicaciones", text: "Alta frecuencia: falta el texto. Hoy queda «_____» para completar." },
-    { n: 24, where: "Epicrisis", text: "Los códigos CIE-10 se sacaron del texto del ingreso. ¿Se sacan también de la epicrisis?" },
     { n: 26, where: "Epicrisis", text: "Lo contestado «No» tampoco sale (por ejemplo, convulsiones: No). Sí salen los resultados aunque sean normales: ecocardiograma, pesquisas, vacunas y serologías. El motivo de ingreso copia el ingreso firmado, con sus «No». ¿Está bien así?" },
     { n: 27, where: "Epicrisis › Descargar resumen de internación", text: "El resumen de internación, para el bebé que sigue internado, todavía marca lo que falta. ¿También va solo con lo positivo?" },
-    { n: 28, where: "Epicrisis › Indicaciones al alta", text: "Falta el texto que usa el servicio para las indicaciones al alta. El que está es de ejemplo." }
+    { n: 28, where: "Epicrisis › Indicaciones al alta", text: "Falta el texto que usa el servicio para las indicaciones al alta. El que está es de ejemplo." },
+    { n: 29, where: "Tablero y Estadísticas", text: "Microprematuro: se cuenta con menos de 26 semanas o menos de 750 g. ¿Uno de 750 g justos entra?" },
+    { n: 30, where: "Ficha de ingreso › Hoja de indicaciones", text: "Hoy hay una sola hoja, la del ingreso. ¿Quieren una por día, que arranque copiando la del día anterior?" },
+    { n: 31, where: "Ficha de ingreso › Hoja de indicaciones", text: "Cafeína: ¿por qué vía y cada cuántas horas sale? El texto del ingreso no lo dice y la hoja lo marca para completar." },
+    { n: 32, where: "Ficha de ingreso › N.º de caso", text: "N.º de caso: ¿quién lo asigna y en qué momento? Hoy se escribe a mano y puede quedar para después." },
+    { n: 33, where: "Configuración › Camas operativas", text: "¿Cuántas camas operativas tuvo el servicio en cada mes de 2026? La ocupación y el giro-cama dependen de ese número. Hoy hay 12 de ejemplo." },
+    { n: 34, where: "Recepciones › A los 28 días", text: "¿Quién averigua cómo está a los 28 días el bebé que se fue de alta? Sin ese dato, la mortalidad neonatal queda provisional." },
+    { n: 35, where: "Recepciones › Desde fotos", text: "Hoy las fotos se ven al lado del formulario y los datos se escriben a mano. Para que se lean solos hay que mandar la foto a un servicio externo. ¿El hospital lo autoriza?" }
   ];
   const DECISION_ASSETS = [];
   const pickDecisions = (ids) => DECISIONS.concat(DECISION_ASSETS).filter((d) => ids.includes(d.n));
   const decisionLabel = (d) => typeof d.n === "number" ? `Pregunta ${d.n}` : `Falta recibir ${d.n}`;
-  // Marca corta al lado del dato.
-  function decisionTag(...ids) {
-    const open = pickDecisions(ids);
-    return open.length ? ` <span class="decision-tag">Pendiente de decisión · ${typeof open[0].n !== "number" ? "falta recibir" : open.length > 1 ? "preguntas" : "pregunta"} ${open.map((d) => d.n).join(" y ")}</span>` : "";
-  }
   const decisionItems = (list, where) => `<ul>${list.map((d) => `<li><strong>${decisionLabel(d)}${d.urgent ? " · urgente" : ""}.</strong> ${esc(d.text)}${where ? ` <span class="decision-where">Está en: ${esc(d.where)}</span>` : ""}</li>`).join("")}</ul>`;
   // Cartel de la pantalla donde se ve cada decisión.
   function decisionNote(...ids) {
@@ -1087,7 +1168,6 @@
         <p class="field-hint" id="ind-resp-why">${plan.base && plan.fromLevel ? `Modelo propuesto por el nivel actual (${esc(sectorName(p.sector))}); tocá otro para cambiarlo. ` : ""}${esc(respNote)}</p>
         ${examples.length ? `<p class="field-hint"><span class="badge-confirm">A confirmar · texto pendiente del servicio</span> Texto de ejemplo en: ${esc(examples.join(", "))}. Se edita en Configuración.</p>` : ""}
         <span class="field-hint">Arma la sección de indicaciones del borrador (editable): modelo y después los complementos.</span>
-        ${decisionNote(21, 22)}
       </section>`;
   }
 
@@ -1204,7 +1284,6 @@
             ${canEdit && !admSigned ? `<button class="btn btn-secondary" type="button" id="btn-gen-adm-draft" ${ui.draftLoading === "admission" ? "disabled" : ""}>${ui.draftLoading === "admission" ? '<span class="spinner" aria-hidden="true"></span>Generando...' : "Generar borrador"}</button>` : ""}
             <button class="btn btn-secondary" type="button" id="btn-preview-adm-pdf" ${ui.draftLoading === "admission" ? "disabled" : ""}>Vista impresión</button>
             <button class="btn btn-secondary" type="button" id="btn-dl-adm" ${ui.draftLoading === "admission" || !p.admissionDraft.text ? "disabled" : ""}>Descargar ingreso</button>
-            <button class="btn btn-secondary" type="button" id="btn-dl-ind" ${ui.draftLoading === "admission" || !ENG.indicationsSheet(p) ? `disabled title="Necesita el ingreso con su sección «6. INDICACIONES»"` : ""}>Hoja de indicaciones</button>
             ${admSigned
               ? amendButtonHtml("admission", r)
               : `<button class="btn btn-primary" type="button" id="btn-sign-adm" ${!r.permissions.signDraft || ui.draftLoading === "admission" ? "disabled" : ""}>Validar ingreso</button>`}
@@ -1266,6 +1345,7 @@
           </div>
         </div>
       </section>
+      ${sheetPanelHtml(p)}
     `;
   }
 
@@ -2088,7 +2168,7 @@
     const withMissing = active.filter((p) => coreMissingFields(p).length);
 
     const q = fold(ui.unitSearch || "");
-    const matches = (p) => !q || fold(`${p.fullName} ${p.id} ${p.hc} ${p.motherName} ${p.motherDni}`).includes(q);
+    const matches = (p) => !q || fold(`${p.fullName} ${p.id} ${p.hc} ${p.admission.caseNumber || ""} ${p.motherName} ${p.motherDni}`).includes(q);
     const cunaHtml = (p) => {
       const issue = patientIssues(p)[0];
       const dol = dayOfLife(p);
@@ -2287,7 +2367,8 @@
   // ===================== RECEPCIONES (PED-06) =====================
   // Libro de recepción de nacimientos: todos los recién nacidos recibidos, se internen o no.
   // Se carga con un formulario corto o transcribiendo a mano la foto de la planilla. Sin lectura
-  // automática: en esta etapa no hay IA (docs/14). La foto vive solo en la pantalla: no se guarda.
+  // automática: en esta etapa no hay IA (docs/14). Las fotos viven solo en la pantalla: no se guardan.
+  // Son hasta dos porque el libro y la cartilla ocupan dos hojas (docs/17 PED-64).
   const REC_DESTINATIONS = ["Internación conjunta", "Neonatología", "Derivado a otra institución", "Fallecido en sala de partos"];
 
   function fromReception(p, key) {
@@ -2296,7 +2377,48 @@
     return (state.receptions || []).find((r) => r.id === link.id) || null;
   }
 
-  const REC_PHOTO_ORIGINS = ["Cartilla individual", "Libro de partos", "Carnet perinatal"]; // docs/15 PED-56
+  const REC_PHOTO_ORIGINS = ["Libro de partos", "Carnet perinatal online", "Cartilla de sala de partos"]; // docs/17 PED-64
+  const REC_ORIGIN_HINT = {
+    "Libro de partos": "Es el más completo. Ocupa dos páginas: sacá una foto de cada una. Al ampliar, buscá el mismo renglón en las dos: pueden estar un poco corridos.",
+    "Carnet perinatal online": "Podés cargar una captura de pantalla.",
+    "Cartilla de sala de partos": "Son dos hojas: sacá una foto de cada una."
+  };
+  const REC_PERIODS = [["30", "Últimos 30 días"], ["90", "Últimos 90 días"], ["all", "Todas las cargadas"]];
+
+  // Estado a los 28 días de los nacidos acá (docs/17 PED-66). Sale de lo que la app ya sabe; si no
+  // alcanza, se responde a mano. Lo no averiguado queda sin responder.
+  function recStatus28(rec) { return INDICATORS.status28(rec, rec.patientId ? INDICATORS.lastEpisode(state.patients, state.patients.find((p) => p.id === rec.patientId)) : null, serviceToday()); }
+  function recStatus28Html(rec, canAdd) {
+    const s = recStatus28(rec);
+    const label = s.state === "pending" ? `Los cumple el ${ENG.fmtDate(s.due)}` : s.state === "alive" ? "Vivo" : s.state === "dead" ? `Falleció${s.age === null ? "" : ` a los ${s.age} ${s.age === 1 ? "día" : "días"}`}` : "Sin responder";
+    const manual = canAdd && !s.derived;
+    return manual ? `<button class="btn btn-ghost btn-sm" type="button" data-rec-28="${esc(rec.id)}" aria-label="Estado a los 28 días: ${esc(label)}. Cambiar">${esc(label)}</button>` : esc(label);
+  }
+  function openStatus28Modal(rec) {
+    const s = rec.status28 || {};
+    ui.rec28 = rec.id;
+    openModal("Estado a los 28 días", `
+      <p class="field-hint" style="margin:0 0 12px">RN de ${esc(rec.f.motherName || "madre sin consignar")}, del ${esc(ENG.fmtDate(rec.date))}. Se usa para la mortalidad neonatal del hospital. Si no se sabe, dejalo «Sin responder».</p>
+      <div class="form-grid">
+        <div class="field"><label for="r28-state">¿Cómo está?</label><select class="select" id="r28-state"><option value="">Sin responder</option>${["Vivo", "Fallecido"].map((o) => `<option ${o === s.state ? "selected" : ""}>${o}</option>`).join("")}</select></div>
+        <div class="field" id="r28-date-box" ${s.state === "Fallecido" ? "" : "hidden"}><label for="r28-date">Fecha del fallecimiento <span class="req">*</span></label><input class="input" id="r28-date" type="date" min="${esc(rec.date)}" max="${ENG.latestToday()}" value="${esc(s.deathDate || "")}" /></div>
+      </div>`,
+      `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button><button class="btn btn-primary" type="button" id="r28-save">Guardar</button>`);
+  }
+  function saveStatus28() {
+    const rec = (state.receptions || []).find((r) => r.id === ui.rec28);
+    if (!rec || !activeRole().permissions.receptions) return;
+    const st28 = document.getElementById("r28-state").value;
+    const deathDate = st28 === "Fallecido" ? document.getElementById("r28-date").value : "";
+    if (st28 === "Fallecido" && !(deathDate >= rec.date && deathDate <= ENG.latestToday())) { toast("Cargá la fecha del fallecimiento, entre el nacimiento y hoy."); return; }
+    const before = rec.status28 ? rec.status28.state : "Sin responder";
+    if (st28) rec.status28 = Object.assign({ state: st28, by: activeRole().name }, deathDate ? { deathDate } : {});
+    else delete rec.status28;
+    saveState();
+    logAudit("Estado a los 28 días", rec.id, `${before} → ${st28 || "Sin responder"}${deathDate ? ` (${ENG.fmtDate(deathDate)})` : ""}`);
+    closeModal();
+    render();
+  }
 
   function recFields() {
     return COHORT.REC_PATIENT_KEYS.concat(COHORT.REC_KEYS).map((k) => SCHEMA.FIELD_BY_KEY[k]).filter(Boolean);
@@ -2322,7 +2444,9 @@
     const r = activeRole();
     const canAdd = r.permissions.receptions;
     const clinical = r.permissions.viewClinical;
-    const all = state.receptions || [];
+    const period = ui.recPeriod || "30";
+    const since = period === "all" ? "" : daysBefore(serviceToday(), Number(period));
+    const all = (state.receptions || []).filter((x) => x.date >= since);
     const q = fold(ui.recSearch || "");
     const dest = ui.recDest || "all";
     const list = all.filter((x) => (dest === "all" || x.destination === dest)
@@ -2348,7 +2472,7 @@
         </div>
       </div>
       <div class="kpis">
-        ${recKpi("Nacimientos recibidos", n, "Últimos 30 días")}
+        ${recKpi("Nacimientos recibidos", n, REC_PERIODS.find(([k]) => k === period)[1])}
         ${recKpi("Reanimación", `${pct(resus)} %`, `${resus} de ${n}`)}
         ${recKpi("Internados en Neo", `${pct(toNeo)} %`, `${toNeo} de ${n}`)}
         ${recKpi("Prematuros (< 37 sem)", preterm, `${lbw} con menos de 2.500 g`)}
@@ -2358,6 +2482,7 @@
           <div><h2 class="panel-title">Nacimientos</h2><p class="panel-sub">${list.length} de ${n} · de lo más reciente a lo más antiguo</p></div>
           <div class="rec-filters">
             <input class="input" id="rec-search" type="search" placeholder="Buscar por madre, DNI o quién recibió" value="${esc(ui.recSearch || "")}" aria-label="Buscar recepción" />
+            <select class="select" id="rec-period" aria-label="Período">${REC_PERIODS.map(([k, l]) => `<option value="${k}" ${k === period ? "selected" : ""}>${l}</option>`).join("")}</select>
             <select class="select" id="rec-dest" aria-label="Filtrar por destino">
               <option value="all">Todos los destinos</option>
               ${REC_DESTINATIONS.map((d) => `<option ${d === dest ? "selected" : ""}>${esc(d)}</option>`).join("")}
@@ -2366,8 +2491,8 @@
         </div>
         <div class="panel-body tight">
           <div class="table-wrap">
-            <table class="clinical-table">
-              <thead><tr><th>Fecha y hora</th><th>Madre</th><th>Sexo</th><th>EG</th><th>Peso</th><th>Apgar</th><th>Reanimación</th><th>Destino</th><th>Recibió</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+            <table class="clinical-table rec-table">
+              <thead><tr><th>Fecha y hora</th><th>Madre</th><th>Sexo</th><th>EG</th><th>Peso</th><th>Apgar</th><th>Reanimación</th><th>Destino</th><th>A los 28 días</th><th>Recibió</th><th><span class="sr-only">Acciones</span></th></tr></thead>
               <tbody>
                 ${list.map((x) => {
                   const p = x.patientId ? state.patients.find((pp) => pp.id === x.patientId) : null;
@@ -2379,7 +2504,7 @@
                       ? `<button class="btn btn-secondary btn-sm" type="button" data-rec-admit="${esc(x.id)}">Internar</button>`
                       : "";
                   return `<tr>
-                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? `<div class="field-hint" title="Transcripta de la foto">Foto${x.photoOrigin ? `: ${esc(x.photoOrigin.toLowerCase())}` : ""}</div>` : ""}</td>
+                    <td class="mono">${esc(ENG.fmtDate(x.date))} ${esc(x.time || "")}${x.source === "foto" ? `<div class="field-hint" title="Transcripta de la foto">Foto${x.photoOrigin ? `: ${esc(x.photoOrigin.toLowerCase())}${x.photoPages === 2 ? ", dos hojas" : ""}` : ""}</div>` : ""}</td>
                     <td>${esc(x.f.motherName || "—")}</td>
                     <td>${esc(recDisplay(x, "sex"))}</td>
                     <td class="num">${esc(ENG.fmtGa(x.f.gaWeeks, x.f.gaDays, "—"))}</td>
@@ -2387,10 +2512,11 @@
                     <td class="num">${esc(`${x.f.apgar1 === "" ? "—" : x.f.apgar1} / ${x.f.apgar5 === "" ? "—" : x.f.apgar5}`)}</td>
                     <td>${esc(recDisplay(x, "resuscitation"))}</td>
                     <td>${esc(x.destination || "—")}${x.level ? ` · ${esc(sectorName(x.level))}` : ""}</td>
+                    <td>${recStatus28Html(x, canAdd)}</td>
                     <td>${esc(x.receivedBy || "—")}${x.loadedBy && x.loadedBy !== x.receivedBy ? `<div class="field-hint">Cargó ${esc(x.loadedBy)}</div>` : ""}</td>
                     <td>${action}</td>
                   </tr>`;
-                }).join("") || `<tr><td colspan="10" class="empty-state">No hay recepciones con ese filtro.</td></tr>`}
+                }).join("") || `<tr><td colspan="11" class="empty-state">No hay recepciones con ese filtro.</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -2441,24 +2567,27 @@
         <div class="field"><label for="rec-by">Recibió</label><input class="input" id="rec-by" value="${esc(extra.receivedBy || "")}" /></div>
       </div>`;
     return withPhoto
-      ? `<div class="banner banner-warn" style="margin-bottom:12px"><div><strong>La aplicación no lee la foto.</strong> Sirve para tenerla al lado mientras pasás los datos al formulario. Queda solo en esta ventana: no se guarda ni se envía.</div></div>
+      ? `<div class="banner banner-warn" style="margin-bottom:12px"><div><strong>La aplicación no lee las fotos.</strong> Sirven para tenerlas al lado mientras pasás los datos al formulario. Quedan solo en esta ventana: no se guardan ni se envían.</div></div>
          <div class="rec-photo-split"><div>
-           <div class="field"><label for="rec-origin">¿De dónde es la foto? <span class="req">*</span></label><select class="select" id="rec-origin"><option value="">Elegir</option>${REC_PHOTO_ORIGINS.map((o) => `<option ${o === extra.photoOrigin ? "selected" : ""}>${esc(o)}</option>`).join("")}</select></div>
+           <div class="field"><label for="rec-origin">¿De dónde son las fotos? <span class="req">*</span></label><select class="select" id="rec-origin" data-rextra="photoOrigin"><option value="">Elegir</option>${REC_PHOTO_ORIGINS.map((o) => `<option ${o === extra.photoOrigin ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>${REC_ORIGIN_HINT[extra.photoOrigin] ? `<span class="field-hint">${REC_ORIGIN_HINT[extra.photoOrigin]}</span>` : ""}</div>
            ${recPhotoHtml()}</div><div>${form}</div></div>`
       : `<p class="field-hint" style="margin:0 0 12px">Lo que no completes queda «Sin responder». ${canAdmit() ? "Con destino Neonatología, «Internar» abre el ingreso con estos datos." : "Con destino Neonatología, lo interna el equipo de Neonatología con estos datos."}</p>${form}`;
   }
 
+  // ui.recPhotos = [hoja 1, hoja 2], cada una { url, zoom } o null.
+  const recPhotos = () => ui.recPhotos || (ui.recPhotos = [null, null]);
   function recPhotoHtml() {
-    const pick = (label, extra) => `<label class="btn btn-secondary btn-sm file-btn">${label}<input type="file" accept="image/*" ${extra} data-rec-photo /></label>`;
-    return `<div class="rec-photo-actions">${pick("Tomar foto", 'capture="environment"')}${pick("Elegir imagen", "")}
-        ${ui.recPhoto ? `<button class="btn btn-ghost btn-sm" type="button" data-rec-zoom aria-pressed="${!!ui.recZoom}">${ui.recZoom ? "Ver entera" : "Ampliar"}</button>` : ""}</div>
-      ${ui.recPhoto ? `<div class="rec-photo-view${ui.recZoom ? " is-zoom" : ""}" tabindex="0" aria-label="Foto de la planilla; ampliada se puede desplazar"><img src="${ui.recPhoto}" alt="Foto de la planilla" /></div>`
-        : `<p class="field-hint">Ejemplo ficticio:</p>${receptionPhotoSvg()}`}`;
+    const pages = recPhotos();
+    const pick = (label, i, extra) => `<label class="btn btn-secondary btn-sm file-btn">${label}<input type="file" accept="image/*" ${extra} data-rec-photo="${i}" aria-label="${label} de la hoja ${i + 1}" /></label>`;
+    const page = (ph, i) => `<div class="rec-page"><h3 class="rec-page-title">Hoja ${i + 1}${i ? ` <span>si la planilla tiene dos</span>` : ""}</h3>
+      <div class="rec-photo-actions">${pick(ph ? "Repetir foto" : "Tomar foto", i, 'capture="environment"')}${pick("Elegir imagen", i, "")}
+        ${ph ? `<button class="btn btn-ghost btn-sm" type="button" data-rec-zoom="${i}" aria-pressed="${!!ph.zoom}">${ph.zoom ? "Ver entera" : "Ampliar"}</button><button class="btn btn-ghost btn-sm" type="button" data-rec-drop="${i}">Quitar</button>` : ""}</div>
+      ${ph ? `<div class="rec-photo-view${ph.zoom ? " is-zoom" : ""}" tabindex="0" aria-label="Foto de la hoja ${i + 1}; ampliada se puede desplazar"><img src="${ph.url}" alt="Foto de la hoja ${i + 1}" /></div>` : ""}</div>`;
+    return `${pages.map(page).join("")}${pages.some(Boolean) ? "" : `<p class="field-hint">Ejemplo ficticio:</p>${receptionPhotoSvg()}`}`;
   }
-  function dropRecPhoto() {
-    if (ui.recPhoto) URL.revokeObjectURL(ui.recPhoto);
-    ui.recPhoto = null;
-    ui.recZoom = false;
+  function dropRecPhoto(i) {
+    const pages = recPhotos();
+    (i === undefined ? [0, 1] : [i]).forEach((k) => { if (pages[k]) URL.revokeObjectURL(pages[k].url); pages[k] = null; });
   }
   // Redibuja el formulario sin perder lo tipeado.
   function redrawReception() {
@@ -2489,7 +2618,7 @@
   function openReceptionModal(source, vals, extra) {
     ui.recDraft = { source, vals: vals || {}, extra: extra || { date: ENG.latestToday(), receivedBy: canAdmit() ? activeRole().name : "" } };
     openModal(
-      source === "foto" ? "Nueva recepción desde una foto" : "Nueva recepción",
+      source === "foto" ? "Nueva recepción desde fotos" : "Nueva recepción",
       receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, source === "foto"),
       `<button class="btn btn-secondary" type="button" data-close-modal>Cancelar</button>
        ${source === "foto" ? `<button class="btn btn-secondary" type="button" id="rec-save-next">Guardar y pasar otro renglón</button>` : ""}
@@ -2531,6 +2660,7 @@
         <div class="field"><label for="np-name">Nombre o «RN de …» <span class="req">*</span></label><input class="input" id="np-name" placeholder="Ej. RN de Laura Rojas" /></div>
         <div class="field"><label for="np-sex">Sexo</label><select class="select" id="np-sex"><option value="">Sin consignar</option><option value="F">Femenino</option><option value="M">Masculino</option><option value="I">Indeterminado</option></select></div>
         <div class="field"><label for="np-hc">N° de historia clínica</label><input class="input mono" id="np-hc" placeholder="Opcional" /></div>
+        <div class="field"><label for="np-case">N.º de caso</label><input class="input mono" id="np-case" placeholder="Opcional" /><span class="field-hint">El de esta internación</span></div>
         <div class="field"><label for="np-mother">Nombre de la madre</label><input class="input" id="np-mother" placeholder="Opcional" /></div>
         <div class="field"><label for="np-bdate">Fecha de nacimiento</label><input class="input" id="np-bdate" type="date" /></div>
         <div class="field"><label for="np-adate">Fecha de ingreso a la unidad</label><input class="input" id="np-adate" type="date" value="${ENG.latestToday()}" max="${ENG.latestToday()}" /></div>
@@ -2544,7 +2674,7 @@
   function viewIngresos() {
     const r = activeRole();
     const q = fold(ui.ingresoSearch || "");
-    const match = (p) => !q || fold(`${p.fullName} ${p.hc || ""} ${p.id}`).includes(q);
+    const match = (p) => !q || fold(`${p.fullName} ${p.hc || ""} ${p.admission.caseNumber || ""} ${p.id}`).includes(q);
     const pending = state.patients.filter((p) => (p.status === "ingreso_incompleto" || (isActive(p) && !p.admissionDraft.validated)) && match(p));
     const signed = state.patients.filter((p) => isActive(p) && p.admissionDraft.validated && match(p));
     const row = (p, note, tone) => `
@@ -2734,7 +2864,7 @@
           </div>
         </div>
         <div class="panel-body">
-          ${decisionNote(24, 26, ...(isActive(p) ? [27] : []))}
+          ${decisionNote(26, ...(isActive(p) ? [27] : []))}
           ${diffs.length ? `
             <div class="banner banner-warn">
               <div><strong>${epiSigned ? "La epicrisis firmada no refleja los datos actuales:" : "Epicrisis desfasada:"}</strong> cambió ${diffs.map((x) => `${esc(x.label)} (${esc(x.prev)} → ${esc(x.curr)})`).join(" · ")}.${epiSigned ? " El documento firmado no se modifica: creá una enmienda para incorporar los cambios." : ""}</div>
@@ -3187,8 +3317,6 @@
     ["resumen", "Resumen"], ["poblacion", "Población"], ["respiratorio", "Respiratorio"], ["infecciones", "Infecciones"],
     ["nutricion", "Nutrición"], ["por-eg", "Morbilidad por EG"], ["pacientes", "Pacientes"]
   ];
-  const GA_BINS = [["< 24 sem", (g) => g < 24], ["24–27+6", (g) => g >= 24 && g < 28], ["28–31+6", (g) => g >= 28 && g < 32], ["32–36+6", (g) => g >= 32 && g < 37], ["≥ 37 sem", (g) => g >= 37]];
-  const WT_BINS = [["< 1.000 g", (w) => w < 1000], ["1.000–1.499 g", (w) => w >= 1000 && w < 1500], ["1.500–2.499 g", (w) => w >= 1500 && w < 2500], ["≥ 2.500 g", (w) => w >= 2500]];
 
   function statsRange(f) {
     if (f.period === "custom") return { from: f.from || "", to: f.to || "" };
@@ -3222,6 +3350,37 @@
         <span class="bar-val num">${n}${total ? ` <span class="bar-pct">${pct(n, total)}</span>` : ""}${note ? ` <span class="bar-pct">${esc(note)}</span>` : ""}</span>
       </div>`).join("")}</div>`;
   }
+
+  // ===================== TABLERO (docs/17 PED-66) =====================
+  // Fecha de corte del servicio: la de la demo o, si se cargó algo después, la real.
+  function serviceToday() {
+    const later = state.patients.some((p) => (p.admitDate || "") > ENG.REF_DATE || (p.dischargeDate || "") > ENG.REF_DATE) || (state.receptions || []).some((r) => r.date > ENG.REF_DATE);
+    return later ? ENG.latestToday() : ENG.REF_DATE;
+  }
+  const daysBefore = (iso, n) => new Date(Date.parse(iso) - n * 86400000).toISOString().slice(0, 10);
+  const bedList = () => [...(state.bedHistory || [])].sort((a, b) => String(a.from).localeCompare(String(b.from)));
+  function viewTablero() {
+    const model = INDICATORS.build({ patients: state.patients, receptions: state.receptions || [], beds: state.bedHistory, today: serviceToday() });
+    ui.db = ui.db || {};
+    const beds = bedList();
+    return DASHBOARD.html({ model, view: ui.db, morbidity: ENG.statisticsFor, bookGap: model.eps.filter((e) => e.inborn && e.first && !e.rec).length,
+      bedsNote: beds.length > 1 ? "Con las camas operativas de cada fecha, cargadas en Configuración" : `${beds[0] ? beds[0].beds : 0} camas en todo el período. Si cambiaron, cargalo en Configuración` }) + decisionNote(29, 33);
+  }
+  // Un solo cartel flotante para los gráficos, con mouse, dedo o teclado.
+  function showTip(el, x, y) {
+    let box = document.getElementById("db-tip");
+    if (!box) { box = document.createElement("div"); box.id = "db-tip"; box.setAttribute("aria-hidden", "true"); document.body.append(box); }
+    box.textContent = el.getAttribute("data-tip");
+    box.hidden = false;
+    const r = el.getBoundingClientRect();
+    const cx = x === undefined ? r.left + r.width / 2 : x, cy = y === undefined ? r.top : y;
+    box.style.left = `${Math.max(8, Math.min(cx - box.offsetWidth / 2, window.innerWidth - box.offsetWidth - 8))}px`;
+    box.style.top = `${Math.max(8, cy - box.offsetHeight - 12)}px`;
+  }
+  const hideTip = () => { const box = document.getElementById("db-tip"); if (box) box.hidden = true; };
+  document.addEventListener("pointermove", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (el) showTip(el, e.clientX, e.clientY); else hideTip(); });
+  document.addEventListener("focusin", (e) => { const el = e.target.closest && e.target.closest("[data-tip]"); if (el && el.matches(":focus-visible")) showTip(el); else hideTip(); });
+  document.addEventListener("scroll", hideTip, true);
 
   function statPanel(title, sub, body) {
     return `<section class="panel"><div class="panel-head"><div><h2 class="panel-title">${esc(title)}</h2>${sub ? `<p class="panel-sub">${esc(sub)}</p>` : ""}</div></div><div class="panel-body">${body}</div></section>`;
@@ -3283,9 +3442,9 @@
       return `
         <div class="stats-grid">
           ${statPanel("Edad gestacional", `${preterm} nacidos antes de las 37 semanas · EG conocida en ${knownGa.length} de ${n}`,
-            barRowsHtml(GA_BINS.map(([l, fn]) => [l, knownGa.filter((p) => fn(ga(p))).length]), knownGa.length))}
-          ${statPanel("Peso al nacer", `Peso conocido en ${knownWt.length} de ${n}`,
-            barRowsHtml(WT_BINS.map(([l, fn]) => [l, knownWt.filter((p) => fn(bw(p))).length]), knownWt.length))}
+            barRowsHtml(INDICATORS.GA_GROUPS.map(([id, l]) => [l, knownGa.filter((p) => INDICATORS.inBand(INDICATORS.GA_GROUPS, INDICATORS.gaDaysOf(p)) === id).length]), knownGa.length))}
+          ${statPanel("Peso al nacer", `${cohort.filter((p) => INDICATORS.isMicro(INDICATORS.gaDaysOf(p), bw(p)) === true).length} microprematuros (menos de 26 semanas o menos de 750 g) · peso conocido en ${knownWt.length} de ${n}`,
+            barRowsHtml(INDICATORS.WT_BANDS.map(([id, l]) => [l, knownWt.filter((p) => INDICATORS.inBand(INDICATORS.WT_BANDS, bw(p)) === id).length]), knownWt.length))}
           ${statPanel("Desenlace", "Estado actual de la cohorte",
             barRowsHtml([["Internados", cohort.filter(isActive).length], ["Egresados vivos", cohort.filter((p) => p.status === "egresado").length], ["Fallecidos", cohort.filter((p) => p.status === "fallecido").length]], n))}
           ${statPanel("Sexo y procedencia", "",
@@ -3788,16 +3947,26 @@
         <section class="panel">
           <div class="panel-head">
             <div>
-              <h2 class="panel-title">Niveles de cuidado y cunas</h2>
-              <p class="panel-sub">Las cunas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es aparte y puede indicarse en cualquier nivel</p>
+              <h2 class="panel-title">Niveles de cuidado y camas</h2>
+              <p class="panel-sub">Las camas son del servicio e intercambiables; el nivel lo elige el médico. El aislamiento es aparte y puede indicarse en cualquier nivel</p>
             </div>
           </div>
           <div class="panel-body">
             <div class="form-grid">
               <div class="field">
-                <label for="inst-beds">Cunas del servicio</label>
-                <input class="input num" id="inst-beds" type="number" min="1" max="80" data-inst="serviceBeds" value="${esc(state.serviceBeds)}" ${canAdmin ? "" : "disabled"} />
-                <span class="field-hint">${state.patients.filter(isActive).length} internados hoy</span>
+                <label for="inst-beds">Camas operativas</label>
+                <input class="input num" id="inst-beds" type="number" min="0" max="80" value="${esc(state.serviceBeds)}" ${canAdmin ? "" : "disabled"} />
+                <span class="field-hint">Las que se pueden usar de verdad, con personal y equipo. ${state.patients.filter(isActive).length} internados hoy</span>
+              </div>
+              <div class="field">
+                <label for="inst-beds-from">Vigentes desde</label>
+                <input class="input" id="inst-beds-from" type="date" max="${serviceToday()}" value="${serviceToday()}" ${canAdmin ? "" : "disabled"} />
+                <span class="field-hint">Para un mes pasado, poné su primer día</span>
+              </div>
+              <div class="field"><span class="field-label-blank" aria-hidden="true">&nbsp;</span><button class="btn btn-secondary" type="button" id="inst-beds-save" ${canAdmin ? "" : "disabled"}>Guardar camas</button></div>
+              <div class="field field-wide">
+                <p class="beds-title">Camas operativas por fecha <span>(el tablero calcula la ocupación con esto)</span></p>
+                <ul class="beds-list">${bedList().map((b, i, all) => `<li><strong class="num">${esc(b.beds)}</strong> ${Number(b.beds) === 1 ? "cama" : "camas"} ${b.from ? `desde el ${esc(ENG.fmtDate(b.from))}` : all.length > 1 ? "al principio" : "en todo el período"}${canAdmin && b.from ? ` <button class="link-btn" type="button" data-beds-rm="${esc(b.from)}">Quitar</button>` : ""}</li>`).join("")}</ul>
               </div>
               <div class="field field-wide">
                 <label for="inst-protocol">Enlace al protocolo de categorización (opcional)</label>
@@ -3936,10 +4105,10 @@
         <div class="table-wrap"><table class="arrest-table">
           <colgroup><col style="width:14%"><col style="width:24.5%"><col style="width:23.5%"><col style="width:10%"><col style="width:12%"><col style="width:16%"></colgroup>
           <thead>
-            <tr class="arrest-group"><th colspan="6">Infusiones continuas · ${ARREST.INFUSION_VOLUME} mL de volumen final con la droga incluida, en SG 5 % o SF${decisionTag(23)}</th></tr>
+            <tr class="arrest-group"><th colspan="6">Infusiones continuas · ${ARREST.INFUSION_VOLUME} mL de volumen final con la droga incluida, en SG 5 % o SF</th></tr>
             <tr><th>Droga</th><th>Ampolla</th><th>Dosis (${"µg/kg/min"})</th><th>Cantidad</th><th class="arrest-out">Extraer</th><th>A 1 mL/h pasan</th></tr>
           </thead>
-          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}${i.id === "vasopresina" ? decisionTag(18) : ""}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)}${i.rateUnit === "µg/kg/min" ? "" : ` ${esc(i.rateUnit)}`}${i.usual ? ` · habitual ${esc(i.usual)}` : ""}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>`).join("")}</tbody>
+          <tbody>${sh.infusions.map((i) => `<tr><th scope="row">${esc(i.name)}</th><td>${esc(i.presentation)}</td><td>${esc(i.range)}${i.rateUnit === "µg/kg/min" ? "" : ` ${esc(i.rateUnit)}`}${i.usual ? ` · habitual ${esc(i.usual)}` : ""}</td><td class="num">${f(i.amount)} ${esc(i.unit)}</td><td class="arrest-out num">${f(i.ml)} mL</td><td>${esc(String(i.rate).replace(".", ","))} ${esc(i.rateUnit)}</td></tr>`).join("")}</tbody>
         </table></div>
         <div class="arrest-cols">
           <div class="table-wrap"><table class="arrest-table is-small">
@@ -3952,13 +4121,12 @@
             </tbody>
           </table></div>
           <div class="table-wrap"><table class="arrest-table is-small">
-            <thead><tr class="arrest-group"><th colspan="3">Surfactante${decisionTag(17)}</th></tr><tr><th>Producto</th><th class="arrest-out">1.ª dosis</th><th class="arrest-out">Siguientes</th></tr></thead>
+            <thead><tr class="arrest-group"><th colspan="3">Surfactante</th></tr><tr><th>Producto</th><th class="arrest-out">1.ª dosis</th><th class="arrest-out">Siguientes</th></tr></thead>
             <tbody>${sh.surfactant.map((x) => `<tr><th scope="row">${esc(x.name)} ${esc(x.conc)}<span>Frasco de ${esc(x.vials)}</span></th><td class="arrest-out num">${f(x.firstMl)} mL</td><td class="arrest-out num">${f(x.nextMl)} mL</td></tr>`).join("")}</tbody>
           </table></div>
         </div>
         <p class="arrest-foot">Fórmulas del servicio, revisión del ${esc(ENG.fmtDate(ARREST.REVISION))}. Los volúmenes ya están calculados para este peso: no usar en otro paciente.</p>
         ${band}
-        ${decisionNote(17, 18, 23, 19)}
       </div>`;
   }
 
@@ -4402,6 +4570,7 @@
       he: viewHE,
       admin: viewAdmin,
       importar: viewImportar,
+      tablero: viewTablero,
       estadisticas: viewEstadisticas,
       exportacion: viewExportacion,
       configuracion: viewConfiguracion,
@@ -4603,11 +4772,11 @@
           <span class="guide-ask">Preguntar: ¿cuál es el enlace al protocolo de niveles (Configuración)?</span></li>
         <li><strong>Recepciones (2 min).</strong> El libro de nacimientos: entrá como <em>Dra. Julia Ferreyra</em> (Obstetricia), cargá una recepción y después internala como Jefatura; los datos pasan a la ficha sin volver a cargarse.
           <span class="guide-ask">Preguntar: ¿la carga Obstetricia desde el celular o se pasa de una foto?</span></li>
-        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Juan Cruz Fernández</em>, el modelo Ictericia y la hoja de indicaciones en Excel y PDF.
+        <li><strong>Ficha de ingreso (3 min).</strong> <em>Mateo Cabrera</em> (Kaiser) y <em>Alma Ríos</em> (CRIB II). En <em>Agustina Medina</em>, generá el borrador y editá la <strong>hoja de indicaciones</strong>: usá una dosis propuesta, marcá un horario y descargala.
           <span class="guide-ask">Preguntar: recorrer las etiquetas <span class="badge-confirm">A confirmar</span>, ¿cuáles registran hoy? ¿La hoja de indicaciones quedó como la que usan?</span></li>
         <li><strong>Hospitalización y epicrisis (3 min).</strong> <em>Alma Ríos</em>: recorrido UCI → UTI 1 → UTI 2 → CE, línea respiratoria, quincenales y ROP; generá la epicrisis. <em>Emma Acosta</em>, cinco días por ictericia: epicrisis corta e <em>Indicaciones al alta</em>. <em>Emilia Flores</em>: sepsis tardía por KPC. <em>Julieta Herrera</em>: sífilis. <em>Agustina Medina</em>: hipotermia terapéutica (ingreso pendiente).
           <span class="guide-ask">Preguntar: ¿la redacción y el orden son los que usan? ¿Sobra o falta algo en la epicrisis de Emma?</span></li>
-        <li><strong>Estadísticas y exportación (3 min).</strong> Ocupación sobre las 12 cunas y tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
+        <li><strong>Tablero, Estadísticas y exportación (3 min).</strong> Las 12 tarjetas del Tablero, mes a mes; tasas con denominador. Descargá la base maestra: todas las variables más los días por nivel, modalidad respiratoria y catéter.
           <span class="guide-ask">Preguntar: ¿son las tasas que informan? ¿Falta alguna columna?</span></li>
         <li><strong>Cierre (2 min).</strong> Volvé a las cuatro preguntas y anotá las respuestas. El diccionario CSV (Exportación) sirve como planilla de relevamiento.</li>
       </ol>`
@@ -4665,16 +4834,19 @@
       detail: `Fecha de corte ${ENG.fmtDate(cutDate)}`
     };
   }
-  // Hoja de indicaciones (docs/15 PED-51): la sección 6 del ingreso en la hoja del servicio.
+  // Hoja de indicaciones (docs/15 PED-51 y docs/17 PED-59): la sección 6 del ingreso en la hoja del
+  // servicio, con lo que el médico haya editado.
   function indicationsDocument(p) {
     const signed = !!(p.admissionDraft || {}).validated;
+    const sh = sheetOf(p);
+    const info = indicationsInfo(p);
     return {
       title: "Hoja de indicaciones",
-      text: ENG.indicationsSheet(p) || "",
+      text: sh ? SHEET.toText(info, sh.blocks) : "",
       file: `Indicaciones_${slug(p.id)}${signed ? "" : "_borrador"}`,
       audit: "Descarga de la hoja de indicaciones",
-      detail: signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar",
-      grid: XLSX.indicationsGrid(indicationsInfo(p))
+      detail: `${signed ? "Del ingreso firmado" : "Del borrador del ingreso, sin validar"}${sh && sh.saved ? ` · editada por ${sh.saved.editedBy}` : ", sin editar"}`,
+      grid: XLSX.indicationsGrid(info)
     };
   }
   // Hoja para la familia (docs/16 PED-58).
@@ -4694,15 +4866,16 @@
     const dr = p.admissionDraft || {};
     const today = ENG.todayFor(p);
     const w = ARREST.workingWeight(p, today);
+    const sh = sheetOf(p);
     const weightNote = !w ? "" : w.kind === "nacimiento" && !w.needsDefinition ? "Peso: al nacer"
       : w.kind === "definido" ? `Peso de trabajo definido el ${ENG.fmtDate(w.date)}`
         : `Peso: ${w.kind === "nacimiento" ? "al nacer" : `real del ${ENG.fmtDate(w.date)}`}, sin definir el de trabajo`;
     return {
-      name: p.fullName, caseNo: p.hc ? (/^hc\b/i.test(p.hc) ? p.hc : `HC ${p.hc}`) : "", coverage: (p.admission || {}).coverageName || (p.admission || {}).coverage || "",
+      name: p.fullName, caseNo: (p.admission || {}).caseNumber || "", coverage: (p.admission || {}).coverageName || (p.admission || {}).coverage || "",
       birth: p.birthDate || "", sex: p.sex === "F" || p.sex === "M" ? p.sex : "", weightG: w ? w.grams : null,
       date: today, dateAuto: today === ENG.localIsoToday(), level: p.sector ? sectorName(p.sector) : "",
-      note: [dr.validated ? `Del ingreso firmado el ${ENG.fmtDate(dr.validatedAt)} por ${dr.validatedBy}` : "BORRADOR · SIN VALIDAR", weightNote].filter(Boolean).join(" · "),
-      diagnoses: ENG.admissionDiagnoses(dr.text), section: ENG.indicationsSection(dr.text)
+      note: [dr.validated ? `Del ingreso firmado el ${ENG.fmtDate(dr.validatedAt)} por ${dr.validatedBy}` : "BORRADOR · SIN VALIDAR", sh && sh.saved ? `Editada el ${sh.saved.editedAt} por ${sh.saved.editedBy}` : "", weightNote].filter(Boolean).join(" · "),
+      diagnoses: ENG.admissionDiagnoses(dr.text), blocks: sh ? sh.blocks : SHEET.fromSection([])
     };
   }
   const logoPng = () => { const l = state.institutionLogo; return l ? { bytes: pngBytes(l.src), width: l.width, height: l.height } : null; };
@@ -4734,15 +4907,17 @@
       </div>` : "";
     const doc = docFor(kind, p, today);
     openModal(
-      `Descargar · ${doc.title}`,
-      `${kind === "indications" ? decisionNote(20) : ""}${cutHtml}<div id="doc-preview" class="docv${doc.grid ? " docv-form" : ""}">${docSheetHtml(p, doc)}</div>`,
+      kind === "indications" ? `${doc.title} · ${p.fullName}` : `Descargar · ${doc.title}`,
+      kind === "indications" ? `<div id="sheet-editor">${sheetEditorHtml(p)}</div><div id="doc-preview" class="docv docv-form sheet-print"></div>`
+        : `${cutHtml}<div id="doc-preview" class="docv">${docSheetHtml(p, doc)}</div>`,
       `<button class="btn btn-secondary" type="button" data-close-modal>Cerrar</button>
        <button class="btn btn-secondary" type="button" id="doc-dl-docx">Descargar Word (.docx)</button>
        ${kind === "indications"
-    ? `<button class="btn btn-secondary" type="button" id="doc-dl-pdf">Descargar PDF</button><button class="btn btn-primary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button>`
+    ? `<button class="btn btn-secondary" type="button" id="doc-dl-xlsx">Descargar Excel (.xlsx)</button><button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`
     : `<button class="btn btn-primary" type="button" id="doc-dl-pdf">Descargar PDF</button>`}`
     );
     document.querySelector(".modal-dialog")?.classList.add("modal-wide");
+    if (kind === "indications") { document.querySelector(".modal-dialog")?.classList.add("modal-sheet"); fitSheetAreas(); }
     const cut = document.getElementById("doc-cut");
     if (cut) cut.onchange = () => {
       const v = cut.value;
@@ -4769,7 +4944,10 @@
     } else {
       // Solo se imprime el documento, completo (sin el recorte de la vista previa).
       const cls = doc.grid ? ["printing-doc", "printing-form"] : ["printing-doc"];
-      if (doc.grid) fitFormToPage(document.querySelector("#doc-preview .ind-form"));
+      if (doc.grid) {
+        document.getElementById("doc-preview").innerHTML = docSheetHtml(p, doc);
+        fitFormToPage(document.querySelector("#doc-preview .ind-form"));
+      }
       document.body.classList.add(...cls);
       window.print();
       document.body.classList.remove(...cls);
@@ -4800,6 +4978,326 @@
     const on = (kind) => state.catalogs[kind].filter((x) => x.active);
     const meds = on("meds").some((m) => m.neo) ? on("meds").filter((m) => m.neo) : on("meds");
     return XLSX.indicationsWorkbook(indicationsInfo(p), { meds, routes: on("routes"), diet: on("diet").map((d) => d.name) }, logoPng());
+  }
+
+  // ===================== HOJA DE INDICACIONES EDITABLE (docs/17 PED-59) =====================
+  // La hoja guardada o, mientras nadie la edite, la que sale de la sección 6 del ingreso. El texto del
+  // ingreso no cambia al editarla. Sin ingreso con indicaciones y sin hoja guardada: null.
+  function sheetOf(p) {
+    const section = ENG.indicationsSection((p.admissionDraft || {}).text);
+    const source = section ? section.join("\n") : "";
+    const saved = p.indicationSheet || null;
+    if (saved) return { blocks: saved.blocks, saved, stale: !!source && saved.source !== source, source };
+    return section ? { blocks: SHEET.fromSection(section), saved: null, stale: false, source } : null;
+  }
+  const canEditSheet = (p) => activeRole().permissions.signDraft && isActive(p);
+  const sheetWeight = (p) => ARREST.workingWeight(p, ENG.todayFor(p));
+  const SHEET_KEYS = { name: "medicación", detail: "dosis / detalle", route: "vía", every: "cada (h)", obs: "observaciones", text: "indicación" };
+  const sheetRowName = (block, i) => {
+    const r = block.rows[i];
+    return r.kind === "fen" ? r.label.replace(/:$/, "") : `${{ meds: "Medicación", care: "Cuidados", resp: "Respiratorio", exams: "Exámenes" }[block.id] || block.title} ${i + 1}`;
+  };
+
+  // Único lugar donde se escribe la hoja. change(blocks) devuelve qué cambió, para la auditoría; null = nada.
+  function editSheet(p, change) {
+    const sh = sheetOf(p);
+    if (!sh || !canEditSheet(p)) return false;
+    const blocks = JSON.parse(JSON.stringify(sh.blocks));
+    const detail = change(blocks);
+    if (!detail) return false;
+    p.indicationSheet = { blocks, source: sh.saved ? sh.saved.source : sh.source, editedAt: `${ENG.fmtDate(ENG.localIsoToday())} ${nowStamp().slice(-5)}`, editedBy: activeRole().name };
+    saveState();
+    logAudit("Edición de la hoja de indicaciones", `${p.id} (${p.fullName})`, detail);
+    ui.sheetDirty = true;
+    return true;
+  }
+  const sheetRef = (key) => { const [block, row, field] = key.split("."); return { block, row: Number(row), field }; };
+  function setSheetCell(p, key, value, w) {
+    const { block, row, field } = sheetRef(key);
+    return editSheet(p, (blocks) => {
+      const b = blocks.find((x) => x.id === block);
+      const r = b && b.rows[row];
+      if (!r) return null;
+      const before = r[field] || "";
+      const after = String(value).trim();
+      if (before === after) return null;
+      r[field] = after;
+      if (field === "detail" || field === "text") { if (w) r.w = w; else delete r.w; }
+      return `${sheetRowName(b, row)} · ${SHEET_KEYS[field]}: ${before || "vacío"} → ${after || "vacío"}`;
+    });
+  }
+
+  function sheetCellHtml(blocks) {
+    const w = ui.sheetGrams;
+    const routes = state.catalogs.routes.filter((r) => r.active).map((r) => r.abbr || r.name);
+    return (ref, e, value, x) => {
+      const block = blocks.find((b) => b.id === ref.block);
+      if (e === "section") return `<span class="sheet-sec">${esc(value)}${ref.block === "fen" ? "" : `<button class="sheet-add" type="button" data-sh-add="${ref.block}">Agregar renglón</button>`}</span>`;
+      if (!e) return null;
+      const r = block.rows[ref.row];
+      const at = `${ref.block}.${ref.row}`;
+      const label = `${sheetRowName(block, ref.row)}: ${SHEET_KEYS[e] || ""}`;
+      if (e === "n") return `<span class="sheet-n">${esc(value)}<button class="sheet-rm" type="button" data-sh-rm="${at}" aria-label="Quitar ${esc(sheetRowName(block, ref.row))}">×</button></span>`;
+      if (e === "hour") {
+        const on = (r.hours || []).includes(x.h);
+        const stop = (r.hours || []).length ? x.h === r.hours[0] : x.h === XLSX.HOURS[0];
+        return `<button class="sheet-hour" type="button" role="checkbox" aria-checked="${on}" tabindex="${stop ? 0 : -1}" data-sh-hour="${at}.${x.h}" aria-label="${esc(sheetRowName(block, ref.row))} a las ${x.h} h">${on ? "X" : ""}</button>`;
+      }
+      if (e === "route") {
+        const opts = r.route && !routes.includes(r.route) ? [r.route, ...routes] : routes;
+        return `<select class="sheet-in" data-sh="${at}.route" aria-label="${esc(label)}"><option value=""></option>${opts.map((o) => `<option ${o === r.route ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
+      }
+      if (e === "every") return `<input class="sheet-in" data-sh="${at}.every" value="${esc(r.every)}" aria-label="${esc(label)}" autocomplete="off" />`;
+      const prop = e === "detail" ? SHEET.doseProposal(r.detail, w, r.every) : null;
+      return `<textarea class="sheet-in" rows="1" data-sh="${at}.${e}" aria-label="${esc(label)}"${e === "name" ? ' data-sh-med autocomplete="off"' : ""}>${esc(r[e])}</textarea>${prop ? `<button class="sheet-use" type="button" data-sh-use="${at}">Usar ${esc(prop.items.map((i) => i.to).join(" y "))}</button>` : ""}`;
+    };
+  }
+
+  function sheetAlertsHtml(p, sh, w) {
+    const edit = canEditSheet(p);
+    const todo = SHEET.pending(sh.blocks, w ? w.grams : null);
+    const list = (names) => esc(names.join(", "));
+    const out = [];
+    if (sh.stale) out.push(`<div class="banner banner-warn"><div><strong>Cambiaron las indicaciones del ingreso después de editar esta hoja.</strong> La hoja sigue como la editaste.</div></div>`);
+    if (todo.otherWeight.length) out.push(`<div class="banner banner-warn"><div><strong>Cambió el peso de trabajo.</strong> Se calcularon con otro peso: ${list(todo.otherWeight)}. Revisá esas dosis.</div></div>`);
+    const missing = [
+      !w ? "el peso, para calcular las dosis" : w.needsDefinition ? "definir el peso de trabajo" : "",
+      !(p.admission || {}).caseNumber ? "el N.º de caso (se carga en «Identificación y nacimiento»)" : "",
+      todo.generic.length ? `decir qué medicación y qué dosis en ${list(todo.generic.map((n) => `«${n}»`))}` : "",
+      todo.perKg.length ? `la dosis final de ${list(todo.perKg)}` : "",
+      todo.noRoute.length ? `la vía de ${list(todo.noRoute)}` : "",
+      todo.blanks ? `completar ${todo.blanks} «_____»` : ""
+    ].filter(Boolean);
+    out.push(missing.length
+      ? `<div class="sheet-todo"><strong>${edit ? "Antes de descargar, falta:" : "En esta hoja falta:"}</strong><ul>${missing.map((m) => `<li>${m}</li>`).join("")}</ul></div>`
+      : `<p class="sheet-todo is-ok"><strong>Completa:</strong> todas las medicaciones tienen vía y dosis final.</p>`);
+    return out.join("");
+  }
+
+  // PHP: de ml/kg/día a ml/h, con la concentración que se prepara. Escribe en PHP1 o PHP2 solo si se toca.
+  function sheetPhpHtml(sh, w) {
+    const php = (sh.blocks.find((b) => b.id === "fen") || { rows: [] }).rows.filter((r) => /^PHP/.test(r.label));
+    if (!php.length) return "";
+    const d = ui.sheetPhp || (ui.sheetPhp = Object.assign({ dxPct: "", bagMl: "" }, SHEET.phpFrom(php.map((r) => r.text).join("\n"))));
+    const inp = (k, lab, unit, step) => `<div class="field"><label for="php-${k}">${lab}</label><div class="sheet-unit"><input class="input num" id="php-${k}" type="number" inputmode="decimal" min="0" step="${step}" data-php="${k}" value="${esc(d[k])}" /><span>${unit}</span></div></div>`;
+    return `<details class="sheet-php"${ui.sheetPhpOpen ? " open" : ""}><summary>Calcular el PHP con el peso</summary>
+      <div class="sheet-php-row">
+        ${inp("mlKgDay", "Aporte", "ml/kg/día", "any")}${inp("dxPct", "Dextrosa", "%", "any")}${inp("bagMl", "Preparar", "ml", "any")}
+        <button class="btn btn-secondary btn-sm" type="button" data-php-to="PHP1:">Pasar a PHP1</button><button class="btn btn-secondary btn-sm" type="button" data-php-to="PHP2:">Pasar a PHP2</button>
+      </div><p class="field-hint" id="php-out" role="status">${sheetPhpOut(d, w)}</p></details>`;
+  }
+  const phpInput = (d, w) => ({ mlKgDay: d.mlKgDay, dxPct: d.dxPct, bagMl: d.bagMl, weightG: w ? w.grams : null });
+  function sheetPhpOut(d, w) {
+    if (!w) return "Falta el peso.";
+    const text = SHEET.phpText(phpInput(d, w));
+    const need = SHEET.dxFor(d.glucose, d.mlKgDay);
+    const target = need ? ` Para los ${esc(SHEET.fmtDose(Number(d.glucose)))} mg/kg/min del ingreso haría falta dextrosa al ${esc(SHEET.fmtDose(Number(need.toFixed(1))))} %.` : "";
+    if (!text) return `Completá el aporte y la concentración.${target}`;
+    const r = SHEET.php(phpInput(d, w));
+    const short = Number(d.bagMl) > 0 && Number(d.bagMl) < r.mlDay ? ` <strong>Los ${esc(ARREST.fmtAmount(Number(d.bagMl)))} ml no alcanzan para 24 h.</strong>` : "";
+    return `${esc(text)}${short}${target}`;
+  }
+
+  function sheetEditorHtml(p) {
+    const sh = sheetOf(p);
+    if (!sh) return `<div class="empty-state"><strong>Falta el ingreso</strong>La hoja se arma con la sección «6. INDICACIONES» del ingreso.</div>`;
+    const w = sheetWeight(p);
+    const edit = canEditSheet(p);
+    ui.sheetGrams = w ? w.grams : null;
+    const grid = XLSX.indicationsGrid(indicationsInfo(p));
+    const intro = edit
+      ? `Se edita acá, sobre la misma hoja. Donde haya una dosis por kilo (por ejemplo «50 mg/kg»), la app propone la dosis final con ${w ? `el peso de trabajo, <strong>${esc(ENG.fmtWeight(w.grams))}</strong>` : "el peso"}; vos decidís si la usás. Se guarda sola y el texto del ingreso no cambia.`
+      : isActive(p) ? `Con tu rol (${esc(activeRole().roleLabel)}) podés ver y descargar la hoja. La edita un médico que firma.` : "El paciente ya egresó: la hoja se puede ver y descargar, no editar.";
+    return `
+      <p class="sheet-intro">${intro}</p>
+      ${sheetAlertsHtml(p, sh, w)}
+      ${edit ? sheetPhpHtml(sh, w) : ""}
+      <div class="sheet-wrap docv-form${edit ? " is-edit" : ""}" tabindex="-1">${XLSX.gridHtml(grid, logoHtml(), edit ? sheetCellHtml(sh.blocks) : null)}</div>
+      ${edit && sh.saved ? `<p class="sheet-foot">Editada el ${esc(sh.saved.editedAt)} por ${esc(sh.saved.editedBy)}.
+        ${ui.sheetReset ? `<strong>Se pierde lo editado.</strong> <button class="btn btn-danger btn-sm" type="button" data-sh-reset="yes">Sí, volver a traer</button> <button class="btn btn-secondary btn-sm" type="button" data-sh-reset="no">No</button>` : `<button class="link-btn" type="button" data-sh-reset="ask">Volver a traer las indicaciones del ingreso</button>`}</p>` : ""}`;
+  }
+  // Cada celda crece con su texto.
+  function fitSheetAreas(one) {
+    (one ? [one] : document.querySelectorAll("#sheet-editor textarea")).forEach((t) => { t.style.height = "auto"; t.style.height = `${t.scrollHeight}px`; });
+  }
+  // Redibuja sin perder el lugar ni el foco.
+  function redrawSheet(focus) {
+    const p = activePatient();
+    const box = document.getElementById("sheet-editor");
+    if (!p || !box) return;
+    const wrap = box.querySelector(".sheet-wrap");
+    const pos = wrap ? [wrap.scrollLeft, wrap.scrollTop] : [0, 0];
+    const body = document.getElementById("modal-body");
+    const top = body.scrollTop;
+    const el = document.activeElement;
+    const attr = ["data-sh", "data-sh-hour", "data-php"].find((a) => el && el.hasAttribute && el.hasAttribute(a));
+    const sel = focus || (attr ? `[${attr}="${el.getAttribute(attr)}"]` : null);
+    const caret = !focus && el && el.tagName === "TEXTAREA" ? [el.selectionStart, el.selectionEnd] : null;
+    box.innerHTML = sheetEditorHtml(p);
+    fitSheetAreas();
+    const next = box.querySelector(".sheet-wrap");
+    if (next) { next.scrollLeft = pos[0]; next.scrollTop = pos[1]; }
+    body.scrollTop = top;
+    const again = sel && box.querySelector(sel);
+    if (again) { again.focus({ preventScroll: !focus }); if (caret) again.setSelectionRange(caret[0], caret[1]); }
+  }
+  // Al salir de una celda tocando otra, se espera a que termine el toque: si no, el redibujo se lo come.
+  let pointerIsDown = false;
+  document.addEventListener("pointerdown", () => { pointerIsDown = true; }, true);
+  ["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, () => { pointerIsDown = false; }, true));
+  function afterPointer(fn) {
+    if (pointerIsDown) document.addEventListener("pointerup", () => setTimeout(fn, 0), { once: true });
+    else setTimeout(fn, 0);
+  }
+
+  // Sugerencias del vademécum al escribir la medicación: se puede elegir o seguir escribiendo.
+  function closeSuggest() { document.getElementById("sheet-suggest")?.remove(); }
+  function openSuggest(input) {
+    closeSuggest();
+    const q = fold(input.value.trim());
+    if (q.length < 3) return;
+    const on = state.catalogs.meds.filter((m) => m.active);
+    const hits = on.filter((m) => fold(`${m.generic} ${m.brand}`).includes(q)).sort((a, b) => Number(!!b.neo) - Number(!!a.neo) || Number(fold(b.generic).startsWith(q)) - Number(fold(a.generic).startsWith(q))).slice(0, 7);
+    if (!hits.length || (hits.length === 1 && hits[0].generic === input.value)) return;
+    const box = document.createElement("div");
+    box.id = "sheet-suggest";
+    box.setAttribute("role", "listbox");
+    box.setAttribute("aria-label", "Vademécum");
+    box.innerHTML = hits.map((m, i) => `<button type="button" role="option" aria-selected="false" data-suggest="${i}" tabindex="-1">${esc(m.generic)}${m.brand ? `<span>${esc(m.brand)}</span>` : ""}</button>`).join("");
+    const at = input.getBoundingClientRect();
+    const below = window.innerHeight - at.bottom > 260;
+    box.style.left = `${Math.max(8, Math.min(at.left, window.innerWidth - 348))}px`;
+    box.style[below ? "top" : "bottom"] = `${below ? at.bottom + 2 : window.innerHeight - at.top + 2}px`;
+    document.body.append(box);
+    box._pick = (i) => { input.value = hits[i].generic; closeSuggest(); fitSheetAreas(input); input.dispatchEvent(new Event("change", { bubbles: true })); input.focus(); };
+    box.querySelectorAll("button").forEach((b) => { b.onpointerdown = (ev) => { ev.preventDefault(); box._pick(Number(b.dataset.suggest)); }; });
+  }
+
+  document.addEventListener("input", (e) => {
+    const php = e.target.closest && e.target.closest("[data-php]");
+    if (php) {
+      ui.sheetPhp[php.getAttribute("data-php")] = php.value === "" ? "" : Number(php.value);
+      document.getElementById("php-out").innerHTML = sheetPhpOut(ui.sheetPhp, sheetWeight(activePatient()));
+      return;
+    }
+    const t = e.target.closest && e.target.closest("textarea[data-sh]");
+    if (!t) return;
+    fitSheetAreas(t);
+    if (t.hasAttribute("data-sh-med")) openSuggest(t);
+  });
+  document.addEventListener("change", (e) => {
+    const t = e.target.closest && e.target.closest("[data-sh]");
+    const p = activePatient();
+    if (t && p && setSheetCell(p, t.getAttribute("data-sh"), t.value)) afterPointer(() => redrawSheet());
+  });
+  document.addEventListener("focusout", (e) => { if (e.target.hasAttribute && e.target.hasAttribute("data-sh-med")) setTimeout(closeSuggest, 0); });
+  document.addEventListener("toggle", (e) => { if (e.target.classList && e.target.classList.contains("sheet-php")) ui.sheetPhpOpen = e.target.open; }, true);
+  document.addEventListener("keydown", (e) => {
+    const hour = e.target.closest && e.target.closest("[data-sh-hour]");
+    if (hour && ["ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      const all = [...hour.closest("tr").querySelectorAll("[data-sh-hour]")];
+      const to = all[all.indexOf(hour) + (e.key === "ArrowRight" ? 1 : -1)];
+      if (to) to.focus();
+      return;
+    }
+    const box = document.getElementById("sheet-suggest");
+    if (!box || !(e.target.hasAttribute && e.target.hasAttribute("data-sh-med"))) return;
+    const opts = [...box.querySelectorAll("button")];
+    const cur = opts.findIndex((b) => b.getAttribute("aria-selected") === "true");
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = (cur + (e.key === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+      opts.forEach((b, i) => b.setAttribute("aria-selected", String(i === next)));
+    } else if (e.key === "Enter" && cur >= 0) { e.preventDefault(); box._pick(cur); }
+    else if (e.key === "Escape") { e.stopImmediatePropagation(); closeSuggest(); }
+  }, true);
+  function sheetClick(t) {
+    const p = activePatient();
+    const hit = (a) => { const el = t.closest(`[${a}]`); return el ? el.getAttribute(a) : null; };
+    if (!p) return false;
+    const hour = hit("data-sh-hour");
+    if (hour) {
+      const [block, row, h] = hour.split(".");
+      const at = Number(h);
+      if (editSheet(p, (blocks) => {
+        const b = blocks.find((x) => x.id === block);
+        const r = b.rows[Number(row)];
+        const had = r.hours || [];
+        const list = had.includes(at) ? had.filter((x) => x !== at) : had.length ? [...had, at] : SHEET.hoursFrom(at, r.every);
+        r.hours = XLSX.HOURS.filter((x) => list.includes(x));
+        return `${sheetRowName(b, Number(row))} · horarios: ${had.join(", ") || "vacío"} → ${r.hours.join(", ") || "vacío"}`;
+      })) redrawSheet(`[data-sh-hour="${hour}"]`);
+      return true;
+    }
+    const use = hit("data-sh-use");
+    if (use) {
+      const { block, row } = sheetRef(use);
+      const r = sheetOf(p).blocks.find((b) => b.id === block).rows[row];
+      const prop = SHEET.doseProposal(r.detail, ui.sheetGrams, r.every);
+      if (prop && setSheetCell(p, `${use}.detail`, prop.text, ui.sheetGrams)) redrawSheet(`[data-sh="${use}.detail"]`);
+      return true;
+    }
+    const add = hit("data-sh-add");
+    if (add) {
+      let at = 0;
+      if (editSheet(p, (blocks) => {
+        const b = blocks.find((x) => x.id === add);
+        at = b.rows.push(SHEET.blankRow(add === "meds" ? "med" : "line")) - 1;
+        return `Renglón agregado en «${b.title}»`;
+      })) redrawSheet(`[data-sh="${add}.${at}.${add === "meds" ? "name" : "text"}"]`);
+      return true;
+    }
+    const rm = hit("data-sh-rm");
+    if (rm) {
+      const { block, row } = sheetRef(rm);
+      if (editSheet(p, (blocks) => {
+        const b = blocks.find((x) => x.id === block);
+        const [gone] = b.rows.splice(row, 1);
+        return `Renglón quitado de «${b.title}»: ${[gone.name, gone.detail, gone.text].filter(Boolean).join(" · ") || "vacío"}`;
+      })) redrawSheet(`[data-sh-rm="${rm}"]`);
+      return true;
+    }
+    const to = hit("data-php-to");
+    if (to) {
+      const w = sheetWeight(p);
+      const text = SHEET.phpText(phpInput(ui.sheetPhp, w));
+      if (!text) { toast(w ? "Completá el aporte y la concentración." : "Falta el peso."); return true; }
+      const rows = sheetOf(p).blocks.find((b) => b.id === "fen").rows;
+      const i = rows.findIndex((r) => r.label === to);
+      if (setSheetCell(p, `fen.${i}.text`, text, w.grams)) redrawSheet(`[data-sh="fen.${i}.text"]`);
+      return true;
+    }
+    const reset = hit("data-sh-reset");
+    if (reset) {
+      ui.sheetReset = reset === "ask";
+      if (reset === "yes") {
+        logAudit("Hoja de indicaciones: se volvió a traer del ingreso", `${p.id} (${p.fullName})`, `Se descartó lo editado el ${p.indicationSheet.editedAt} por ${p.indicationSheet.editedBy}`);
+        delete p.indicationSheet;
+        ui.sheetPhp = null;
+        ui.sheetDirty = true;
+        saveState();
+      }
+      redrawSheet();
+      return true;
+    }
+    return false;
+  }
+
+  // Paso propio del ingreso, después del documento.
+  function sheetPanelHtml(p) {
+    const sh = sheetOf(p);
+    const ready = sh && ui.draftLoading !== "admission";
+    return `
+      <section class="panel" id="ind-sheet">
+        <div class="panel-head">
+          <div><h2 class="panel-title">Hoja de indicaciones</h2>
+            <p class="panel-sub">Para enfermería y farmacia: dosis final, vía y horarios. Se arma con las indicaciones del ingreso, se edita y se descarga; el texto del ingreso no cambia</p></div>
+          <div class="page-actions"><button class="btn btn-primary" type="button" id="btn-dl-ind" ${ready ? "" : "disabled"}>${canEditSheet(p) ? "Editar y descargar la hoja" : "Ver y descargar la hoja"}</button></div>
+        </div>
+        <div class="panel-body">${!ready ? `<p class="field-hint" style="margin:0">Primero generá el borrador del ingreso: la hoja sale de su sección «6. INDICACIONES».</p>`
+          : `<p class="field-hint" style="margin:0 0 10px">${sh.saved ? `Editada el ${esc(sh.saved.editedAt)} por ${esc(sh.saved.editedBy)}.` : "Todavía no se editó: tiene las indicaciones tal como están en el ingreso."}</p>${sheetAlertsHtml(p, sh, sheetWeight(p))}`}</div>
+      </section>`;
   }
 
   function showPrintPreviewModal(title, text) {
@@ -5044,6 +5542,8 @@
     }
     const recDest = document.getElementById("rec-dest");
     if (recDest) recDest.onchange = () => { ui.recDest = recDest.value; render(); };
+    const recPeriod = document.getElementById("rec-period");
+    if (recPeriod) recPeriod.onchange = () => { ui.recPeriod = recPeriod.value; render(); };
 
     const unitSearch = document.getElementById("unit-search");
     if (unitSearch) {
@@ -5135,7 +5635,6 @@
     main.querySelectorAll("[data-inst]").forEach((el) => {
       el.onchange = () => {
         const key = el.getAttribute("data-inst");
-        if (key === "serviceBeds" && !(Number(el.value) >= 1)) { toast("El servicio necesita al menos 1 cuna."); el.value = state.serviceBeds; return; }
         const before = state[key];
         state[key] = el.type === "number" ? (el.value === "" ? "" : Number(el.value)) : el.value.trim();
         saveState();
@@ -5499,39 +5998,66 @@
   document.addEventListener("click", (e) => {
     const t = e.target;
 
+    if (t.id === "inst-beds-save" || t.closest("[data-beds-rm]")) {
+      if (!activeRole().permissions.admin) return;
+      const rm = t.closest("[data-beds-rm]");
+      if (rm) state.bedHistory = state.bedHistory.filter((b) => b.from !== rm.getAttribute("data-beds-rm"));
+      else {
+        const beds = document.getElementById("inst-beds").value;
+        const from = document.getElementById("inst-beds-from").value;
+        if (beds === "" || !Number.isInteger(Number(beds)) || Number(beds) < 0) { toast("Poné cuántas camas, en números enteros."); return; }
+        if (!from || from > serviceToday()) { toast("Elegí desde qué fecha, hasta hoy."); return; }
+        state.bedHistory = state.bedHistory.filter((b) => b.from !== from).concat({ from, beds: Number(beds) });
+      }
+      const before = state.serviceBeds;
+      state.serviceBeds = bedList().pop().beds;
+      saveState();
+      logAudit("Camas operativas", rm ? `Se quitó el cambio del ${ENG.fmtDate(rm.getAttribute("data-beds-rm"))}` : `${document.getElementById("inst-beds").value} desde el ${ENG.fmtDate(document.getElementById("inst-beds-from").value)}`, `Vigentes hoy: ${before} → ${state.serviceBeds}`);
+      toast("Camas operativas actualizadas.");
+      render();
+      return;
+    }
+    const dbCard = t.closest("[data-db-card]");
+    if (dbCard) { ui.db.card = dbCard.getAttribute("data-db-card"); render(); document.querySelector(`[data-db-card="${ui.db.card}"]`)?.focus({ preventScroll: true }); return; }
+    if (t.closest("[data-db-clear]")) { Object.assign(ui.db, { origin: "all", ga: "all", weight: "all" }); render(); return; }
     const recNew = t.closest("[data-rec-new]");
     if (recNew) { if (activeRole().permissions.receptions) openReceptionModal(recNew.getAttribute("data-rec-new")); return; }
-    if (t.closest("[data-rec-zoom]") && ui.recDraft) { ui.recZoom = !ui.recZoom; redrawReception(); return; }
+    const recZoom = t.closest("[data-rec-zoom]");
+    if (recZoom && ui.recDraft) { const ph = recPhotos()[recZoom.getAttribute("data-rec-zoom")]; if (ph) ph.zoom = !ph.zoom; redrawReception(); return; }
+    const recDrop = t.closest("[data-rec-drop]");
+    if (recDrop && ui.recDraft) { dropRecPhoto(Number(recDrop.getAttribute("data-rec-drop"))); redrawReception(); return; }
+    const rec28 = t.closest("[data-rec-28]");
+    if (rec28) { const r = (state.receptions || []).find((x) => x.id === rec28.getAttribute("data-rec-28")); if (r && activeRole().permissions.receptions) openStatus28Modal(r); return; }
+    if (t.id === "r28-save") { saveStatus28(); return; }
     if (t.id === "rec-save" || t.id === "rec-save-next") {
       const { vals, extra } = readReceptionForm();
       if (!activeRole().permissions.receptions) return;
       // Sin foto elegida es una carga común, aunque se haya abierto desde el botón de la foto.
-      const fromPhoto = !!(ui.recDraft && ui.recDraft.source === "foto" && ui.recPhoto);
+      const fromPhoto = !!(ui.recDraft && ui.recDraft.source === "foto" && recPhotos().some(Boolean));
       if (!recFields().some((f) => vals[f.key] !== "" && vals[f.key] !== undefined && recVisible(f, vals))) {
-        toast(fromPhoto ? "La foto no carga los datos: pasá al menos la madre o un dato del bebé." : "Cargá al menos la madre o un dato del bebé.");
+        toast(fromPhoto ? "Las fotos no cargan los datos: pasá al menos la madre o un dato del bebé." : "Cargá al menos la madre o un dato del bebé.");
         return;
       }
-      if (fromPhoto && !extra.photoOrigin) { toast("Elegí de dónde es la foto."); return; }
+      if (fromPhoto && !extra.photoOrigin) { toast("Elegí de dónde son las fotos."); return; }
       if (!extra.date) { toast("La fecha de nacimiento es obligatoria."); return; }
       if (!extra.destination) { toast("Elegí el destino del recién nacido."); return; }
       // Cero datos huérfanos: lo que quedó en una rama cerrada no se guarda.
       for (const f of recFields()) if (!recVisible(f, vals)) delete vals[f.key];
       const num = (state.receptions || []).length + 1;
       const rec = { id: `REC-2026-${String(num).padStart(4, "0")}`, date: extra.date, time: extra.time, f: vals, destination: extra.destination,
-        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, loadedBy: activeRole().name, source: fromPhoto ? "foto" : "formulario", photoOrigin: fromPhoto ? extra.photoOrigin : "" };
+        level: extra.destination === "Neonatología" ? extra.level : "", patientId: "", receivedBy: extra.receivedBy, loadedBy: activeRole().name, source: fromPhoto ? "foto" : "formulario", photoOrigin: fromPhoto ? extra.photoOrigin : "", photoPages: fromPhoto ? recPhotos().filter(Boolean).length : 0 };
       state.receptions = [rec].concat(state.receptions || []);
       saveState();
-      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? ` · transcripta de la foto (${rec.photoOrigin.toLowerCase()})` : ""}`);
-      // «Otro renglón»: el libro trae varios nacimientos por hoja; se conserva la foto.
-      const keep = t.id === "rec-save-next" ? { photo: ui.recPhoto, zoom: ui.recZoom } : null;
-      if (keep) ui.recPhoto = null;
+      logAudit("Alta de recepción", rec.id, `${rec.destination}${rec.source === "foto" ? ` · transcripta de ${rec.photoPages === 2 ? "dos fotos" : "una foto"} (${rec.photoOrigin.toLowerCase()})` : ""}`);
+      // «Otro renglón»: el libro trae varios nacimientos por hoja; se conservan las fotos.
+      const keep = t.id === "rec-save-next" ? recPhotos().slice() : null;
+      if (keep) ui.recPhotos = null;
       closeModal();
       ui.recDraft = null;
       toast(`Recepción ${rec.id} guardada.`);
       render();
       if (keep) {
-        ui.recPhoto = keep.photo;
-        ui.recZoom = keep.zoom;
+        ui.recPhotos = keep;
         openReceptionModal("foto", {}, { date: extra.date, receivedBy: extra.receivedBy, photoOrigin: extra.photoOrigin });
       }
       return;
@@ -6056,6 +6582,7 @@
     const viewVersionBtn = t.closest("[data-view-version]");
     if (viewVersionBtn) { viewDraftVersion(viewVersionBtn.getAttribute("data-view-version")); return; }
 
+    if (sheetClick(t)) return;
     if (["doc-dl-docx", "doc-dl-pdf", "doc-dl-xlsx"].includes(t.id)) { downloadDocument(t.id.replace("doc-dl-", "")); return; }
 
     if (t.id === "confirm-regen") {
@@ -6085,6 +6612,7 @@
         gaDays: optNum("np-gad"),
         birthWeight: optNum("np-wt")
       });
+      newPt.admission.caseNumber = (document.getElementById("np-case")?.value || "").trim();
       state.patients.unshift(newPt);
       saveState();
       logAudit("Alta rápida de paciente", `${newId} (${fullName})`, `Nivel ${newPt.sector ? sectorName(newPt.sector) : "sin asignar"} · Estado: ingreso_incompleto`);
@@ -6109,11 +6637,15 @@
       const file = ph.files && ph.files[0];
       if (!file) return;
       if (!/^image\//.test(file.type)) { toast("Elegí una imagen."); return; }
-      dropRecPhoto();
-      ui.recPhoto = URL.createObjectURL(file);
+      const at = Number(ph.getAttribute("data-rec-photo"));
+      dropRecPhoto(at);
+      recPhotos()[at] = { url: URL.createObjectURL(file), zoom: false };
       redrawReception();
       return;
     }
+    const db = e.target.closest && e.target.closest("[data-db]");
+    if (db) { ui.db[db.getAttribute("data-db")] = db.value; render(); const again = document.getElementById(db.id); (again?._ddBtn || again)?.focus({ preventScroll: true }); return; }
+    if (e.target.id === "r28-state") { document.getElementById("r28-date-box").hidden = e.target.value !== "Fallecido"; return; }
     const rf = e.target.closest && e.target.closest("[data-rfield], [data-rextra]");
     if (rf && ui.recDraft) {
       const { vals, extra } = readReceptionForm();
@@ -6121,7 +6653,7 @@
       ui.recDraft.extra = extra;
       const body = document.querySelector(".modal-body");
       const key = rf.getAttribute("data-rfield") || rf.getAttribute("data-rextra");
-      const opensBranch = key === "destination" || recFields().some((f) => f.showIf && f.showIf.key === key);
+      const opensBranch = key === "destination" || key === "photoOrigin" || recFields().some((f) => f.showIf && f.showIf.key === key);
       if (body && opensBranch) {
         body.innerHTML = receptionFormHtml(ui.recDraft.vals, ui.recDraft.extra, ui.recDraft.source === "foto");
         enhanceSelects(body);
@@ -6245,6 +6777,7 @@
         changed = true;
       }
     }
+    if (window.NEOSALUD_COHORT.demoIndications(state.patients)) changed = true;
     if (changed) saveState();
   }
   hydrateInitialDrafts();

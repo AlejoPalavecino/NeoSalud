@@ -3,10 +3,9 @@ import {
   generateAdmissionDraft,
   generateEpicrisisDraft,
   generateInternmentSummary,
-  indicationsSheet,
 } from "@/clinical-engine/drafts";
 import { epicrisisWithOldNames } from "./pending-epicrisis";
-import { admissionWithoutCodes, sheetWithoutPending } from "./pending-maqueta";
+import { admissionWithoutCodes } from "./pending-maqueta";
 import { maqueta, preparedPatients, toRecord } from "./records";
 
 // Contraste con la maqueta: borradores de ingreso y epicrisis de los 30 pacientes ficticios, línea por
@@ -45,29 +44,6 @@ describe("contraste con la maqueta: borradores", () => {
       if (p.admitDate && cut < p.admitDate) continue;
       expect(lines(generateInternmentSummary(rec, cut, today))).toEqual(
         lines(maqueta.engine.generateInternmentSummary(p, cut)),
-      );
-    }
-  });
-
-  // Hoja de indicaciones provisoria (PED-21, D23): del ingreso firmado y del borrador, con el texto del
-  // ingreso generado por la maqueta; y sin la sección 6, ninguna de las dos la arma.
-  it.each(patients.map((p: any) => [p.id, p] as const))("hoja de indicaciones · %s", (_id, p0: any) => {
-    const text = maqueta.engine.generateAdmissionDraft(p0, templates) as string;
-    const cases = [
-      { text, validated: true, validatedBy: "Dra. Ficticia", validatedAt: "2026-11-02 10:00" },
-      { text, validated: false },
-      { text: text.replace(/^6\.\s*INDICACIONES.*$/m, "Indicaciones a mano"), validated: true },
-    ];
-    for (const draft of cases) {
-      const p = { ...p0, admissionDraft: draft };
-      const doc = {
-        text: draft.text,
-        signed: draft.validated,
-        signedBy: draft.validatedBy ?? null,
-        signedAt: draft.validatedAt ?? null,
-      };
-      expect(sheetWithoutPending(indicationsSheet(toRecord(p), doc))).toEqual(
-        maqueta.engine.indicationsSheet(p),
       );
     }
   });

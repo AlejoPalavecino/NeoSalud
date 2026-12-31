@@ -1,7 +1,7 @@
 // Hoja de indicaciones con el formato del servicio (docs/15 PED-51; Excel «Indicaciones compacta v4»).
-// Se arma una sola vez como grilla y de ahí salen el Excel y la versión imprimible, para que sean la
-// misma hoja. No interpreta la indicación: reparte los renglones de la sección 6 del ingreso en los
-// bloques de la hoja sin cambiar el texto, no elige medicamentos y no completa vías ni horarios.
+// Se arma una sola vez como grilla y de ahí salen el Excel, la versión imprimible y la editable (docs/17
+// PED-59), para que sean la misma hoja. No interpreta la indicación: reparte los renglones de la sección 6
+// del ingreso en los bloques de la hoja sin cambiar el texto y no elige medicamentos.
 // Excel sin dependencias: usa el ZIP de docx.js.
 (function (global) {
   const FIRST_HOUR = 6;  // los turnos de enfermería son de 6 horas, desde las 6
@@ -105,7 +105,7 @@
     value: { sz: 12, h: "center" }, date: { sz: 12, h: "center", fmt: "dd/mm/yyyy" }, weight: { sz: 12, h: "center", fmt: "#,##0" },
     head: { sz: 11, b: 1, h: "center", fill: "F2F2F2" }, hour: { sz: 9, b: 1, h: "center", fill: "F2F2F2" }, hourShift: { sz: 9, b: 1, h: "center", fill: "F2F2F2", shift: 1 },
     section: { sz: 11, b: 1, fill: "EAEAEA" }, rowLabel: { sz: 11, b: 1 }, text: { sz: 12 }, med: { sz: 12, fill: "F7F7F7" },
-    num: { sz: 10, h: "center" }, slot: { sz: 12 }, slotShift: { sz: 12, shift: 1 }, obs: { sz: 11 }, plain: { sz: 10, bare: 1 }, listHead: { sz: 10, b: 1, bare: 1 }
+    num: { sz: 10, h: "center" }, slot: { sz: 12, h: "center" }, slotShift: { sz: 12, h: "center", shift: 1 }, obs: { sz: 11 }, plain: { sz: 10, bare: 1 }, listHead: { sz: 10, b: 1, bare: 1 }
   };
 
   // Alto de la fila en puntos: Excel no agranda solo las celdas combinadas, y una indicación cortada al
@@ -127,11 +127,12 @@
   const serial = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.UTC(1899, 11, 30)) / 86400000);
 
   // info = { name, caseNo, coverage, birth, date (ISO), dateAuto, sex: "F"|"M"|"", weightG, note, level,
-  //          diagnoses: [texto], section: [líneas] }. Lo que falta queda en blanco, para completar a mano.
+  //          diagnoses: [texto], section: [líneas], blocks }. «blocks» son los renglones de la hoja editada
+  // (sheet.js); sin ellos salen de «section». Lo que falta queda en blanco, para completar a mano.
   function indicationsGrid(info) {
     const rows = [];
-    // cell = [desde, hasta, valor, estilo, { rows, f, logo }]
-    const add = (min, cells, h) => rows.push({ min, h: h || min, cells });
+    // cell = [desde, hasta, valor, estilo, { rows, f, logo, e }]; «e» = dato de la hoja que muestra, para editarla.
+    const add = (min, cells, h, ref) => rows.push(Object.assign({ min, h: h || min, cells }, ref ? { ref } : {}));
     const days = info.birth && info.date ? serial(info.date) - serial(info.birth) : null;
     add(28, [[0, 2, "", "value", { rows: 2, logo: true }], [3, 29, "INDICACIONES MÉDICAS DE NEONATOLOGÍA / RECETARIO INTERNACIÓN", "title"], [30, 32, "HOJA N.º ______", "small", { rows: 2 }]]);
     add(24, [[3, 13, info.note || "", "small"], [14, 29, `Nivel de cuidados: ${info.level || "____________________"}`, "small"]], heightFor(24, [info.note || "", 58]));
@@ -146,19 +147,22 @@
     const shift = (i) => i % SHIFT_HOURS === 0;
     add(25, [[0, 0, "N.º", "head"], [1, 2, "Indicación / medicación", "head"], [3, 3, "Dosis / preparación / detalle", "head"], [4, 4, "Vía", "head"], [5, 5, "Cada\n(h)", "head"],
       ...HOURS.map((h, i) => [H0 + i, H0 + i, h, shift(i) ? "hourShift" : "hour"]), [30, 32, "Observaciones", "head"]], 28);
-    const tail = () => [...HOURS.map((_, i) => [H0 + i, H0 + i, "", shift(i) ? "slotShift" : "slot"]), [30, 32, "", "obs"]];
+    const tail = (r) => [...HOURS.map((h, i) => [H0 + i, H0 + i, (r.hours || []).includes(h) ? "X" : "", shift(i) ? "slotShift" : "slot", { e: "hour", h }]), [30, 32, r.obs || "", "obs", { e: "obs" }]];
 
     const medRows = [];
     const spare = []; // renglones de medicación libres
-    indicationBlocks(info.section).forEach((b) => {
-      add(18, [[0, LAST, b.title, "section"]]);
-      b.rows.forEach((r) => {
-        if (r.kind === "fen") add(17, [[0, 0, "", "num"], [1, 1, r.label, "rowLabel"], [2, 5, r.text, "text"], ...tail()], heightFor(17, [r.text, 70], [r.label, 15]));
+    (info.blocks || indicationBlocks(info.section)).forEach((b) => {
+      add(18, [[0, LAST, b.title, "section"]], 0, { block: b.id });
+      let n = 0;
+      b.rows.forEach((r, index) => {
+        const ref = { block: b.id, row: index, kind: r.kind };
+        const obs = [r.obs || "", 26];
+        if (r.kind === "fen") add(17, [[0, 0, "", "num"], [1, 1, r.label, "rowLabel"], [2, 5, r.text, "text", { e: "text" }], ...tail(r)], heightFor(17, [r.text, 70], [r.label, 15], obs), ref);
         else if (r.kind === "med") {
-          add(27, [[0, 0, r.n, "num"], [1, 2, r.name, "med"], [3, 3, r.detail, "text"], [4, 4, "", "small"], [5, 5, "", "small"], ...tail()], heightFor(27, [r.name, 38], [r.detail, 31]));
+          add(27, [[0, 0, ++n, "num", { e: "n" }], [1, 2, r.name, "med", { e: "name" }], [3, 3, r.detail, "text", { e: "detail" }], [4, 4, r.route || "", "small", { e: "route" }], [5, 5, r.every || "", "small", { e: "every" }], ...tail(r)], heightFor(27, [r.name, 38], [r.detail, 31], obs), ref);
           medRows.push(rows.length);
-          if (!r.name) spare.push(rows[rows.length - 1]);
-        } else add(b.id === "resp" ? 20 : 17, [[0, 0, "", "num"], [1, 5, r.text, r.kind === "heading" ? "rowLabel" : "text"], ...tail()], heightFor(b.id === "resp" ? 20 : 17, [r.text, 87]));
+          if (!r.name && !r.detail && !r.obs) spare.push(rows[rows.length - 1]);
+        } else add(b.id === "resp" ? 20 : 17, [[0, 0, "", "num", { e: "n" }], [1, 5, r.text, r.kind === "heading" ? "rowLabel" : "text", { e: "text" }], ...tail(r)], heightFor(b.id === "resp" ? 20 : 17, [r.text, 87], obs), ref);
       });
     });
     const dx = (info.diagnoses || []).map((d, i) => `${i + 1}. ${d}`).join("\n");
@@ -170,14 +174,16 @@
   }
 
   // Versión imprimible. Tamaños en «calc(n × var(--k))»: la página fija la escala para que entre en una hoja.
-  function gridHtml(grid, logoHtml) {
+  // editCell(ref, dato, valor, x) devuelve el control de una celda editable, o null para dejarla como texto.
+  function gridHtml(grid, logoHtml, editCell) {
     const total = grid.widths.reduce((a, w) => a + w, 0);
-    const cell = ([from, to, value, style, x]) => {
+    const cell = (ref) => ([from, to, value, style, x]) => {
       const o = x || {};
       const text = o.iso ? o.iso.split("-").reverse().join("/") : typeof value === "number" && style === "weight" ? value.toLocaleString("es-AR") : value;
-      return `<td class="if-${style}"${to > from ? ` colspan="${to - from + 1}"` : ""}${o.rows ? ` rowspan="${o.rows}"` : ""}>${o.logo ? logoHtml || "" : esc(text).replace(/\n/g, "<br>")}</td>`;
+      const control = editCell && ref ? editCell(ref, o.e || (style === "section" ? "section" : ""), text, o) : null;
+      return `<td class="if-${style}"${to > from ? ` colspan="${to - from + 1}"` : ""}${o.rows ? ` rowspan="${o.rows}"` : ""}>${o.logo ? logoHtml || "" : control === null ? esc(text).replace(/\n/g, "<br>") : control}</td>`;
     };
-    const tr = (r) => `<tr style="--h:${r.min}">${r.cells.map(cell).join("")}</tr>`;
+    const tr = (r) => `<tr style="--h:${r.min}">${r.cells.map(cell(r.ref)).join("")}</tr>`;
     return `<table class="ind-form"><colgroup>${grid.widths.map((w) => `<col style="width:${((w * 100) / total).toFixed(3)}%">`).join("")}</colgroup><thead>${grid.rows.slice(0, grid.headRows).map(tr).join("")}</thead><tbody>${grid.rows.slice(grid.headRows).map(tr).join("")}</tbody></table>`;
   }
 

@@ -290,7 +290,8 @@ export const sysDxText = (r: NormalizedRecord) => `${r.dx}${r.cie ? ` (CIE-10 ${
 
 function lookupDx(rec: ClinicalRecord, code: string) {
   const d = dxInfo(rec, code);
-  return d.cie ? `${d.cie} - ${d.label}` : `${d.label} (SNOMED CT ${d.snomed})`;
+  // El código va después del nombre y entre paréntesis (docs/17 PED-62).
+  return d.cie ? `${d.label} (CIE-10 ${d.cie})` : `${d.label} (SNOMED CT ${d.snomed})`;
 }
 
 function dxLine(rec: ClinicalRecord, code: string) {
@@ -565,14 +566,6 @@ const ADMISSION_TITLES = [
   "DIAGNÓSTICOS DE INGRESO",
 ];
 
-/** Documento de ingreso del que sale la hoja de indicaciones (signedAt ya en «AAAA-MM-DD HH:MM»). */
-export type IndicationsSource = {
-  text: string;
-  signed: boolean;
-  signedBy?: string | null;
-  signedAt?: string | null;
-};
-
 /** La sección «6. INDICACIONES» del texto del ingreso, hasta el separador o el final; sin título, null. */
 export function indicationsSection(text: string): string[] | null {
   const lines = String(text || "").split("\n");
@@ -583,37 +576,6 @@ export function indicationsSection(text: string): string[] | null {
   const body = lines.slice(start, end);
   while (body.length && !body[body.length - 1]!.trim()) body.pop();
   return body;
-}
-
-/**
- * Hoja de indicaciones provisoria (docs/12 PED-21, D23): la sección 6 del documento de ingreso, copiada
- * tal cual (dato único). No interpreta, no reordena ni calcula. Se rehace con el modelo del servicio
- * (M1). Sin documento o sin esa sección no se arma: null.
- */
-export function indicationsSheet(rec: ClinicalRecord, doc: IndicationsSource | null): string | null {
-  if (!doc?.text) return null;
-  const section = indicationsSection(doc.text);
-  if (!section) return null;
-  const v = rec.values;
-  const origin = doc.signed
-    ? `Tomado del ingreso firmado${doc.signedAt ? ` el ${fmtDate(doc.signedAt)}` : ""}${doc.signedBy ? ` por ${doc.signedBy}` : ""}.`
-    : "Tomado del borrador del ingreso, sin validar.";
-  return [
-    "HOJA DE INDICACIONES DE INGRESO · UNIDAD DE NEONATOLOGÍA",
-    "Formato provisorio · A confirmar: se reemplaza por el modelo del servicio.",
-    ...(doc.signed ? [] : ["BORRADOR · SIN VALIDAR"]),
-    "================================================================",
-    `Paciente: ${rec.fullName} | ID: ${rec.code} | HC: ${valOrMissing(v.hc)} | Sexo: ${sexLabel(v.sex)}`,
-    `EG: ${fmtGa(v.gaWeeks, v.gaDays)}${num(v.gaWeeks) !== null ? " sem" : ""} | Peso al nacer: ${fmtWeight(v.birthWeight)} | Ingreso: ${valOrMissing(fmtDate(v.admitDate as string))}`,
-    origin,
-    "",
-    ...section,
-    "",
-    "----------------------------------------------------------------",
-    "Indicó (firma y sello): ____________________",
-    "Recibió enfermería (firma y hora): ____________________",
-    "Farmacia (firma y hora): ____________________",
-  ].join("\n");
 }
 
 /**
@@ -897,7 +859,7 @@ export function generateEpicrisisDraft(
       ]
     : [
         "10. CONDICIÓN AL EGRESO",
-        `Condición: ${fieldText(rec, "condition")}${v.destination ? ` (${String(v.destination)})` : ""} | Peso: ${valOrMissing(v.weightG, "g")} | Talla: ${valOrMissing(v.lengthCm, "cm")} | PC: ${valOrMissing(v.hcCm, "cm")}.`,
+        `Condición: ${fieldText(rec, "condition")}${v.destination ? ` (${String(v.destination)})` : ""}${fieldIs(rec, "condition", "Derivado a otra institución") && v.transferReason ? ` · Motivo: ${String(v.transferReason)}` : ""} | Peso: ${valOrMissing(v.weightG, "g")} | Talla: ${valOrMissing(v.lengthCm, "cm")} | PC: ${valOrMissing(v.hcCm, "cm")}.`,
         `Alimentación: ${fieldText(rec, "feeding")} | Oxígeno domiciliario: ${fieldText(rec, "homeO2")}.`,
         `Pesquisas: FEI ${fieldText(rec, "screenFei")} · OEA ${fieldText(rec, "screenOea")} · Oximetría ${fieldText(rec, "screenOximetry")} · Reflejo rojo ${fieldText(rec, "screenRedReflex")}.`,
         `Vacunas: BCG ${fieldText(rec, "vacBcg")} · Hepatitis B ${fieldText(rec, "vacHbv")}.`,
@@ -986,7 +948,7 @@ export function generateEpicrisisDraft(
       : [
           ...outcome,
           "",
-          "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
+          "11. DIAGNÓSTICOS DE EGRESO",
           (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
           "",
           deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",

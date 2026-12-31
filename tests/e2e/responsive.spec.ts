@@ -13,3 +13,16 @@ test("en el teléfono el menú se abre como cajón y no hay desborde horizontal"
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   expect(overflow).toBe(false);
 });
+
+test("tablero, recepciones y fotos entran en el teléfono", async ({ page }) => {
+  await login(page, "jefatura");
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+  for (const url of ["/tablero?mes=2026-11", "/configuracion", "/recepciones"]) {
+    await page.goto(url);
+    expect(await overflow(), url).toBe(false);
+  }
+  await page.getByRole("button", { name: "Pasar datos de una foto" }).click();
+  await expect(page.getByRole("dialog").getByText("Tomar foto").first()).toBeVisible();
+  expect(await overflow(), "ventana de fotos").toBe(false);
+});

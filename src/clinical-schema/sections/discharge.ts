@@ -1,5 +1,6 @@
 // Egreso: condición, fallecimiento, pesquisas, vacunas e indicaciones.
 // Generado el 02/12/2026 desde maqueta/schema.js (mismo contenido, tipado). Desde ahora se mantiene acá.
+import { TRANSFER_REASONS } from "../options";
 import type { Section } from "../types";
 
 export const DISCHARGE_SECTIONS: readonly Section[] = [
@@ -30,6 +31,16 @@ export const DISCHARGE_SECTIONS: readonly Section[] = [
         core: true,
         scope: "record",
         showIf: { key: "condition", in: ["Derivado a otra institución", "Pase a otro servicio (pediatría)"] },
+      },
+      // docs/17 PED-67: el tablero separa los traslados por falta de lugar de los que piden otra complejidad.
+      {
+        key: "transferReason",
+        label: "Motivo del traslado",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: TRANSFER_REASONS,
+        showIf: { key: "condition", eq: "Derivado a otra institución" },
       },
       {
         key: "healthStatus",

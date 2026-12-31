@@ -193,7 +193,13 @@ export const TIMELINE_COLUMNS: Readonly<Record<TimelineId, readonly Column[]>> =
       "Función ventricular / HTP",
       (r) => `${r.ventDysf === "Sí" ? "Alterada" : r.ventDysf === "No" ? "Normal" : "—"} / ${dash(r.htp)}`,
     ],
-    ["DVA", (r) => (r.dva === "Sí" ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}` : dash(r.dva))],
+    [
+      "DVA",
+      (r) =>
+        r.dva === "Sí"
+          ? `Sí${r.dvaDrugs ? ` (${r.dvaDrugs})` : ""}${r.dvaEnd ? ` · hasta ${fmt(r.dvaEnd)}` : ""}`
+          : dash(r.dva),
+    ],
     ["Observaciones", (r) => dash(r.notes)],
   ],
   neuroimg: [

@@ -1060,9 +1060,10 @@
 
   const sysDxText = (r) => `${r.dx}${r.cie ? ` (CIE-10 ${r.cie})` : " (texto libre)"}`;
 
+  // El código va después del nombre y entre paréntesis (docs/17 PED-62).
   function lookupDx(code, p) {
     const d = dxInfo(p, code);
-    return d.cie ? `${d.cie} - ${d.label}` : `${d.label} (SNOMED CT ${d.snomed})`;
+    return d.cie ? `${d.label} (CIE-10 ${d.cie})` : `${d.label} (SNOMED CT ${d.snomed})`;
   }
 
   // «Síndrome de dificultad respiratoria… · SNOMED CT 46775006 · CIE-10 P22.0»
@@ -1321,7 +1322,7 @@
   ];
 
   // Identificatorios que no salen en la exportación pseudonimizada.
-  const IDENTIFYING = ["hc", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand",
+  const IDENTIFYING = ["hc", "caseNumber", "rnDni", "motherName", "motherDni", "fatherName", "birthTime", "idBand",
     // Texto libre de la hipotermia: podría identificar.
     "neuro.hypoStopReason", "neuro.rewarmingDetail",
     // Texto libre de las pesquisas.
@@ -1873,7 +1874,7 @@
         .filter(([, k]) => val(k)).map(([lab, k]) => `${lab} ${val(k)}`);
       const vaccines = [["BCG", val("vacBcg") || d.vaccines], ["Hepatitis B", val("vacHbv")]].filter(([, v]) => v).map(([lab, v]) => `${lab} ${v}`);
       add("CONDICIÓN AL EGRESO", [
-        row([d.condition && `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""}`, val("healthStatus") && `Estado: ${val("healthStatus")}`]),
+        row([d.condition && `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""}${d.condition === "Derivado a otra institución" && d.transferReason ? ` · Motivo: ${d.transferReason}` : ""}`, val("healthStatus") && `Estado: ${val("healthStatus")}`]),
         row([num(d.weightG) !== null && `Peso: ${fmtWeight(d.weightG)}`, num(d.lengthCm) !== null && `Talla: ${dec(d.lengthCm)} cm`, num(d.hcCm) !== null && `PC: ${dec(d.hcCm)} cm`]),
         row([val("feeding") && `Alimentación: ${val("feeding")}`, yes("homeO2") && `Oxígeno domiciliario: Sí${num(d.homeO2Flow) !== null ? ` (${dec(d.homeO2Flow)} L/min)` : ""}`]),
         screens.length ? `Pesquisas: ${screens.join(" · ")}.` : "",
@@ -1886,7 +1887,7 @@
     const admDx = (p.admission || {}).diagnoses || [];
     const codes = d.diagnoses && d.diagnoses.length ? d.diagnoses : admDx;
     const bySystem = systemDiagnoses(p, codes.map((code) => dxInfo(p, code).cie));
-    add("DIAGNÓSTICOS DE EGRESO (CIE-10)", [
+    add("DIAGNÓSTICOS DE EGRESO", [
       ...codes.map((code, i) => `${i + 1}. ${lookupDx(code, p)}`),
       ...(bySystem.length ? ["Durante la internación, por sistema:", ...bySystem.map((g) => `- ${g.system}: ${g.items.map(sysDxText).join("; ")}.`)] : [])
     ]);
@@ -2014,7 +2015,7 @@
         ]
       : [
           "10. CONDICIÓN AL EGRESO",
-          `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""} | Peso: ${valOrMissing(d.weightG, "g")} | Talla: ${valOrMissing(d.lengthCm, "cm")} | PC: ${valOrMissing(d.hcCm, "cm")}.`,
+          `Condición: ${fieldText(p, "condition")}${d.destination ? ` (${d.destination})` : ""}${d.condition === "Derivado a otra institución" && d.transferReason ? ` · Motivo: ${d.transferReason}` : ""} | Peso: ${valOrMissing(d.weightG, "g")} | Talla: ${valOrMissing(d.lengthCm, "cm")} | PC: ${valOrMissing(d.hcCm, "cm")}.`,
           `Alimentación: ${fieldText(p, "feeding")} | Oxígeno domiciliario: ${fieldText(p, "homeO2")}.`,
           `Pesquisas: endocrino-metabólica ${fieldText(p, "screenFei")}${d.screenFeiExt ? ` · ampliada ${fieldText(p, "screenFeiExt")}` : ""} · EOA ${fieldText(p, "screenOea")}${d.screenAbr ? ` · AABR ${fieldText(p, "screenAbr")}` : ""} · Oximetría ${fieldText(p, "screenOximetry")} · Reflejo rojo ${fieldText(p, "screenRedReflex")}.`,
           ...[["Pesquisa endocrino-metabólica", "screenFei"], ["EOA", "screenOea"], ["AABR", "screenAbr"]].filter(([, k]) => d[`${k}Date`] || d[`${k}Note`])
@@ -2087,7 +2088,7 @@
       ...(cutDate ? summaryDx : [
         ...outcome,
         "",
-        "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
+        "11. DIAGNÓSTICOS DE EGRESO",
         (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
         "",
         deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",

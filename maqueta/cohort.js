@@ -575,7 +575,7 @@
       [10, { echo: "Sí", dap: "No", ventDysf: "No", htp: "No", dva: "No", notes: "Ductus cerrado" }]
     ],
     "NEO-2026-000001": [
-      [1, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "No", ventDysf: "Sí", htp: "Sí", dva: "Sí", dvaDrugs: "Dopamina, milrinona" }],
+      [1, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "No", ventDysf: "Sí", htp: "Sí", dva: "Sí", dvaDrugs: "Dopamina, milrinona", dvaEnd: 4 }],
       [4, { echo: "Sí", dap: "Sí", dapTx: "Ibuprofeno", dapCycle: 1, dapInvasive: "No", ventDysf: "No", htp: "No", dva: "No" }],
       [20, { echo: "Sí", dap: "Sí", dapTx: "Ninguno", dapInvasive: "Ligadura quirúrgica", ventDysf: "No", htp: "No", dva: "No" }]
     ]
@@ -591,7 +591,7 @@
         ventDysf: "No", htp: "No", dva: "No" }]]
       : []);
     h.cardioEvents = plan.map(([day, rec], k) => {
-      const r = Object.assign({ id: `cardio-demo-${p.id}-${k}`, date: TLS.isoOf(p, day) }, rec);
+      const r = Object.assign({ id: `cardio-demo-${p.id}-${k}`, date: TLS.isoOf(p, day) }, rec, rec.dvaEnd ? { dvaEnd: TLS.isoOf(p, rec.dvaEnd) } : {});
       TLS.TIMELINES.cardio.normalize(r, p);
       return r;
     });
@@ -609,6 +609,12 @@
     const bw = Number(p.birthWeight);
     const alive = d.condition && d.condition !== "Fallecido";
     const caths = (h.catheters || []).map((c) => c.type);
+    // docs/17 PED-60 y PED-67. Números ficticios; los ingresos sin terminar quedan sin responder.
+    if (p.status !== "ingreso_incompleto") {
+      p.admission = p.admission || {};
+      set(p.admission, "caseNumber", String(481200 + (Number(String(p.id).replace(/\D/g, "").slice(-3)) || 0) * 37));
+      set(p.admission, "readmission", "No");
+    }
     set(h, "surfactant", h.surfactantDoses ? "Sí" : h.sdr ? "No" : "");
     set(h, "iaas", yn((h.iaasEpisodes || []).length));
     set(h, "npt", (h.nutrEvents || []).length ? yn(h.nutrEvents.some((e) => e.route === "Parenteral")) : "");
@@ -662,6 +668,21 @@
     }
   }
 
+  // Ingreso firmado de ejemplo con las indicaciones completas (docs/17 PED-59), para ver cómo se llega a la
+  // dosis final en la hoja. Los valores son los que dio el médico al explicar el pedido. Solo en el
+  // paciente ficticio y si su ingreso no se tocó.
+  function demoIndications(patients) {
+    const p = patients.find((x) => x.id === "NEO-2026-000003" && x.fullName === "Sofía Benítez");
+    const dr = p && p.admissionDraft;
+    if (!dr || dr.validatedAt !== "2026-11-03 13:20" || (dr.versions || []).length || dr.text !== dr.generatedText) return false;
+    const next = String(dr.text)
+      .replace("carga _____ mg/kg; mantenimiento _____ mg/kg/día", "carga 20 mg/kg; mantenimiento 10 mg/kg/día")
+      .replace("PHP _____ ml/kg/día, con flujo de Dx _____ mg/kg/min", "PHP 60 ml/kg/día, con flujo de Dx 4 mg/kg/min");
+    if (next === dr.text) return false;
+    dr.text = dr.generatedText = next;
+    return true;
+  }
+
   // ---------------------------------------------------------------------------
   // Recepciones (PED-06): libro de todos los nacimientos recibidos en sala de partos, se internen o no.
   // Los internados nacidos en el último mes en la institución tienen su recepción vinculada; el resto
@@ -713,5 +734,58 @@
     return out.map((r, i) => Object.assign({ id: `REC-2026-${String(out.length - i).padStart(4, "0")}` }, r));
   }
 
-  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, completeDemo, deriveDemoAnswers, generateReceptions, REC_KEYS, REC_PATIENT_KEYS };
+  // Recepciones de los meses anteriores (docs/17 PED-65), para que el tablero tenga con qué comparar. Van
+  // aparte de generateReceptions para no cambiar las del último mes. Ficticias, con un embarazo doble, un
+  // fallecido en otro hospital y estados a los 28 días sin responder, como en la vida real.
+  function generateReceptionHistory(patients, receivedByList) {
+    const rnd = makeRng(20261231);
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const between = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
+    const who = receivedByList && receivedByList.length ? receivedByList : DOCTORS;
+    const FROM = "2026-06-01";
+    const until = addDays(REF_DATE, -31);
+    const clock = () => `${String(between(0, 23)).padStart(2, "0")}:${String(between(0, 59)).padStart(2, "0")}`;
+    const out = patients.filter((p) => p.birthDate >= FROM && p.birthDate <= until && (p.admission || {}).origin === "Intramuros").map((p) => {
+      const f = {};
+      for (const k of REC_PATIENT_KEYS) f[k] = p[k] === undefined ? "" : p[k];
+      for (const k of REC_KEYS) f[k] = (p.admission || {})[k] === undefined ? "" : p.admission[k];
+      return { date: p.birthDate, time: p.birthTime || "", f, destination: "Neonatología", level: p.levelHistory && p.levelHistory[0] ? p.levelHistory[0].level : "",
+        patientId: p.id, receivedBy: pick(who), source: "formulario" };
+    });
+    for (let day = FROM; day <= until; day = addDays(day, 1)) {
+      const special = ["2026-08-06", "2026-09-12", "2026-10-03"].includes(day);
+      if (rnd() > 0.78 && !special) continue;
+      const gw = between(36, 41);
+      const surname = pick(SURNAMES);
+      const resus = rnd() < 0.07;
+      const twin = day === "2026-09-12";
+      const base = {
+        motherName: `${pick(MOTHERS)} ${surname}`, motherDni: String(between(28000000, 46000000)).replace(/\B(?=(\d{3})+(?!\d))/g, "."),
+        sex: rnd() < 0.5 ? "F" : "M", gaWeeks: gw, gaDays: between(0, 6), birthWeight: Math.round((MEAN_WEIGHT[gw] * (0.88 + rnd() * 0.24)) / 5) * 5,
+        deliveryType: rnd() < 0.36 ? (rnd() < 0.5 ? "Cesárea programada" : "Cesárea de urgencia") : "Vaginal espontáneo",
+        presentation: rnd() < 0.94 ? "Cefálica" : "Podálica / pelviana", amnioticFluid: rnd() < 0.88 ? "Claro" : "Meconial",
+        apgar1: resus ? between(5, 7) : between(8, 9), apgar5: between(9, 10), apgar10: "",
+        resuscitation: resus ? "Sí" : "No", vppi: resus ? "Sí" : "", drCpap: resus ? "No" : "", intubation: resus ? "No" : "",
+        chestCompressions: resus ? "No" : "", adrenaline: resus ? "No" : "", adrenalineDoses: "", maxO2Delivery: resus ? 30 : "", drSurfactant: resus ? "No" : ""
+      };
+      const time = clock();
+      const by = pick(who);
+      const referred = day === "2026-08-06" || day === "2026-10-03";
+      const fu = rnd();
+      const add = (f, extra) => out.push(Object.assign({ date: day, time, f, destination: referred ? "Derivado a otra institución" : "Internación conjunta", level: "", patientId: "", receivedBy: by, source: "formulario" }, extra));
+      const alive = fu < 0.8 ? { status28: { state: "Vivo", by } } : {};
+      if (day === "2026-08-06") add(base, { status28: { state: "Fallecido", deathDate: addDays(day, 5), by } });
+      else add(base, alive);
+      if (twin) add(Object.assign({}, base, { sex: base.sex === "F" ? "M" : "F", birthWeight: base.birthWeight - 140 }), alive);
+    }
+    out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
+    const count = {};
+    return out.slice().reverse().map((r) => {
+      const ym = r.date.slice(0, 7);
+      count[ym] = (count[ym] || 0) + 1;
+      return Object.assign({ id: `REC-${ym}-${String(count[ym]).padStart(3, "0")}` }, r);
+    }).reverse();
+  }
+
+  global.NEOSALUD_COHORT = { patchSeed, generate, fillV4Demo, completeDemo, deriveDemoAnswers, demoIndications, generateReceptions, generateReceptionHistory, REC_KEYS, REC_PATIENT_KEYS };
 })(window);

@@ -7,6 +7,14 @@ export const YESNO_FULL = ["No", "Sí", "Desconocido", "No aplica", "No consigna
 /** Respuestas de un campo «yesno» que no son ni Sí ni No. */
 export const YESNO_OTHER = ["Desconocido", "No aplica", "No consignado"] as const;
 
+/** Motivos de traslado a otra institución (docs/17 PED-67). El tablero lee los dos primeros. */
+export const TRANSFER_REASONS = [
+  "Límite terapéutico (prestación que no hay acá)",
+  "Falta de capacidad (cama, equipo o personal)",
+  "Cobertura / financiador",
+  "Otro motivo",
+] as const;
+
 // Patologías obstétricas: lista literal del sistema de referencia (Clínica Santa María),
 // relevada el 28/11/2026 (docs/09 §4.2). «Sin patología» es excluyente.
 // «HTA crónica» se agregó por pedido del médico (01/12/2026).

@@ -7,7 +7,18 @@ import { ALL_FIELDS, SECTION_BY_ID, type FieldValue } from "@/clinical-schema";
 // ella: «el producto hace lo mismo que la maqueta» se verifica con código, no a ojo.
 // La maqueta no se importa desde src/: solo desde estos tests.
 
-const FILES = ["data.js", "cohort.js", "engine.js", "schema.js", "timelines.js"];
+const FILES = [
+  "vademecum.js",
+  "data.js",
+  "cohort.js",
+  "engine.js",
+  "schema.js",
+  "timelines.js",
+  "indicators.js",
+  "arrest.js",
+  "xlsx.js",
+  "sheet.js",
+];
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export type MaquetaPatient = Record<string, any>;
@@ -22,6 +33,11 @@ export function loadMaqueta() {
     schema: window.NEOSALUD_SCHEMA,
     timelines: window.NEOSALUD_TIMELINES,
     cohort: window.NEOSALUD_COHORT,
+    indicators: window.NEOSALUD_INDICATORS,
+    arrest: window.NEOSALUD_ARREST,
+    xlsx: window.NEOSALUD_XLSX,
+    sheet: window.NEOSALUD_SHEET,
+    vademecum: window.NEOSALUD_VADEMECUM,
     /** Los 30 pacientes ficticios de la maqueta, recién generados. */
     patients(): MaquetaPatient[] {
       return window.NEOSALUD_DATA.createSeedState().patients;

@@ -11,6 +11,7 @@ import { fold } from "@/components/clinical/format";
 import { Calculators, EmbarazoReadout, GrowthTable, PartoReadout } from "./after-blocks";
 import { DiagnosesPanel } from "./diagnoses-panel";
 import { DraftPanel } from "@/components/record/draft-panel";
+import { IndicationSheetPanel } from "@/components/record/indication-sheet";
 import { SchemaSection } from "./schema-section";
 
 // Ficha de ingreso (maqueta viewIngreso): secciones del esquema, guardado automático por sección con
@@ -30,6 +31,8 @@ export type AdmissionFormProps = {
   canEdit: boolean;
   /** El ingreso está firmado: diagnósticos y perfil se cambian con una enmienda. */
   signed: boolean;
+  /** Hoja de indicaciones para enfermería y farmacia (docs/17 PED-59). */
+  sheet: Omit<React.ComponentProps<typeof IndicationSheetPanel>, "code" | "flush">;
   /** Borrador y firma (etapa 3, tareas 5 y 6). */
   draft: Omit<
     React.ComponentProps<typeof DraftPanel>,
@@ -46,6 +49,7 @@ export function AdmissionForm({
   institution,
   canEdit,
   signed,
+  sheet,
   draft,
 }: AdmissionFormProps) {
   const { values, raw, meta, ctx, rec, notice, setNotice, onChange, flush, saveMeta, statusPill } =
@@ -146,6 +150,7 @@ export function AdmissionForm({
         saveMeta={saveMeta}
         flush={flush}
       />
+      <IndicationSheetPanel {...sheet} code={code} flush={flush} />
     </>
   );
 }

@@ -55,8 +55,9 @@ ok("talla al nacer sin cargar: Sin responder", ns.includes("Talla al nacer: Sin 
 // ---- PED-38 y PED-39 · indicaciones ----
 const T = D.INDICATION_TEMPLATES;
 const blockFor = (m) => T.filter((t) => t.kind === "resp-block" && (t.modalities || []).includes(m)).map((t) => t.id);
-eq("una sola opción por modalidad", ["VMC", "VAFO", "CPAP", "NIPPV", "O2"].map(blockFor), [["tpl-resp-vmi"], ["tpl-resp-vafo"], ["tpl-resp-vni"], ["tpl-resp-nippv"], []]);
-ok("alta frecuencia sin parámetros inventados", (() => { const t = T.find((x) => x.id === "tpl-resp-vafo"); return t.confirm && !/\d/.test(t.text); })());
+// Desde docs/17 PED-61, CPAP y NIPPV son un solo bloque y la alta frecuencia no tiene.
+eq("una sola opción por modalidad", ["VMC", "VAFO", "CPAP", "NIPPV", "O2"].map(blockFor), [["tpl-resp-vmi"], [], ["tpl-resp-vni"], ["tpl-resp-vni"], []]);
+ok("alta frecuencia: sin bloque (docs/17 PED-61)", !T.some((x) => x.id === "tpl-resp-vafo"));
 const ict = baby();
 ict.admission.indicationProfile = "tpl-icter";
 const plan = E.resolveIndications(ict, T);

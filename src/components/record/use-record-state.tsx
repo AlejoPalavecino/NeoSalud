@@ -44,10 +44,18 @@ export function useRecordState({
   const queue = useRef<Record<string, Promise<void>>>({});
   const editSeq = useRef<Record<string, number>>({});
   const seq = useRef(0);
+  /** Hasta qué edición tiene el servidor cada sección: lo posterior está solo en esta pantalla. */
+  const storedSeq = useRef<Record<string, number>>({});
+  // Lo último escrito, disponible en el acto: el guardado no espera a que la pantalla se redibuje.
   const latest = useRef(values);
-  useEffect(() => {
-    latest.current = values;
-  }, [values]);
+  const update = useCallback((change: (cur: Record<string, FieldValue>) => Record<string, FieldValue>) => {
+    latest.current = change(latest.current);
+    setValues(latest.current);
+  }, []);
+  const unsaved = useCallback(
+    (key: string) => (editSeq.current[key] ?? 0) > (storedSeq.current[SECTION_OF.get(key) ?? ""] ?? 0),
+    [],
+  );
 
   // Una sección que el servidor cambió por otro camino (p. ej. la dilatación ventricular que se descarta al
   // borrar el último estudio de neuroimagen, docs/12 D20) llega con versión mayor al refrescar: se
@@ -61,16 +69,17 @@ export function useRecordState({
     const keys = new Set(
       ALL_SECTIONS.filter((s) => newer.includes(s.id)).flatMap((s) => s.fields.map((f) => f.key)),
     );
-    setValues((cur) => {
+    update((cur) => {
       const next = { ...cur };
       for (const k of keys) {
+        if (unsaved(k)) continue;
         const v = (base.values as Record<string, FieldValue>)[k];
         if (v === undefined || v === null) delete next[k];
         else next[k] = v;
       }
       return next;
     });
-  }, [initialVersions, base]);
+  }, [initialVersions, base, update, unsaved]);
 
   const ctx = useMemo(
     () => ({ ...clinicalContext(values), ...timelineContext(base.timelines) }),
@@ -97,26 +106,35 @@ export function useRecordState({
     [base, values, meta],
   );
 
-  /** Aplica la respuesta del servidor (autoridad) sin pisar lo que se siguió escribiendo. */
-  const applyServer = useCallback((r: Extract<SaveResult, { ok: true }>, sentAt: number) => {
-    versions.current = { ...versions.current, ...r.versions };
-    setValues((cur) => {
-      const next: Record<string, FieldValue> = {};
-      const keys = new Set([...Object.keys(cur), ...Object.keys(r.values)]);
-      for (const k of keys) {
-        const editedAfter = (editSeq.current[k] ?? 0) > sentAt;
-        const v = editedAfter ? cur[k] : r.values[k];
-        if (v !== undefined && v !== null) next[k] = v;
-      }
-      return next;
-    });
-    setMeta(r.meta);
-    if (r.discarded.length)
-      setNotice({
-        tone: "warn",
-        text: `Se descartó lo que dependía de una respuesta que cambió: ${r.discarded.map((d) => d.label).join(", ")}. Quedó registrado en la auditoría.`,
+  /**
+   * Aplica la respuesta del servidor (autoridad), que trae la ficha entera. No pisa lo que se escribió y
+   * todavía no se guardó, en esta sección o en otra, ni lo que ya llegó en una respuesta más nueva.
+   */
+  const applyServer = useCallback(
+    (r: Extract<SaveResult, { ok: true }>) => {
+      const known = versions.current;
+      const old = (section: string) => (r.versions[section] ?? 0) < (known[section] ?? 0);
+      update((cur) => {
+        const next: Record<string, FieldValue> = {};
+        for (const k of new Set([...Object.keys(cur), ...Object.keys(r.values)])) {
+          const v = unsaved(k) || old(SECTION_OF.get(k) ?? "") ? cur[k] : r.values[k];
+          if (v !== undefined && v !== null) next[k] = v;
+        }
+        return next;
       });
-  }, []);
+      if (!old("_meta")) setMeta(r.meta);
+      versions.current = {
+        ...known,
+        ...Object.fromEntries(Object.entries(r.versions).filter(([section]) => !old(section))),
+      };
+      if (r.discarded.length)
+        setNotice({
+          tone: "warn",
+          text: `Se descartó lo que dependía de una respuesta que cambió: ${r.discarded.map((d) => d.label).join(", ")}. Quedó registrado en la auditoría.`,
+        });
+    },
+    [update, unsaved],
+  );
 
   const saveNow = useCallback(
     (sectionId: string) => {
@@ -127,7 +145,8 @@ export function useRecordState({
         setStatus((s) => ({ ...s, [sectionId]: "saving" }));
         const r = await saveSectionAction(code, sectionId, data, versions.current[sectionId] ?? 0);
         if (r.ok) {
-          applyServer(r, sentAt);
+          storedSeq.current[sectionId] = sentAt;
+          applyServer(r);
           setStatus((s) => ({ ...s, [sectionId]: "saved" }));
         } else {
           setStatus((s) => ({ ...s, [sectionId]: "error" }));
@@ -142,11 +161,10 @@ export function useRecordState({
   const onChange = useCallback(
     (key: string, value: FieldValue, opts?: { raw?: string; immediate?: boolean }) => {
       editSeq.current[key] = ++seq.current;
-      setValues((cur) => {
+      update((cur) => {
         const next = { ...cur };
         if (value === null) delete next[key];
         else next[key] = value;
-        latest.current = next;
         return next;
       });
       setRaw((r) => {
@@ -160,7 +178,7 @@ export function useRecordState({
       clearTimeout(timers.current[sectionId]);
       timers.current[sectionId] = setTimeout(() => saveNow(sectionId), opts?.immediate ? 0 : TYPING_DELAY);
     },
-    [saveNow],
+    [saveNow, update],
   );
 
   // Avisa si se cierra la página con cambios sin guardar.
@@ -186,9 +204,8 @@ export function useRecordState({
 
   const saveMeta = useCallback(
     async (patch: Partial<MetaData>) => {
-      const sentAt = ++seq.current;
       const r = await saveMetaAction(code, patch, versions.current._meta ?? 0);
-      if (r.ok) applyServer(r, sentAt);
+      if (r.ok) applyServer(r);
       else setNotice({ tone: "danger", text: r.error, reload: r.conflict });
       return r;
     },

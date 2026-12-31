@@ -650,6 +650,13 @@ export const TIMELINES: Readonly<Record<TimelineId, Timeline>> = {
       { key: "htp", label: "Hipertensión pulmonar (HTP)", type: "select", options: YN },
       { key: "dva", label: "Requiere drogas vasoactivas (DVA)", type: "select", options: YN },
       { key: "dvaDrugs", label: "¿Cuáles?", type: "text", showIf: { key: "dva", eq: "Sí" } },
+      // docs/17 PED-67: sin la fecha de fin no se pueden contar los días de DVA.
+      {
+        key: "dvaEnd",
+        label: "Último día con DVA (si ya terminó)",
+        type: "date",
+        showIf: { key: "dva", eq: "Sí" },
+      },
       { key: "notes", label: "Observaciones", type: "text", wide: true },
     ],
   },

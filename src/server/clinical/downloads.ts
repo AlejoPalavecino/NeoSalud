@@ -1,10 +1,13 @@
-import { generateInternmentSummary, indicationsSheet } from "@/clinical-engine/drafts";
+import { generateInternmentSummary } from "@/clinical-engine/drafts";
+import { sheetText } from "@/clinical-engine/indication-sheet";
 import { getSettings } from "@/server/config/settings";
 import type { Db } from "@/server/db/client";
 import { DOCX_MIME, textToDocx } from "./docx";
 import { documentHtml, documentPlainText, PdfUnavailableError, renderPdf, type PdfInput } from "./pdf";
-import { documentHistory } from "./documents";
-import { arDateTime, loadAdmissions } from "./record";
+import { indicationSheetHtml } from "./indication-html";
+import { loadSheet } from "./indication-sheet";
+import { loadAdmissions } from "./record";
+import { todayAR } from "./today";
 
 // Descargas de documentos clínicos en PDF, Word o vista de impresión (docs/12 PED-19, PED-20, D12).
 // El PDF y el Word salen del mismo texto; las rutas autorizan y auditan cada descarga.
@@ -91,59 +94,51 @@ export async function summaryDownload(db: Db, code: string, cutDate: string, tod
   };
 }
 
-/**
- * Hoja de indicaciones provisoria (PED-21, D23): la sección 6 del documento de ingreso vigente (firmado o
- * borrador), tal cual. Sin documento o sin esa sección, NoIndicationsError. No escribe nada salvo la
- * auditoría (en la ruta).
- */
+/** Hoja de indicaciones (docs/17 PED-59): la editada o, si nadie la editó, la sección 6 del ingreso. */
 export class NoIndicationsError extends Error {}
 
-export async function indicationsDownload(db: Db, code: string) {
-  const [a] = await loadAdmissions(db, { code });
-  if (!a) return null;
-  const doc = (await documentHistory(db, a.id, "admission")).filter((d) => d.status !== "amended").at(-1);
-  const signed = doc?.status === "validated";
-  const body = doc
-    ? indicationsSheet(a.record, {
-        text: doc.body,
-        signed,
-        signedBy: doc.validatedBy?.fullName ?? null,
-        signedAt: doc.validatedAt ? arDateTime(doc.validatedAt) : null,
-      })
-    : null;
-  if (!doc || !body)
+export async function indicationsDownload(db: Db, code: string, today = todayAR()) {
+  const sheet = await loadSheet(db, code, today);
+  if (sheet === undefined) return null;
+  if (!sheet)
     throw new NoIndicationsError(
       "La hoja necesita el documento de ingreso con su sección «6. INDICACIONES».",
     );
-  const settings = await getSettings(db);
-  const input: PdfInput = {
-    institution: settings.name,
-    title: "Hoja de indicaciones",
-    patient: { fullName: a.record.fullName, code: a.record.code, hc: a.raw.patient.hc },
-    body,
-    status: "indications",
-    signer: null,
-    validatedAt: null,
-    sha256: null,
-    amendReason: null,
-    generatedAt: new Date(),
-  };
+  const { name } = await getSettings(db);
   return {
-    input,
-    code: a.record.code,
-    file: `${a.record.code}-indicaciones${signed ? "" : "-borrador"}`,
-    audit: { document: doc.id, status: doc.status },
+    output: {
+      title: "Hoja de indicaciones",
+      html: indicationSheetHtml(name, sheet.info, sheet.blocks, code),
+      text: `${name}\n${sheetText(sheet.info, sheet.blocks)}`,
+    },
+    code,
+    file: `${code}-indicaciones${sheet.signed ? "" : "-borrador"}`,
+    audit: {
+      document: sheet.documentId ?? "",
+      status: sheet.signed ? "validated" : "draft",
+      edited: sheet.saved ? `v${sheet.version}` : "no",
+    },
   };
 }
 
+/** Un documento listo para salir en cualquiera de los formatos. */
+export type Output = { title: string; html: string; text: string };
+
 /** Respuesta HTTP del documento en el formato pedido. */
-export async function downloadResponse(format: Format, input: PdfInput, file: string): Promise<Response> {
+export const downloadResponse = (format: Format, input: PdfInput, file: string): Promise<Response> =>
+  outputResponse(
+    format,
+    { title: input.title, html: documentHtml(input), text: documentPlainText(input) },
+    file,
+  );
+
+export async function outputResponse(format: Format, out: Output, file: string): Promise<Response> {
   if (format === "html")
-    return new Response(documentHtml(input), {
+    return new Response(out.html, {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
     });
   if (format === "docx")
-    return new Response(Buffer.from(textToDocx(documentPlainText(input), input.title)), {
+    return new Response(Buffer.from(textToDocx(out.text, out.title)), {
       headers: {
         "Content-Type": DOCX_MIME,
         "Content-Disposition": `attachment; filename="${file}.docx"`,
@@ -151,7 +146,7 @@ export async function downloadResponse(format: Format, input: PdfInput, file: st
       },
     });
   try {
-    const pdf = await renderPdf(documentHtml(input));
+    const pdf = await renderPdf(out.html);
     return new Response(pdf, {
       headers: {
         "Content-Type": "application/pdf",
