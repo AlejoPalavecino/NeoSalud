@@ -75,20 +75,21 @@ describe("contraste con la maqueta: pestañas de Estadísticas", () => {
     const knownGa = cohort.filter((p: any) => ga(p) !== null);
     const stays = cohort.filter((p: any) => !isActive(p)).map((p: any) => ENG.getPatientStayDays(p));
     expect(pop.preterm).toBe(knownGa.filter((p: any) => ga(p) < 37).length);
-    expect(pop.gaBins.map((b) => b.n)).toEqual([
-      knownGa.filter((p: any) => ga(p) < 24).length,
-      knownGa.filter((p: any) => ga(p) >= 24 && ga(p) < 28).length,
-      knownGa.filter((p: any) => ga(p) >= 28 && ga(p) < 32).length,
-      knownGa.filter((p: any) => ga(p) >= 32 && ga(p) < 37).length,
-      knownGa.filter((p: any) => ga(p) >= 37).length,
-    ]);
+    const IND = maqueta.indicators;
+    expect(pop.gaBins).toEqual(
+      IND.GA_GROUPS.map(([id, label]: string[]) => ({
+        label,
+        n: knownGa.filter((p: any) => IND.inBand(IND.GA_GROUPS, IND.gaDaysOf(p)) === id).length,
+      })),
+    );
     const knownWt = cohort.filter((p: any) => bw(p) !== null);
-    expect(pop.wtBins.map((b) => b.n)).toEqual([
-      knownWt.filter((p: any) => bw(p) < 1000).length,
-      knownWt.filter((p: any) => bw(p) >= 1000 && bw(p) < 1500).length,
-      knownWt.filter((p: any) => bw(p) >= 1500 && bw(p) < 2500).length,
-      knownWt.filter((p: any) => bw(p) >= 2500).length,
-    ]);
+    expect(pop.wtBins).toEqual(
+      IND.WT_BANDS.map(([id, label]: string[]) => ({
+        label,
+        n: knownWt.filter((p: any) => IND.inBand(IND.WT_BANDS, bw(p)) === id).length,
+      })),
+    );
+    expect(pop.micro).toBe(cohort.filter((p: any) => IND.isMicro(IND.gaDaysOf(p), bw(p)) === true).length);
     expect(pop.sex.map((b) => b.n)).toEqual([
       cohort.filter((p: any) => p.sex === "F").length,
       cohort.filter((p: any) => p.sex === "M").length,

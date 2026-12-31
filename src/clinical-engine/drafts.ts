@@ -290,7 +290,8 @@ export const sysDxText = (r: NormalizedRecord) => `${r.dx}${r.cie ? ` (CIE-10 ${
 
 function lookupDx(rec: ClinicalRecord, code: string) {
   const d = dxInfo(rec, code);
-  return d.cie ? `${d.cie} - ${d.label}` : `${d.label} (SNOMED CT ${d.snomed})`;
+  // El código va después del nombre y entre paréntesis (docs/17 PED-62).
+  return d.cie ? `${d.label} (CIE-10 ${d.cie})` : `${d.label} (SNOMED CT ${d.snomed})`;
 }
 
 function dxLine(rec: ClinicalRecord, code: string) {
@@ -897,7 +898,7 @@ export function generateEpicrisisDraft(
       ]
     : [
         "10. CONDICIÓN AL EGRESO",
-        `Condición: ${fieldText(rec, "condition")}${v.destination ? ` (${String(v.destination)})` : ""} | Peso: ${valOrMissing(v.weightG, "g")} | Talla: ${valOrMissing(v.lengthCm, "cm")} | PC: ${valOrMissing(v.hcCm, "cm")}.`,
+        `Condición: ${fieldText(rec, "condition")}${v.destination ? ` (${String(v.destination)})` : ""}${fieldIs(rec, "condition", "Derivado a otra institución") && v.transferReason ? ` · Motivo: ${String(v.transferReason)}` : ""} | Peso: ${valOrMissing(v.weightG, "g")} | Talla: ${valOrMissing(v.lengthCm, "cm")} | PC: ${valOrMissing(v.hcCm, "cm")}.`,
         `Alimentación: ${fieldText(rec, "feeding")} | Oxígeno domiciliario: ${fieldText(rec, "homeO2")}.`,
         `Pesquisas: FEI ${fieldText(rec, "screenFei")} · OEA ${fieldText(rec, "screenOea")} · Oximetría ${fieldText(rec, "screenOximetry")} · Reflejo rojo ${fieldText(rec, "screenRedReflex")}.`,
         `Vacunas: BCG ${fieldText(rec, "vacBcg")} · Hepatitis B ${fieldText(rec, "vacHbv")}.`,
@@ -986,7 +987,7 @@ export function generateEpicrisisDraft(
       : [
           ...outcome,
           "",
-          "11. DIAGNÓSTICOS DE EGRESO (CIE-10)",
+          "11. DIAGNÓSTICOS DE EGRESO",
           (dxOut || "1. Sin diagnósticos consignados.") + sysOut,
           "",
           deceased ? "12. INDICACIONES" : "12. TRATAMIENTO E INDICACIONES AL ALTA",

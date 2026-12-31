@@ -11,6 +11,16 @@ export const ADMISSION_SECTIONS: readonly Section[] = [
     sub: "Datos filiatorios del recién nacido y de la madre, cobertura, fecha y procedencia",
     fields: [
       { key: "hc", label: "N° de historia clínica", type: "text", core: true, scope: "patient", mono: true },
+      // docs/17 PED-60: identifica el episodio de internación; la historia clínica identifica al bebé.
+      {
+        key: "caseNumber",
+        label: "N.º de caso",
+        type: "text",
+        core: true,
+        scope: "record",
+        mono: true,
+        help: "Número de esta internación, el que va en recetas y pedidos. No es la historia clínica",
+      },
       {
         key: "dniStatus",
         label: "DNI del recién nacido",
@@ -100,6 +110,33 @@ export const ADMISSION_SECTIONS: readonly Section[] = [
         scope: "record",
         options: ["Traslado neonatal en incubadora", "Ambulancia sin incubadora", "Medios propios"],
         showIf: { key: "origin", eq: "Derivado de otra institución" },
+      },
+      // docs/17 PED-67: para el reingreso a 72 h. La historia clínica es la misma; el N.º de caso cambia.
+      {
+        key: "readmission",
+        label: "¿Es un reingreso a Neonatología?",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: YES_NO,
+      },
+      {
+        key: "readmitPlanned",
+        label: "Reingreso programado",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: YES_NO,
+        showIf: { key: "readmission", eq: "Sí" },
+      },
+      {
+        key: "readmitSame",
+        label: "Por el mismo problema de la internación anterior",
+        type: "select",
+        core: true,
+        scope: "record",
+        options: YES_NO,
+        showIf: { key: "readmission", eq: "Sí" },
       },
       {
         key: "idBand",

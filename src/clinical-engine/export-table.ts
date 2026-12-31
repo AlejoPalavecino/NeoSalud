@@ -43,6 +43,7 @@ export type ExportOptions = {
 /** Identificatorios que no salen en la exportación pseudonimizada. */
 export const IDENTIFYING = [
   "hc",
+  "caseNumber",
   "rnDni",
   "motherName",
   "motherDni",

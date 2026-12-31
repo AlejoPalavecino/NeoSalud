@@ -35,3 +35,8 @@ export function fmtWeight(g: unknown, missing: string = MISSING): string {
   if (w === null) return missing;
   return `${w.toLocaleString("es-AR")} g`;
 }
+
+/** Suma días a una fecha aaaa-mm-dd. */
+export function addDays(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}

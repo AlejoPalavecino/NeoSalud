@@ -204,7 +204,10 @@ export function PopulationTab({
       >
         <Bars items={data.gaBins} total={data.knownGa} />
       </Panel>
-      <Panel title="Peso al nacer" sub={`Peso conocido en ${data.knownWt} de ${data.n}`}>
+      <Panel
+        title="Peso al nacer"
+        sub={`${data.micro} microprematuros (menos de 26 semanas o menos de 750 g) · peso conocido en ${data.knownWt} de ${data.n}`}
+      >
         <Bars items={data.wtBins} total={data.knownWt} />
       </Panel>
       <Panel title="Desenlace" sub="Estado actual de la cohorte">

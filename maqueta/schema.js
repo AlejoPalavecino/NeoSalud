@@ -52,6 +52,9 @@
       sub: "Datos filiatorios del recién nacido y de la madre, cobertura, fecha y procedencia",
       fields: [
         { key: "hc", scope: "p", label: "N° de historia clínica", type: "text", core: true, mono: true },
+        // docs/17 PED-60: identifica el episodio de internación; la historia clínica identifica al bebé.
+        { key: "caseNumber", scope: "a", label: "N.º de caso", type: "text", core: true, mono: true,
+          help: "Número de esta internación, el que va en recetas y pedidos. No es la historia clínica" },
         { key: "dniStatus", scope: "a", label: "DNI del recién nacido", type: "select", core: true,
           options: ["Con DNI", "En trámite", "Sin DNI (extranjero / sin documentación)"] },
         { key: "rnDni", scope: "a", label: "N° de DNI del RN", type: "text", core: true, mono: true, showIf: { key: "dniStatus", eq: "Con DNI" } },
@@ -77,6 +80,10 @@
         { key: "transport", scope: "a", label: "Traslado", type: "select", core: false,
           options: ["Traslado neonatal en incubadora", "Ambulancia sin incubadora", "Medios propios"],
           showIf: { key: "origin", eq: "Derivado de otra institución" } },
+        // docs/17 PED-67: para el reingreso a 72 h. La historia clínica es la misma; el N.º de caso cambia.
+        { key: "readmission", scope: "a", label: "¿Es un reingreso a Neonatología?", type: "select", core: true, options: YES_NO },
+        { key: "readmitPlanned", scope: "a", label: "Reingreso programado", type: "select", core: true, options: YES_NO, showIf: { key: "readmission", eq: "Sí" } },
+        { key: "readmitSame", scope: "a", label: "Por el mismo problema de la internación anterior", type: "select", core: true, options: YES_NO, showIf: { key: "readmission", eq: "Sí" } },
         { key: "idBand", scope: "a", label: "Pulsera de identificación del RN colocada", type: "select", core: false, options: YES_NO }
       ]
     },
@@ -243,6 +250,7 @@
     "Grado 3 · ventilación mecánica invasiva", "No evaluable"];
 
   const NOT_DECEASED = { key: "condition", notEq: "Fallecido" };
+  const TRANSFER_REASONS = ["Límite terapéutico (prestación que no hay acá)", "Falta de capacidad (cama, equipo o personal)", "Cobertura / financiador", "Otro motivo"];
   const FEI_OPTIONS = ["Tomada · resultado normal", "Tomada · resultado alterado (en seguimiento)", "Tomada · sin resultado aún", "No tomada"];
   const OEA_OPTIONS = ["Pasa ambos oídos", "No pasa oído derecho", "No pasa oído izquierdo", "No pasa ambos oídos · derivar a ORL", "Realizada en otro centro", "No realizada"];
   const AABR_OPTIONS = ["Pasa", "No pasa / refiere", "No realizado"]; // docs/15 PED-53
@@ -533,6 +541,9 @@
           options: ["Alta a domicilio", "Derivado a otra institución", "Pase a otro servicio (pediatría)", "Fallecido"] },
         { key: "destination", scope: "d", label: "Institución o servicio de destino", type: "text", core: true,
           showIf: { key: "condition", in: ["Derivado a otra institución", "Pase a otro servicio (pediatría)"] } },
+        // docs/17 PED-67: el tablero separa los traslados por falta de lugar de los que piden otra complejidad.
+        { key: "transferReason", scope: "d", label: "Motivo del traslado", type: "select", core: true, options: TRANSFER_REASONS,
+          showIf: { key: "condition", eq: "Derivado a otra institución" } },
         { key: "healthStatus", scope: "d", label: "Estado al egreso", type: "select", core: true,
           options: ["Sano", "Con patología en seguimiento"], showIf: ALIVE }
       ]

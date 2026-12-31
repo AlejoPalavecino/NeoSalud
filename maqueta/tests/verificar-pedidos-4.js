@@ -68,7 +68,7 @@ const p = { birthWeight: 1500, birthDate: "2026-11-01", hosp: { growthControls: 
 eq("el más reciente primero; ni futuros ni vacíos", A.weightOptions(p, "2026-11-22").map((x) => [x.id, x.grams]), [["control-d14", 1600], ["control-d7", 1450], ["nacimiento", 1500]]);
 eq("antigüedad del peso", [A.weightAgeDays("2026-11-10", "2026-11-22"), A.weightAgeDays("2026-11-22", "2026-11-22"), A.weightAgeDays("", "2026-11-22")], [12, 0, null]);
 eq("sin pesos cargados", A.weightOptions({ birthWeight: "", hosp: {} }, "2026-11-22"), []);
-eq("un decimal; más solo por debajo de 1", [0.351, 0.0585, 17.55, 1.04, 3, 10, 0.1, 0.0195].map(A.fmtAmount), ["0,35", "0,059", "17,6", "1", "3", "10", "0,1", "0,02"]);
+eq("un decimal; más solo por debajo de 1", [0.351, 0.0585, 17.55, 1.04, 3, 10, 0.1, 0.0195].map(A.fmtAmount), ["0,35", "0,06", "17,6", "1", "3", "10", "0,1", "0,02"]);
 eq("distancias siempre con un decimal", [7.755, 8, 14.265].map(A.fmtCm), ["7,8", "8,0", "14,3"]);
 
 // ---- Peso de trabajo (docs/15 PED-47) ----

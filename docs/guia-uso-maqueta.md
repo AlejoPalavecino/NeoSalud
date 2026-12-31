@@ -92,7 +92,7 @@ Seis secciones que se pliegan: identificación y nacimiento, edad gestacional y 
 9. **Borrador:** sin cobertura ni procedencia; antecedentes maternos (edad, fórmula, patologías, serologías, medicación), parto y recepción, antropometría con las dos referencias, **examen físico por sistema** (respiratorio, cardiovascular, abdomen, neurológico, genitales) y la sección «Indicaciones de ingreso · Modelo X + complementos».
 10. **Desfasaje y enmienda:** en un ingreso firmado, cambiar una serología muestra qué cambió. El documento firmado no se toca: **Crear enmienda** pide un motivo y conserva la versión anterior.
 11. **Descargar ingreso** (PED-20): el mismo texto en **PDF** (en la maqueta, la impresión del navegador) o **Word (.docx)**. Un borrador sale con «BORRADOR · SIN VALIDAR» en el encabezado y «_borrador» en el nombre del archivo (*Agustina Medina* después de «Generar borrador»); uno firmado sale tal cual (*Mateo Cabrera*). Cada descarga queda en la auditoría.
-12. **Hoja de indicaciones** (PED-51): la sección «6. INDICACIONES» del ingreso con el formato del servicio y el logo del hospital, en **Excel**, **PDF** o **Word**. Una hoja A4 apaisada: datos del bebé, cinco bloques, cuadrícula de 24 h desde las 6 con turnos de 6 h, diagnósticos y firmas de médico y farmacia. El **Excel se sigue editando** los días siguientes: propone el vademécum y las vías, y actualiza la fecha y la edad. Dice si sale de un ingreso firmado o de un borrador. Lo que falta queda en blanco. Sin ingreso, o si se borró el título de la sección 6, el botón queda deshabilitado. Cada descarga queda en la auditoría.
+12. **Hoja de indicaciones** (PED-51 y 59): arranca con la sección «6. INDICACIONES» del ingreso, en el formato del servicio, y **se edita ahí mismo**. Donde hay una dosis por kilo, el botón «Usar 24 mg» pone la dosis final con el peso de trabajo; se elige la vía, el intervalo y los horarios (al marcar la primera toma se marcan las demás), y «Calcular el PHP con el peso» da los ml por hora. Arriba dice qué falta. Se guarda sola, sin cambiar el texto del ingreso, y se descarga en **PDF**, **Word** o **Excel**. Edita quien firma, con el bebé internado. Cada cambio y cada descarga quedan en la auditoría.
 
 **Preguntar:**
 
@@ -135,9 +135,14 @@ Dos pestañas:
 
 **Preguntar:** ¿tienen planillas históricas para migrar? ¿Reciben derivaciones en PDF o Word? ¿Les sirve importar desde documentos o prefieren cargar a mano?
 
-### 3.6 Estadísticas
+### 3.6 Tablero y Estadísticas
 
-Inicio da el pulso del día; Estadísticas es para analizar. Arriba, los **filtros**: período de ingreso (todo, últimos 30 o 90 días, o fechas elegidas), desenlace, edad gestacional, peso, sector, sexo y procedencia. La cohorte resultante se ve siempre («Cohorte: 11 de 30 pacientes») y cada filtro activo aparece como un chip que se quita con un clic.
+**Tablero** (PED-66) es para la gestión del servicio: 12 tarjetas (nacidos vivos, ingresos, ocupación, estancia, giro-cama, días de cuidados intensivos, de ARM y de vía central, mortalidad, reingresos) y paneles de nacimientos, flujo, cuidados, morbilidad, demanda, capacidad y resultados. Se elige mes, año o últimos 12 meses y se filtra por origen, edad gestacional y peso. Al tocar una tarjeta se ve mes a mes; al pie está cómo se calcula cada número. Sin semáforos, como pidió el servicio.
+
+**Mostrar:** noviembre de 2026 y después «Últimos 12 meses». Tocar «Ocupación global» y cambiar las camas operativas en Configuración. Mostrar que la mortalidad neonatal dice «provisional» y que en Recepciones se carga el estado a los 28 días.
+**Preguntar:** P29, P33 y P34 ([docs/17 §5](./17-hoja-editable-y-tablero.md)).
+
+**Estadísticas** es para analizar. Arriba, los **filtros**: período de ingreso (todo, últimos 30 o 90 días, o fechas elegidas), desenlace, edad gestacional, peso, sector, sexo y procedencia. La cohorte resultante se ve siempre («Cohorte: 11 de 30 pacientes») y cada filtro activo aparece como un chip que se quita con un clic.
 
 Siete secciones:
 
@@ -156,14 +161,14 @@ Siete secciones:
 
 **Mostrar:** el Excel maestro de **7 hojas**, con «Cómo leer los valores», «Tasas de morbilidad» y el **diccionario de datos**, que lista todas las variables con su estado (núcleo, a confirmar o derivada). El diccionario se descarga en CSV.
 
-La **base maestra** y la **pseudonimizada** traen **todas las variables** (una columna por cada pregunta de las fichas, 196) más **67 derivadas**: días en UCI / UTI 1 / UTI 2 / CE, cambios de nivel, días por modalidad respiratoria (VM, VAFO, VNI, CPAP, CNAF, O₂), DBP, días de cada catéter, IAAS, días de antibióticos, ROP, nutrición, estadía. Vacío = sin responder; **NA** = no corresponde (rama cerrada o sección que no aplica). Nunca se completa con 0 ni «No». La pseudonimizada saca nombres, DNI, HC y hora de nacimiento y deja las fechas en mes/año.
+La **base maestra** y la **pseudonimizada** traen **todas las variables** (una columna por cada pregunta de las fichas, 201) más **67 derivadas**: días en UCI / UTI 1 / UTI 2 / CE, cambios de nivel, días por modalidad respiratoria (VM, VAFO, VNI, CPAP, CNAF, O₂), DBP, días de cada catéter, IAAS, días de antibióticos, ROP, nutrición, estadía. Vacío = sin responder; **NA** = no corresponde (rama cerrada o sección que no aplica). Nunca se completa con 0 ni «No». La pseudonimizada saca nombres, DNI, HC y hora de nacimiento y deja las fechas en mes/año.
 **Preguntar:** ¿a quién le envían datos (red neonatal, Ministerio, comité de infecciones) y en qué formato?
 
 > **Tip para la reunión:** descargar el diccionario CSV antes de empezar. Sirve como planilla de relevamiento: una fila por variable para marcar si se usa, si sobra o si falta algo.
 
 ### 3.8 Configuración y Administración
 
-- **Configuración** (todos): «Mi perfil profesional» (el nombre y la matrícula con que se firma), datos institucionales, niveles de cuidado y cunas, catálogos y la descarga de una copia de seguridad. Con la jefatura, la **incidencia local de sepsis precoz** cambia el resultado de Kaiser.
+- **Configuración** (todos): «Mi perfil profesional» (el nombre y la matrícula con que se firma), datos institucionales, niveles de cuidado, **camas operativas con fecha de vigencia** (el Tablero calcula la ocupación con esas), catálogos y la descarga de una copia de seguridad. Con la jefatura, la **incidencia local de sepsis precoz** cambia el resultado de Kaiser.
 - **Administración** (solo jefatura): **usuarios** (alta, edición, desactivar y reactivar), **roles y permisos** (una tabla de casillas que se aplica al instante) y la **bitácora de auditoría**. Para mostrarlo: quitarle «Firmar» a Guardia médica, entrar como *Dr. Lucas Benítez* y ver que «Validar ingreso» queda deshabilitado. La jefatura no puede quitarse la administración ni desactivarse a sí misma.
 
 **Preguntar:** ¿quién da de alta a los usuarios? ¿Hace falta un rol más (por ejemplo, kinesiología o nutrición)? ¿Cuál es la incidencia de sepsis precoz del hospital? ¿Qué tiempo de cierre de sesión necesitan en las PC compartidas de guardia?
@@ -174,13 +179,15 @@ La **base maestra** y la **pseudonimizada** traen **todas las variables** (una c
 
 ### 3.9 Recepciones (libro de nacimientos)
 
-Una sección propia con **todos los nacimientos** del hospital, se internen o no (la demo trae los del último mes). Arriba, indicadores de recepción (reanimación, internados, prematuros); abajo, la lista con buscador y filtro por destino (internación conjunta, neonatología, derivado).
+Una sección propia con **todos los nacimientos** del hospital, se internen o no (la demo trae 2025 y 2026; arranca en los últimos 30 días y se cambia con el filtro de período). Arriba, indicadores de recepción (reanimación, internados, prematuros); abajo, la lista con buscador y filtro por destino (internación conjunta, neonatología, derivado).
 
-**Mostrar:** «Nueva recepción» y la variante **«Pasar datos de una foto»**, que abre la cámara del celular o una imagen y la deja al lado del formulario, ampliable (PED-43). Pide de dónde es: cartilla individual, libro de partos o carnet perinatal (PED-56). La aplicación **no lee la foto**: se transcribe a mano, y sin datos no se guarda el renglón. La foto no se guarda. «Guardar y pasar otro renglón» conserva la foto. Probar solo con una planilla ficticia. «¿Requirió reanimación? Sí» abre VPPI, CPAP, TET, masaje y adrenalina. En un nacimiento con destino Neonatología, **«Internar»** crea el ingreso con los datos de la recepción: en la ficha quedan **leídos, «tomados de Recepciones»**, porque cada dato se carga una sola vez.
+**Mostrar:** «Nueva recepción» y la variante **«Pasar datos de una foto»**, que abre la cámara del celular o una imagen y la deja al lado del formulario, ampliable (PED-43). Pide de dónde es y admite **dos fotos** (PED-64): libro de partos, carnet perinatal o cartilla de sala de partos; en cada caso dice cómo conviene sacarla. La aplicación **no lee la foto**: se transcribe a mano, y sin datos no se guarda el renglón. Las fotos no se guardan. «Guardar y pasar otro renglón» las conserva. Probar solo con una planilla ficticia. «¿Requirió reanimación? Sí» abre VPPI, CPAP, TET, masaje y adrenalina. En un nacimiento con destino Neonatología, **«Internar»** crea el ingreso con los datos de la recepción: en la ficha quedan **leídos, «tomados de Recepciones»**, porque cada dato se carga una sola vez.
 
 Entrar como *Dra. Julia Ferreyra* (Obstetricia, PED-55): ve solo esta sección y no puede internar.
 
-**Preguntar:** ¿Obstetricia la va a cargar desde el celular? ¿La planilla en papel tiene más campos que estos? (Pedir una en blanco.)
+En los nacidos hace 28 días o más, la columna **«A los 28 días»** deja anotar si el bebé está vivo: de ahí sale la mortalidad neonatal.
+
+**Preguntar:** P34 y P35. ¿Obstetricia la va a cargar desde el celular? ¿La planilla en papel tiene más campos que estos? (Pedir una en blanco.)
 
 ### Casos de la demo
 
@@ -205,9 +212,9 @@ Las fichas de la demo están completas (95 % de las preguntas que corresponden, 
 
 1. **0–2 · Perfiles e Inicio:** entrar como jefatura; las 12 cunas, los internados por nivel y las cunas libres. Abrir *Thiago Fernández* y mostrar el aislamiento protector; combinar dos precauciones en otro bebé.
 2. **2–4 · Recepciones:** el libro de nacimientos, cargar una recepción con «foto de la planilla» e internar un nacimiento: los datos pasan a la ficha sin cargarse de nuevo.
-3. **4–7 · Ingreso:** *Mateo Cabrera* (Kaiser) y *Alma Ríos* (CRIB II). En *Juan Cruz Fernández*, el Modelo Ictericia y el borrador. Recorrer las etiquetas «A confirmar».
+3. **4–7 · Ingreso:** *Mateo Cabrera* (Kaiser) y *Alma Ríos* (CRIB II). En *Juan Cruz Fernández*, el Modelo Ictericia y el borrador. En *Agustina Medina*, generar el borrador y **editar la hoja de indicaciones**: usar una dosis propuesta, marcar un horario y descargar el PDF. Recorrer las etiquetas «A confirmar».
 4. **7–10 · Hospitalización y epicrisis:** *Alma Ríos* → recorrido por los cuatro niveles, línea respiratoria, quincenales y ROP; generar la epicrisis. *Emma Acosta* → epicrisis corta (cinco días por ictericia) e **Indicaciones al alta**. *Emilia Flores* → sepsis por KPC. *Julieta Herrera* → sífilis.
-5. **10–13 · Estadísticas y exportación:** ocupación sobre 12 cunas y tasas con denominador; descargar la base maestra y mostrar los días por nivel, por modalidad respiratoria y por catéter.
+5. **10–13 · Tablero, Estadísticas y exportación:** las 12 tarjetas y «Mortalidad neonatal» mes a mes; tasas con denominador; descargar la base maestra y mostrar los días por nivel, por modalidad respiratoria y por catéter.
 6. **13–15 · Cierre:** volver a las cuatro preguntas y anotar las respuestas.
 
 ---

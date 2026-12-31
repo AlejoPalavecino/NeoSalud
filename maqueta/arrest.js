@@ -38,8 +38,8 @@
     { id: "milrinona", name: "Milrinona", presentation: "10 mg/10 mL", range: "0,3 - 1", rate: 1, rateUnit: "µg/kg/min", unit: "mg", perUnit: 1000, ampoule: 1 }
   ];
 
-  // Dosis en mL/kg de cada producto. Curosurf: listado del servicio (200 y 100 mg/kg). Survanta: el
-  // médico pidió sumarlo sin decir la dosis; va la del prospecto (100 mg/kg), a confirmar (docs/15 P17).
+  // Dosis en mL/kg de cada producto. Curosurf: listado del servicio (200 y 100 mg/kg). Survanta: 4 mL/kg
+  // (100 mg/kg), confirmada por el médico el 29/12/2026 (docs/17).
   const SURFACTANTS = [
     { id: "curosurf", name: "Curosurf", conc: "80 mg/mL", vials: "1,5 o 3 mL", first: 2.5, next: 1.25 },
     { id: "survanta", name: "Survanta", conc: "25 mg/mL", vials: "4 u 8 mL", first: 4, next: 4 }
@@ -119,11 +119,11 @@
 
   // toFixed redondea para abajo los medios que en binario quedan apenas cortos (0,0195 → 0,019).
   const fixed = (v, d) => (v * (1 + 1e-9)).toFixed(d);
-  // Un decimal, como la hoja de referencia; dos por debajo de 1 y tres por debajo de 0,1: con uno solo,
-  // la adenosina de un bebé de 600 g diría 0 (docs/15 P19).
+  // Un decimal, como la hoja de referencia, y dos por debajo de 1 (médico, 29/12/2026; docs/17 PED-63).
+  // Con uno solo, la adenosina de un bebé de 600 g diría 0. Si dos tampoco alcanzan, los que hagan falta.
   function fmtAmount(v) {
     const a = Math.abs(v);
-    return fixed(v, a < 0.1 ? 3 : a < 1 ? 2 : 1).replace(/\.?0+$/, "").replace(".", ",");
+    return fixed(v, a >= 1 ? 1 : a > 0 && a < 0.005 ? 4 : 2).replace(/\.?0+$/, "").replace(".", ",");
   }
   // Distancias en centímetros: siempre un decimal.
   const fmtCm = (v) => fixed(v, 1).replace(".", ",");

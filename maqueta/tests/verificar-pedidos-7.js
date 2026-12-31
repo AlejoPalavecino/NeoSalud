@@ -35,7 +35,7 @@ const GAP = /sin responder|sin consignar|sin dato|_____|undefined|null|NaN\b/i;
   const t = E.generateEpicrisisDraft(p);
   eq("ictericia: solo los apartados con algo para contar, numerados sin huecos", titles(t), [
     "1. DATOS DEL PACIENTE Y DE LA HOSPITALIZACIÓN", "2. MOTIVO DE INGRESO Y EVOLUCIÓN INICIAL", "3. EVOLUCIÓN HEMATOLÓGICA",
-    "4. CONDICIÓN AL EGRESO", "5. DIAGNÓSTICOS DE EGRESO (CIE-10)", "6. TRATAMIENTO E INDICACIONES AL ALTA"]);
+    "4. CONDICIÓN AL EGRESO", "5. DIAGNÓSTICOS DE EGRESO", "6. TRATAMIENTO E INDICACIONES AL ALTA"]);
   ok("ictericia: dice el tratamiento", t.includes("Hiperbilirrubinemia tratada con fototerapia intensiva."));
   ok("ictericia: medicación «No» es «no requiere», no «sin responder»", t.includes("Medicación: no requiere."));
   ok("ictericia: ningún hueco escrito", !GAP.test(t));

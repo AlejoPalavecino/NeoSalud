@@ -334,19 +334,10 @@
       "A/C con VG _____ ml/kg; PEEP _____ cmH2O; PIM máxima _____ cmH2O; FR _____/min; Ti _____ s; flujo 6 l/min; FiO2 para saturación objetivo.",
       "Alarmas: VMR máximo _____ l/min; VMR mínimo _____ l/min; FR >_____/min."
     ].join("\n") },
-    // docs/14 PED-38: cada soporte es una opción. El servicio usa una sola línea para CPAP y NIPPV: se
-    // copia igual en los dos y el médico borra lo que no corresponda (docs/15 P21). De alta frecuencia
-    // no mandó texto: queda a completar, sin inventar parámetros (P22). El halo está en desuso (PED-50).
-    { id: "tpl-resp-vafo", kind: "resp-block", modalities: ["VAFO"], name: "Respiratorio · Alta frecuencia (VAFO)", confirm: true, active: true, text: [
-      "Soporte respiratorio · Alta frecuencia (VAFO):",
-      "Parámetros: _____."
-    ].join("\n") },
-    { id: "tpl-resp-vni", kind: "resp-block", modalities: ["CPAP"], name: "Respiratorio · CPAP", confirm: true, active: true, text: [
-      "Soporte respiratorio · CPAP:",
-      "CPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo."
-    ].join("\n") },
-    { id: "tpl-resp-nippv", kind: "resp-block", modalities: ["NIPPV", "BiPAP"], name: "Respiratorio · CPAP ciclado (NIPPV)", confirm: true, active: true, text: [
-      "Soporte respiratorio · CPAP ciclado (NIPPV):",
+    // docs/17 PED-61: CPAP y NIPPV son un solo bloque con el renglón completo; el médico borra lo que no
+    // va (P21). Alta frecuencia no se ofrece: es rara al ingreso (P22). El halo está en desuso (PED-50).
+    { id: "tpl-resp-vni", kind: "resp-block", modalities: ["CPAP", "NIPPV", "BiPAP"], name: "Respiratorio · VNI (CPAP / NIPPV)", active: true, text: [
+      "Soporte respiratorio · VNI (CPAP / NIPPV):",
       "CPAP / NIPPV: PEEP _____ cmH2O; PIM _____ cmH2O; FR _____/min; flujo 8 l/min; Ti _____ s; FiO2 para saturación objetivo."
     ].join("\n") },
     { id: "tpl-resp-cnaf", kind: "resp-block", modalities: ["CNAF"], name: "Respiratorio · CNAF", active: true, text: [

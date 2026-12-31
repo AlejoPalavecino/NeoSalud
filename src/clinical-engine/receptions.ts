@@ -47,6 +47,21 @@ export type ReceptionDestination = (typeof REC_DESTINATIONS)[number];
 /** Solo lo que va a Neonatología se interna desde la recepción. */
 export const ADMITTING_DESTINATION: ReceptionDestination = "Neonatología";
 
+/** De dónde salen las fotos que se transcriben (médico, 30/12/2026; docs/17 PED-64). */
+export const PHOTO_ORIGINS = [
+  "Libro de partos",
+  "Carnet perinatal online",
+  "Cartilla de sala de partos",
+] as const;
+export const PHOTO_ORIGIN_HINT: Readonly<Record<string, string>> = {
+  "Libro de partos":
+    "Es el más completo. Ocupa dos páginas: sacá una foto de cada una. Al ampliar, buscá el mismo renglón en las dos: pueden estar un poco corridos.",
+  "Carnet perinatal online": "Podés cargar una captura de pantalla.",
+  "Cartilla de sala de partos": "Son dos hojas: sacá una foto de cada una.",
+};
+/** Planillas de dos hojas: hasta dos fotos por recepción. */
+export const MAX_PHOTOS = 2;
+
 export type ReceptionSummary = {
   destination: string;
   values: Readonly<Record<string, unknown>>;
